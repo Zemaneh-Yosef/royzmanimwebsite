@@ -142,6 +142,14 @@
  *     surface whose horizon is seen at that same angle in the same air. The eye is the person's own place and
  *     height; the candidates come from the area's vantage point nearest it. ROYZmanim.js passes it to
  *     KosherJava's horizon setters (baseLevelDay there).
+ * 15. Keller & Hall's dawn-inversion correction (visible sunrise option inversionCorrection: 15 s earlier when
+ *     the night is longer than 13 h and the horizon at the Sun's azimuth is at most 0.01 deg apparent). The
+ *     15 s is multiplied by a weight w in [0, 1] (ON by default; setInversionRamp(false) selects the hard
+ *     switch above instead), w = ramp(night length, 12.5 h to 13.5 h) x ramp(horizon apparent altitude, +0.1 deg
+ *     to -0.1 deg), each ramp linear (0 at its first end, 1 at its second), so the time moves by w x 15 s and no
+ *     morning jumps by the full 15 s across a threshold. The option is ignored whenever the air for the event
+ *     is a path profile ({ path: [...] }, item 8), which already contains any inversion its model forecasts;
+ *     temperature-only air (monthlyClimate, NWS, a plain spec) and standard air (no provider) keep it.
  *
  * NOT ported from ChaiTables: its low-precision solar ephemeris (SPA is far better), the 6356.766 km
  * radius, the fixed 16' semidiameter, and the +/-15 s winter "inversion" cushion (a safety margin, not a
@@ -153,6 +161,11 @@ import { nutation } from './nutation.js';
 import { EARTH_L, EARTH_B, EARTH_R } from './vsop87-earth.js';
 import { deltaT, ut1MinusUtc } from './delta-t.js';
 import { specProblem, groundTemperature, anomalyProblem, report } from './atmosphere-guard.js';
+
+/** Seconds by which the inversion correction advances the sunrise (Keller & Hall 2022). */
+const INVERSION_SECONDS = 15;
+/** 0 at x = a, 1 at x = b, linear between, clamped (a may exceed b). @param {number} x @param {number} a @param {number} b */
+function linearRamp(x, a, b) { return Math.min(1, Math.max(0, (x - a) / (b - a))); }
 
 export const ROY_REFRACTION_ARCMIN = 34.478885263888294;
 
@@ -1370,6 +1383,8 @@ export default class ROYSPACalculator extends SPACalculator {
 		/** @type {'auto'|'scan'|'off'} */
 		this._terrainImages = 'off';
 		this._earlySunImages = false;
+		/** weight the inversion correction by night length and horizon height; false: the hard rule (header, item 15) */
+		this._inversionRamp = true;
 		/** trace the elevated sunrise at the real heights of the eye and the base (header, item 13) */
 		this._realHeights = true;
 		/** whether the current rise/set adjusts for elevation (false: sea-level sunrise / sunset) */
@@ -1425,6 +1440,18 @@ export default class ROYSPACalculator extends SPACalculator {
 	setTerrainImageSearch(mode) {
 		if (mode !== 'auto' && mode !== 'scan' && mode !== 'off') throw new RangeError(`unknown mode ${mode}`);
 		this._terrainImages = mode;
+		this.clearResultCache();
+	}
+
+	/**
+	 * Choose the form of the inversionCorrection option of the visible sunrise (header, item 15). On (default): a
+	 * weight in [0, 1], w = ramp(night, 12.5 h to 13.5 h) x ramp(horizon apparent altitude, +0.1 deg to -0.1 deg),
+	 * and the sunrise moves earlier by w x 15 s. Off: the hard rule (night > 13 h and horizon <= 0.01 deg, then
+	 * the full 15 s). Either form is ignored where the air is a path profile.
+	 * @param {boolean} on
+	 */
+	setInversionRamp(on) {
+		this._inversionRamp = !!on;
 		this.clearResultCache();
 	}
 
@@ -1658,9 +1685,12 @@ export default class ROYSPACalculator extends SPACalculator {
 	 *   limb: 'any' (default) or 'top' (see VisibleOptions)
 	 *   inversionCorrection: apply Keller & Hall's (2022) correction for dawn inversion layers - sunrise
 	 *   15 s earlier when the night is longer than 13 h and the Sun rises over a horizon within 0.01 deg
-	 *   of horizontal (Computers & Geosciences 161, 105044). Checked against 521 observed sunrises at
-	 *   Armon HaNatziv: rms error 13.4 s -> 11.3 s. Use it with temperature-only providers (monthly
-	 *   normals, NWS); path profiles from the server already contain any inversion they forecast.
+	 *   of horizontal (Computers & Geosciences 161, 105044), weighted by night length and horizon height
+	 *   (setInversionRamp(false) selects the hard switch). Checked against 519 of Rav Druk's sunrises at
+	 *   Armon HaNatziv (1993-96), with monthly normals: rms error 13.7 s without the correction, 11.4 s with it
+	 *   (ramped), 11.5 s with the hard rule. Applies with temperature-only air (monthly normals, NWS, a plain
+	 *   spec) and with standard air; ignored whenever the air for the event is a path profile ({ path }, from
+	 *   the server or ERA5), which already contains any inversion it forecasts.
 	 * @returns {number} epoch milliseconds (UTC), or NaN if the Sun is not seen to rise that day
 	 */
 	getVisibleSunrise(date, geoLocation, profile, options = {}) {
@@ -2271,8 +2301,22 @@ export default class ROYSPACalculator extends SPACalculator {
 			if (visible(m)) b = m; else a = m;
 		}
 		let ms = (b - JD_UNIX_EPOCH) * 86400000;
-		if (options.inversionCorrection && event === 'sunrise' && this._inversionLikely(date, geo, th, b)) ms -= 15000;
+		if (options.inversionCorrection && event === 'sunrise' && !this._airIsPath(date, event, geo)) {
+			if (this._inversionRamp) ms -= INVERSION_SECONDS * 1000 * this._inversionWeight(date, geo, th, b);
+			else if (this._inversionLikely(date, geo, th, b)) ms -= INVERSION_SECONDS * 1000;
+		}
 		return ms;
+	}
+
+	/**
+	 * Whether the air for this event is a path profile: the provider's answer carries `path` (AtmosphereSpec) and
+	 * the guardrails accept it, as _atmosphereFor decides. A refused answer means standard air, so it is not a path.
+	 * @param {Temporal.PlainDate} date @param {'sunrise'|'sunset'} event @param {GeoLocation} geo
+	 */
+	_airIsPath(date, event, geo) {
+		if (!this._atmosphereProvider) return false;
+		const spec = this._atmosphereProvider(date, event, geo);
+		return !!spec && 'path' in spec && !specProblem(spec) && !anomalyProblem(spec, date, geo);
 	}
 
 	/**
@@ -2282,16 +2326,37 @@ export default class ROYSPACalculator extends SPACalculator {
 	 * @param {number} jd Julian day of the visible sunrise
 	 */
 	_inversionLikely(date, geo, th, jd) {
+		const night = this._nightHours(date, geo);
+		if (!(night > 13)) return false;
+		return this._horizonAtSun(geo, th, jd) <= 0.01;
+	}
+
+	/**
+	 * The ramped form of the inversion rule (setInversionRamp): the weight in [0, 1] of the full correction.
+	 * @param {Temporal.PlainDate} date @param {GeoLocation} geo @param {{ azimuthDeg: number[], apparentDeg: number[] }} th
+	 * @param {number} jd Julian day of the visible sunrise
+	 */
+	_inversionWeight(date, geo, th, jd) {
+		const wNight = linearRamp(this._nightHours(date, geo), 12.5, 13.5);
+		if (wNight === 0) return 0;
+		return wNight * linearRamp(this._horizonAtSun(geo, th, jd), 0.1, -0.1);
+	}
+
+	/** Length of the night before the sunrise of `date`, hours (sea-level sunset to sunrise). @param {Temporal.PlainDate} date @param {GeoLocation} geo */
+	_nightHours(date, geo) {
 		const rise = this.getUTCSunrise(date, geo, 90, false);
 		const set = this.getUTCSunset(date.subtract({ days: 1 }), geo, 90, false);
-		const night = ((rise - set) % 24 + 24) % 24;
-		if (!(night > 13)) return false;
+		return ((rise - set) % 24 + 24) % 24;
+	}
+
+	/** Apparent altitude (deg) of the horizon profile at the azimuth of the Sun at `jd`. @param {GeoLocation} geo @param {{ azimuthDeg: number[], apparentDeg: number[] }} th @param {number} jd */
+	_horizonAtSun(geo, th, jd) {
 		const az = this._sunTrue(jd, geo)[1];
 		let k = 0;
 		for (let i = 1; i < th.azimuthDeg.length; i++) {
 			if (Math.abs(th.azimuthDeg[i] - az) < Math.abs(th.azimuthDeg[k] - az)) k = i;
 		}
-		return th.apparentDeg[k] <= 0.01;
+		return th.apparentDeg[k];
 	}
 }
 

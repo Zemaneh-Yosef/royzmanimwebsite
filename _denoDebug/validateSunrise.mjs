@@ -16,6 +16,11 @@
 // --terrain-compare  also run each --profiles with the old terrain treatment, as label:formula (one-curvature
 //              terrestrial refraction, setTerrainRayTracing(false)) and label:noalt (the horizon's alternate
 //              points dropped), to see what the traced terrain rays and the alternates change.
+// --inversion-hard  also run the hard inversion rule (setInversionRamp(false)) as label+inversion-hard; the
+//              label+inversion run is the default, ramped form (weight in [0, 1]).
+// --inversion-all-airs  also run the inversion rule on standard air and on every --profiles provider, not only on
+//              --normals. The calculator ignores the rule where the air is a path profile, so the profile runs
+//              equal their no-rule runs; they are listed to show it.
 // --csv FILE   every observation with each provider's computed time and difference.
 //
 // Always runs "standard" too: no provider, the 34.48' average refraction. Differences are observed minus
@@ -46,7 +51,7 @@ if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error("no lat / lo
 const geo = new GeoLocation("observer", lat, lon, Math.max(0, height), args.tz);
 const observations = readObservations(args.obs, args.event?.[0] ?? "sunrise", args.tz);
 
-/** @type {{ label: string, provider: any, options: any, terrainRays?: boolean, horizon?: any }[]} */
+/** @type {{ label: string, provider: any, options: any, terrainRays?: boolean, horizon?: any, hard?: boolean }[]} */
 const runs = [{ label: "standard", provider: null, options: {} }];
 for (const spec of args.profiles ?? []) {
 	const [label, file] = spec.includes("=") ? spec.split(/=(.*)/s) : [spec, spec];
@@ -58,6 +63,7 @@ for (const spec of args.profiles ?? []) {
 		return e ? { path: e.profiles, key: `${label}|${e.date}|${e.event}` } : null;
 	};
 	runs.push({ label, options: {}, provider });
+	if (args["inversion-all-airs"]) addInversion(label, provider);
 	if (args["terrain-compare"]) {
 		runs.push({ label: `${label}:formula`, options: {}, provider, terrainRays: false });
 		runs.push({ label: `${label}:noalt`, options: {}, provider, horizon: horizonNoAlt });
@@ -68,8 +74,14 @@ for (const spec of args.normals ?? []) {
 	const provider = monthlyClimate(JSON.parse(readFileSync(file, "utf8")));
 	runs.push({ label, provider, options: {} });
 	runs.push({ label: `${label}+inversion`, provider, options: { inversionCorrection: true } });
+	if (args["inversion-hard"]) runs.push({ label: `${label}+inversion-hard`, provider, options: { inversionCorrection: true }, hard: true });
+}
+function addInversion(label, provider) {
+	runs.push({ label: `${label}+inversion`, provider, options: { inversionCorrection: true } });
+	if (args["inversion-hard"]) runs.push({ label: `${label}+inversion-hard`, provider, options: { inversionCorrection: true }, hard: true });
 }
 
+if (args["inversion-all-airs"]) addInversion("standard", null);
 const rows = observations.map(o => ({ ...o, computed: {} }));
 for (const run of runs) {
 	const calc = new ROYSPACalculator();
@@ -78,6 +90,7 @@ for (const run of runs) {
 	if (run.terrainRays === false) calc.setTerrainRayTracing(false);
 	const hz = run.horizon ?? horizon;
 	if (run.provider) calc.setAtmosphereProvider(run.provider);
+	if (run.hard) calc.setInversionRamp(false);
 	for (const r of rows) {
 		// a provider without data for the date is not that provider's answer: leave the date out for it
 		if (run.provider && !run.provider(r.date, r.event, geo)) continue;
@@ -139,7 +152,7 @@ function parseArgs(argv) {
 	const out = {};
 	for (let i = 0; i < argv.length; i++) {
 		const k = argv[i].replace(/^--/, "");
-		if (k === "humidity" || k === "terrain-compare") { out[k] = true; continue; }
+		if (k === "humidity" || k === "terrain-compare" || k === "inversion-hard" || k === "inversion-all-airs") { out[k] = true; continue; }
 		(out[k] ??= []).push(argv[++i]);
 	}
 	for (const k of ["obs", "tz", "horizon", "lat", "lon", "height"]) if (out[k]) out[k] = out[k][0];
