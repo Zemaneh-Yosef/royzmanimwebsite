@@ -196,8 +196,38 @@ export function createVisibleMoon(calc, horizon, Astronomy, options) {
 		return gap === 0 ? t.thr[lo] : t.thr[lo] + (t.thr[hi] - t.thr[lo]) * (a - t.az[lo]) / gap;
 	}
 
+	const GEO_STEP = 120000;
+	/** @type {Map<number, Geometry>} */
+	const geoCache = new Map();
+	function rawGeo(ms) {
+		let g = geoCache.get(ms);
+		if (!g) {
+			g = calc.moonGeometry(new Date(ms), observer);
+			geoCache.set(ms, g);
+			if (geoCache.size > 2000) geoCache.clear();
+		}
+		return g;
+	}
+	function lerpAngle(a, b, t) {
+		let d = b - a;
+		if (d > 180) d -= 360; else if (d < -180) d += 360;
+		return a + d * t;
+	}
 	/** @param {number} ms */
-	const geometry = ms => calc.moonGeometry(new Date(ms), observer);
+	const geometry = ms => {
+		const lo = Math.floor(ms / GEO_STEP) * GEO_STEP;
+		if (ms === lo) return rawGeo(lo);
+		const hi = lo + GEO_STEP;
+		const a = rawGeo(lo), b = rawGeo(hi);
+		const t = (ms - lo) / GEO_STEP;
+		return {
+			altCenterDeg: a.altCenterDeg + (b.altCenterDeg - a.altCenterDeg) * t,
+			azDeg: lerpAngle(a.azDeg, b.azDeg, t),
+			semiDiameterDeg: a.semiDiameterDeg + (b.semiDiameterDeg - a.semiDiameterDeg) * t,
+			thetaDeg: lerpAngle(a.thetaDeg, b.thetaDeg, t),
+			phaseAngleDeg: a.phaseAngleDeg + (b.phaseAngleDeg - a.phaseAngleDeg) * t,
+		};
+	};
 
 	/**
 	 * Is any sunlit point of the Moon above the terrain at this moment?
@@ -259,8 +289,13 @@ export function createVisibleMoon(calc, horizon, Astronomy, options) {
 	 * terrain is skipped (no rise and no set).
 	 * @param {1 | -1} dir @param {number} startMs
 	 */
+	let lastRiseMs = NaN, lastSetMs = NaN;
+
 	function next(dir, startMs) {
-		let cursor = startMs - searchMs;
+		const prev = dir > 0 ? lastRiseMs : lastSetMs;
+		const eff = !Number.isNaN(prev) && startMs > prev && startMs - prev < 72 * 3600000
+			? Math.min(searchMs, 3 * 3600000) : searchMs;
+		let cursor = startMs - eff;
 		for (let k = 0; k < 6; k++) {
 			const f = flat(dir, cursor);
 			if (f == null) return null;
@@ -268,7 +303,10 @@ export function createVisibleMoon(calc, horizon, Astronomy, options) {
 			cursor = f + MIN;
 			if (v === null) continue;                    // hidden all pass
 			const ms = Number.isNaN(v) ? f : v;          // grazing pass: the flat time
-			if (ms >= startMs) return ms;
+			if (ms >= startMs) {
+				if (dir > 0) lastRiseMs = ms; else lastSetMs = ms;
+				return ms;
+			}
 		}
 		return null;
 	}

@@ -34,6 +34,7 @@ import { detectJit } from "../../misc/detect-jit.js";
 import { printConfig, printCalendar } from "./config.js";
 import { setHiloulotYear } from "./hiloulot-add.js";
 import { nextFrame } from "../../misc/util.js";
+import { renderHorizonProfiles } from "./horizon-profile.js";
 
 const WORKER_URL = '/assets/js/print/weekly/worker.js';
 
@@ -1017,6 +1018,17 @@ async function preparePrint() {
 	if (qrCodeDigitalView) {
 		const currentPage = digitalViewURL();
 		qrCodeDigitalView.setAttribute('src', QrCode.render('svg-uri', QrCode.generate(currentPage.toString())));
+	}
+
+	// Terrain profile page — horizon silhouette with base level
+	if (firstHorizon?.points?.length) {
+		const observerHeight = firstHorizon.points[0]?.height ?? geoLocation.getElevation();
+		renderHorizonProfiles(
+			firstHorizon,
+			geoLocation.getLatitude(),
+			observerHeight,
+			baseDateForLoop.withCalendar("iso8601").year
+		);
 	}
 }
 

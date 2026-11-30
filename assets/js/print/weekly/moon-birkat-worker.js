@@ -126,6 +126,14 @@ function messageHandler(x) {
 	// Same options, atmosphere and horizon as the weekly pages, so shkiya / netz here match the printed times
 	const dayCalc = new ZemanFunctions(geoLocation, zemanimConfigFrom(x.zemanim,
 		{ atmosphereProvider: refraction.provider, horizon: refraction.horizon, haze: refraction.haze }));
+	/** @type {Map<string, ReturnType<typeof dayCalc.chainDate>>} */
+	const chainCache = new Map();
+	const cachedChain = (/** @type {Temporal.PlainDate} */ d) => {
+		const k = d.toString();
+		let v = chainCache.get(k);
+		if (!v) { v = dayCalc.chainDate(d); chainCache.set(k, v); }
+		return v;
+	};
 
 	/**
 	 * Builds one row for a night, clipped to the given limits. Returns null when the night
@@ -195,8 +203,8 @@ function messageHandler(x) {
 	return x.months.map(({ year, month }) => {
 		const monthCal = baseCal.chainJewishDate(year, month, 15);
 		const date15 = monthCal.getDate();
-		const at15 = dayCalc.chainDate(date15);
-		const atEve15 = dayCalc.chainDate(date15.subtract({ days: 1 }));
+		const at15 = cachedChain(date15);
+		const atEve15 = cachedChain(date15.subtract({ days: 1 }));
 
 		// --- Global limits (these bound the loop and clip the ranges) ---
 		const start3 = monthCal.getTchilasZmanKidushLevana3Days().withTimeZone(tz).epochMilliseconds; // law: 3 days after the molad
@@ -227,8 +235,9 @@ function messageHandler(x) {
 
 		// Last night = the one ending at the morning of the 15th, so nightDate + 1 day <= date15.
 		for (; Temporal.PlainDate.compare(nightDate.add({ days: 1 }), date15) <= 0; nightDate = nightDate.add({ days: 1 })) {
-			const today = dayCalc.chainDate(nightDate);
+			const today = cachedChain(nightDate);
 			const tomorrow = today.tomorrow();
+			chainCache.set(nightDate.add({ days: 1 }).toString(), tomorrow);
 
 			/** @type {NightTimes} */
 			const n = {
