@@ -7,7 +7,7 @@
  *     const config = { ...settings, atmosphereProvider, horizon };
  *     config.deferVisibleSunrise = (date) => netz.request(date);
  *     netz.configure(config, geoLocation);
- * On a cache miss getNetz() then shows an estimate (or sea level) and asks the worker; when the answer
+ * On a cache miss getNetz() then shows an estimate (or its fallback: the later of sea-level and the listed sunrise) and asks the worker; when the answer
  * comes back it goes into the same cache getNetz() reads, and `onResult(date)` fires so the page re-renders.
  * prefetchAround(date) queues the surrounding days behind it, nearest first.
  */
