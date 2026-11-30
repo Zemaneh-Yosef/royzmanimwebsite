@@ -22,7 +22,7 @@ import { hazeDelay, hazeOn } from "../astro/star-nightfall.js";
  * @property {AtmosphereProvider | null} [atmosphereProvider] actual air at sunrise / sunset (refraction-data.js);
  *   null / omitted = the calculator's default 34.48' model
  * @property {Horizon | null} [horizon] terrain horizon set from the refraction server; enables the visible
- *   sunrise in getNetz(). null / omitted = getNetz() returns sea-level sunrise
+ *   sunrise in getNetz(). null / omitted = getNetz() returns its fallback (see getNetz)
  * @property {boolean} [baseLevel] measure the elevated sunrise and sunset from the land the horizon lies on,
  *   without the mountains (the base level), wherever the horizon set carries it (the server's baseCandidates),
  *   in Israel and outside it; `elevation` then doesn't apply. Off unless true (only /sunrise-test sets it, for now).
@@ -44,7 +44,7 @@ import { hazeDelay, hazeOn } from "../astro/star-nightfall.js";
  *   appear before the Sun is 18 degrees down, and that moment then stands in
  * @property {(date: Temporal.PlainDate) => void} [deferVisibleSunrise] compute visible sunrises elsewhere
  *   (visible-sunrise-client.js): on a cache miss this is called instead of ray tracing here, and getNetz()
- *   returns sea-level sunrise until setCachedVisibleSunrise() delivers the value. Omit to compute inline
+ *   returns its fallback until setCachedVisibleSunrise() delivers the value. Omit to compute inline
  *   (print pages and workers do).
  */
 
@@ -78,7 +78,7 @@ const visibleCacheKey = (date) => date.withCalendar("iso8601").toString({ calend
  * Store a visible sunrise computed elsewhere (see ZemanimConfig.deferVisibleSunrise).
  * @param {ZemanimConfig} config the same config object the calendar was built with
  * @param {Temporal.PlainDate} date
- * @param {number} epochMs NaN = no visible sunrise (getNetz() then keeps sea level)
+ * @param {number} epochMs NaN = no visible sunrise (getNetz() then shows its fallback)
  */
 export function setCachedVisibleSunrise(config, date, epochMs) {
 	visibleCacheFor(config).set(visibleCacheKey(date), epochMs);
@@ -100,7 +100,7 @@ export function hasCachedVisibleSunrise(config, date) {
 const hazeDelayCache = new WeakMap();
 
 /**
- * Values to show while a deferred visible sunrise is being computed (instead of sea level).
+ * Values to show while a deferred visible sunrise is being computed (instead of getNetz()'s fallback).
  * @type {WeakMap<ZemanimConfig, Map<string, number>>}
  */
 const visiblePlaceholders = new WeakMap();
@@ -511,7 +511,7 @@ class ZemanimMathBase {
 		if (ms === undefined && this.config.deferVisibleSunrise) {
 			// computed off-thread; until setCachedVisibleSunrise() fills it in, show the previous config's
 			// value if there was one (seedVisiblePlaceholders), else an estimate from a neighbouring day,
-			// else NaN -> getNetz() shows sea level
+			// else NaN -> getNetz() shows its fallback
 			this.config.deferVisibleSunrise(date);
 			const seeded = visiblePlaceholders.get(this.config)?.get(key);
 			if (seeded !== undefined)
@@ -790,17 +790,19 @@ class ZemanFunctions extends ZemanimMathBase {
 	}
 
 	/**
-	 * Netz: the visible sunrise over the terrain when a horizon set is configured, otherwise sea-level sunrise.
+	 * Netz: the visible sunrise over the terrain when a horizon set is configured. Without one (or when it gives
+	 * none: the Sun rising outside the horizon's data, a failure), the later of the sea-level sunrise and the
+	 * listed sunrise (elevated, or over the base level): a netz too early is the dangerous side. The listed one
+	 * is usually the earlier, but on a high plain the thinner air bends the light less and it can come later.
 	 * Same return shape as before (callers check for the wrapper to show seconds).
 	 * `estimated: true` while the real visible sunrise is still being computed off-thread (the value is a
 	 * neighbouring day's visible-minus-sea-level gap applied to today; see estimateVisibleSunriseEpochMs).
 	 * @returns {Temporal.ZonedDateTime | {time: Temporal.ZonedDateTime; isVisual: true; estimated?: boolean}}
 	 */
 	getNetz() {
-		const seaLevel = this.coreZC.getSeaLevelSunrise();
 		const ms = this.getVisibleSunriseEpochMs();
 		if (!Number.isFinite(ms))
-			return seaLevel;
+			return later(this.coreZC.getSeaLevelSunrise(), this.timeRange.current.listedSunrise);
 
 		const visible = Temporal.Instant
 			.fromEpochMilliseconds(Math.round(ms))
