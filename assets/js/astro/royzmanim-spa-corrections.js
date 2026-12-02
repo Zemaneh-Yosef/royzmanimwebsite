@@ -148,7 +148,8 @@
  *     switch above instead), w = ramp(night length, 12.5 h to 13.5 h) x ramp(horizon apparent altitude, +0.1 deg
  *     to -0.1 deg), each ramp linear (0 at its first end, 1 at its second), so the time moves by w x 15 s and no
  *     morning jumps by the full 15 s across a threshold. The option is ignored whenever the air for the event
- *     is a path profile ({ path: [...] }, item 8), which already contains any inversion its model forecasts;
+ *     is a forecast or ERA5 path profile ({ path: [...] }, item 8), which already contains any inversion its model
+ *     forecasts; a path whose source starts with "climatology" (the server's climatology) gets the rule;
  *     temperature-only air (monthlyClimate, NWS, a plain spec) and standard air (no provider) keep it.
  *
  * NOT ported from ChaiTables: its low-precision solar ephemeris (SPA is far better), the 6356.766 km
@@ -1689,8 +1690,9 @@ export default class ROYSPACalculator extends SPACalculator {
 	 *   (setInversionRamp(false) selects the hard switch). Checked against 519 of Rav Druk's sunrises at
 	 *   Armon HaNatziv (1993-96), with monthly normals: rms error 13.7 s without the correction, 11.4 s with it
 	 *   (ramped), 11.5 s with the hard rule. Applies with temperature-only air (monthly normals, NWS, a plain
-	 *   spec) and with standard air; ignored whenever the air for the event is a path profile ({ path }, from
-	 *   the server or ERA5), which already contains any inversion it forecasts.
+	 *   spec) and with standard air; ignored whenever the air for the event is a forecast or ERA5 path profile
+	 *   ({ path }), which already contains any inversion it forecasts; a server climatology path (source
+	 *   "climatology...") gets the rule.
 	 * @returns {number} epoch milliseconds (UTC), or NaN if the Sun is not seen to rise that day
 	 */
 	getVisibleSunrise(date, geoLocation, profile, options = {}) {
@@ -2310,13 +2312,15 @@ export default class ROYSPACalculator extends SPACalculator {
 
 	/**
 	 * Whether the air for this event is a path profile: the provider's answer carries `path` (AtmosphereSpec) and
-	 * the guardrails accept it, as _atmosphereFor decides. A refused answer means standard air, so it is not a path.
+	 * the guardrails accept it, as _atmosphereFor decides. A path whose `source` starts with "climatology" is not
+	 * path air: a climatology lacks the shallow dawn inversion, so the rule applies to it. A refused answer means standard air, so it is not a path.
 	 * @param {Temporal.PlainDate} date @param {'sunrise'|'sunset'} event @param {GeoLocation} geo
 	 */
 	_airIsPath(date, event, geo) {
 		if (!this._atmosphereProvider) return false;
 		const spec = this._atmosphereProvider(date, event, geo);
-		return !!spec && 'path' in spec && !specProblem(spec) && !anomalyProblem(spec, date, geo);
+		return !!spec && 'path' in spec && !(typeof spec.source === 'string' && spec.source.startsWith('climatology'))
+			&& !specProblem(spec) && !anomalyProblem(spec, date, geo);
 	}
 
 	/**

@@ -52,7 +52,7 @@ export function createVisibleSunriseEngine() {
 			/** Specs accumulate across requests for this config, so neighbouring days share them */
 			const table = /** @type {ProviderSnapshot} */ ({});
 			calc.setAtmosphereProvider(providerFromSnapshot(table, null));
-			state = { gen: msg.gen, geo, horizon: msg.horizon, visibleOptions: msg.visibleOptions, calc, table };
+			state = { gen: msg.gen, geo, horizon: msg.horizon, visibleOptions: { inversionCorrection: true, ...msg.visibleOptions }, calc, table };
 		},
 
 		/** current config generation (-1 before init) */

@@ -60,7 +60,7 @@ for (const spec of args.profiles ?? []) {
 	for (const e of body.events ?? []) if (e.profiles?.length) byKey.set(`${e.date}|${e.event}`, e);
 	const provider = (date, event) => {
 		const e = byKey.get(`${date.toString()}|${event}`);
-		return e ? { path: e.profiles, key: `${label}|${e.date}|${e.event}` } : null;
+		return e ? { path: e.profiles, key: `${label}|${e.date}|${e.event}`, source: e.source } : null;
 	};
 	runs.push({ label, options: {}, provider });
 	if (args["inversion-all-airs"]) addInversion(label, provider);

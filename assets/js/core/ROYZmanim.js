@@ -28,7 +28,8 @@ import { hazeDelay, hazeOn } from "../astro/star-nightfall.js";
  *   in Israel and outside it; `elevation` then doesn't apply. Off unless true (only /sunrise-test sets it, for now).
  *   Without base candidates (or not true)
  *   the times are as before: `elevation` decides between the height above sea level and sea level
- * @property {VisibleOptions} [visibleOptions] passed to getVisibleSunrise (e.g. { limb: 'top' })
+ * @property {VisibleOptions} [visibleOptions] passed to getVisibleSunrise (e.g. { limb: 'top' }); getNetz() starts
+ *   from { inversionCorrection: true }, which these options override
  * @property {boolean} [humidity] include water vapour in the refraction where the atmosphere data carry
  *   humidity (ROYSPACalculator.setHumidity; at most a few seconds). Off unless set; load the data with
  *   loadRefraction(lat, lon, { humidity: true }) so there is humidity to use
@@ -522,7 +523,7 @@ class ZemanimMathBase {
 		}
 		if (ms === undefined) {
 			try {
-				ms = this.astroCalc.getVisibleSunrise(date, this.coreZC.getGeoLocation(), horizon, this.config.visibleOptions);
+				ms = this.astroCalc.getVisibleSunrise(date, this.coreZC.getGeoLocation(), horizon, { inversionCorrection: true, ...this.config.visibleOptions });
 			} catch (e) {
 				console.error("Visible sunrise failed", e);
 				ms = NaN;
