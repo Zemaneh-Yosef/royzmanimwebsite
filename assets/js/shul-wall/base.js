@@ -6,10 +6,46 @@ import { zemanimOptionsFromConfig, zemanimConfigFrom } from "../core/zmanimSetti
 import WebsiteLimudCalendar from "../core/WebsiteLimudCalendar.js";
 import { isInIsrael } from "../misc/israel.js";
 import { languageTag } from "../misc/language.js";
-import { readStoredRefraction, refractionFromStored, refractionFromData, loadFreshRefraction, horizonRetryMs } from "../astro/place-refraction.js";
 
-/** How long reading the stored refraction data may take before the page goes on without it. */
+/** How long loading the refraction code and reading the stored refraction data may take before the page goes on without it. */
 const REFRACTION_CACHE_WAIT_MS = 4000;
+
+/** Standard refraction: what the calculator uses until (or unless) better data is had. */
+const STANDARD_REFRACTION = { atmosphereProvider: null, horizon: null, haze: null };
+
+/**
+ * The refraction code (place-refraction.js and the ~20 modules behind it), loaded on demand rather than
+ * imported, so that one of those files failing to download (a TV on weak Wi-Fi) costs the screen its
+ * refraction data rather than every module that imports this one. A failed load is asked for again next time.
+ * @type {Promise<typeof import("../astro/place-refraction.js")> | null}
+ */
+let refractionModule = null;
+function loadRefractionModule() {
+	if (!refractionModule)
+		refractionModule = import("../astro/place-refraction.js").catch((e) => {
+			refractionModule = null;
+			throw e;
+		});
+	return refractionModule;
+}
+
+/**
+ * The calculator's refraction from what is stored, or standard refraction when nothing is stored, the code
+ * can't be loaded, or either takes longer than REFRACTION_CACHE_WAIT_MS. Never rejects.
+ * @param {number} lat @param {number} lon
+ * @returns {Promise<import("../astro/place-refraction.js").Refraction>}
+ */
+function storedRefraction(lat, lon) {
+	const stored = loadRefractionModule()
+		.then(async (mod) => mod.refractionFromStored(await mod.readStoredRefraction(lat, lon)))
+		.catch((e) => {
+			console.error("Refraction code failed to load; using standard refraction", e);
+			return STANDARD_REFRACTION;
+		});
+	/** @type {Promise<typeof STANDARD_REFRACTION>} */
+	const gaveUp = new Promise((resolve) => setTimeout(() => resolve(STANDARD_REFRACTION), REFRACTION_CACHE_WAIT_MS));
+	return Promise.race([stored, gaveUp]);
+}
 
 /** @typedef {{
     seconds: boolean;
@@ -111,15 +147,28 @@ async function refreshBase(configText = document.getElementById("zy-scheduleScre
 	// fills the store (IndexedDB) for the next load.
 	const generation = ++baseGeneration;
 	const lat = geoLocation.getLatitude(), lon = geoLocation.getLongitude();
-	zmanCalc = buildZmanCalc(refractionFromStored(await readStoredRefraction(lat, lon, REFRACTION_CACHE_WAIT_MS)));
+	try {
+		zmanCalc = buildZmanCalc(await storedRefraction(lat, lon));
+	} catch (e) {
+		// stored data the calculator can't use: start from standard refraction, the download below replaces it
+		console.error("Stored refraction data failed to load", e);
+		zmanCalc = buildZmanCalc(STANDARD_REFRACTION);
+	}
 
 	// asked again while the server is still computing this place's first horizon (horizonRetryS)
 	const loadFresh = async () => {
-		const fresh = await loadFreshRefraction(lat, lon, {}, () => generation === baseGeneration);
+		let mod;
+		try {
+			mod = await loadRefractionModule();
+		} catch (e) {
+			console.error("Refraction code failed to load", e);
+			return;
+		}
+		const fresh = await mod.loadFreshRefraction(lat, lon, {}, () => generation === baseGeneration);
 		if (!fresh)
 			return;
 		try {
-			zmanCalc = buildZmanCalc(refractionFromData(fresh));
+			zmanCalc = buildZmanCalc(mod.refractionFromData(fresh));
 		} catch (e) {
 			console.error("Refraction data failed to load", e);
 			return;
@@ -131,7 +180,7 @@ async function refreshBase(configText = document.getElementById("zy-scheduleScre
 				console.error("Redrawing with the new refraction data failed", e);
 			}
 		}
-		const retryMs = horizonRetryMs(fresh);
+		const retryMs = mod.horizonRetryMs(fresh);
 		if (retryMs !== null)
 			setTimeout(() => { if (generation === baseGeneration) loadFresh(); }, retryMs);
 	};
@@ -144,6 +193,9 @@ async function refreshBase(configText = document.getElementById("zy-scheduleScre
 	}];
 }
 await refreshBase();
+// for the watchdog in _includes/shul-wall/scripts.html
+// @ts-ignore
+window.zyWallReady = true;
 
 export { scheduleSettings, geoLocation, currentZDT, jCal, zmanCalc, dtF, refreshBase, onZmanimUpdate };
 

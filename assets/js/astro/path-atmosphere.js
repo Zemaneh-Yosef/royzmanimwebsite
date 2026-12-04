@@ -142,7 +142,7 @@ export async function createServerPathAtmosphere(baseUrl, latitude, longitude, o
 	/** @param {Temporal.PlainDate} date  @param {'sunrise'|'sunset'} event */
 	const provider = (date, event) => {
 		const e = byKey.get(`${date.toString()}|${event}`);
-		return e ? { path: e.path, key: e.key } : null;
+		return e ? { path: e.path, key: e.key, source: e.source } : null;
 	};
 
 	return {
@@ -161,7 +161,7 @@ export async function createServerPathAtmosphere(baseUrl, latitude, longitude, o
 			return e.ensemble.members.map(m => ({
 				member: m.member, weight: m.weight, kind,
 				provider: (/** @type {Temporal.PlainDate} */ d, /** @type {'sunrise'|'sunset'} */ ev) =>
-					d.toString() === ds && ev === event ? { path: m.profiles, key: `${e.key}|${m.member}` } : provider(d, ev),
+					d.toString() === ds && ev === event ? { path: m.profiles, key: `${e.key}|${m.member}`, source: e.source } : provider(d, ev),
 			}));
 		},
 		/**

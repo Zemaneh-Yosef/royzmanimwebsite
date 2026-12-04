@@ -83,6 +83,12 @@ export async function reload() {
 		while (oldScripts.length > 0) {
 			const baseScript = oldScripts.item(0);
 
+			// already run in this window, and not to be run twice (the polyfill loader: _includes/polyfills.html)
+			if (baseScript.hasAttribute('data-once')) {
+				baseScript.remove();
+				continue;
+			}
+
 			const newScript = document.createElement('script');
 			if (baseScript.id)
 				newScript.id = baseScript.id;

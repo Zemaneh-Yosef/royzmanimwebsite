@@ -8,7 +8,9 @@
 // that registers the worker hands over the files it already loaded (see "cache-urls").
 //
 // - Pages (navigations), scripts, styles and JSON: network first, so a deploy shows up on the next load
-//   and files from different versions are never mixed; the stored copy is used offline. A page is stored
+//   and files from different versions are never mixed; the stored copy is used offline. Scripts, styles and
+//   JSON also fall back to it on an error answer (not 404/410) or after ASSET_TIMEOUT_MS without one, as a
+//   module that doesn't load stops the page (the shul-wall screens). A page is stored
 //   once, without its query string (/calendar?lat=… is stored as /calendar), since the location is read
 //   from the URL in the browser. A page that was never stored shows the offline page instead.
 // - Images, fonts and the like (incl. Google Fonts): served from storage, refreshed in the background,
@@ -23,6 +25,7 @@ var ASSETS = "zemaneh-yosef-assets";
 var MAX_ASSETS = 250;
 var OFFLINE_PAGE = "/offline";
 var NAV_TIMEOUT_MS = 6000;
+var ASSET_TIMEOUT_MS = 8000;
 var FONT_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"];
 var SKIP_EXTENSIONS = /\.(pdf|pdn|psd|mp4|webm|zip)$/i;
 var NETWORK_FIRST_EXTENSIONS = /\.(m?js|css|json|html?|webmanifest)$/i;
@@ -201,7 +204,7 @@ self.addEventListener("fetch", function (event) {
 		event.respondWith(staleWhileRevalidate(event, request));
 		return;
 	}
-	event.respondWith(networkFirst(request, false));
+	event.respondWith(networkFirst(request, false, event));
 });
 
 function isStorable(response) {
@@ -251,19 +254,46 @@ function trimAssets() {
 	return trimming;
 }
 
-function networkFirst(request, isNavigation) {
+function networkFirst(request, isNavigation, event) {
 	var key = cacheKey(request);
+	var storing = Promise.resolve();
 	var network = fetch(request).then(function (response) {
 		if (isStorable(response)) {
 			var copy = response.clone();
-			caches.open(CACHE).then(function (cache) { return cache.put(key, copy); });
+			storing = caches.open(CACHE).then(function (cache) { return cache.put(key, copy); }).catch(function () {});
 		}
 		return response;
 	});
 
 	if (!isNavigation) {
-		return network.catch(function () {
-			return match(key).then(function (hit) { return hit || Response.error(); });
+		// Scripts, styles and JSON. One module that fails to load stops every module importing it (a TV
+		// screen goes dark until something reloads it), so the stored copy also stands in for an error
+		// answer (Cloudflare or GitHub Pages having a bad moment; not 404/410, where the file is gone) and
+		// for a download that stalls. The download goes on, and stores the file when it arrives.
+		if (event) event.waitUntil(network.then(function () { return storing; }, function () {}));
+		return new Promise(function (resolve) {
+			var settled = false;
+			function answer(response) {
+				if (!settled) { settled = true; resolve(response); }
+			}
+			// the stored copy if there is one, else `otherwise` (null: keep waiting for the network)
+			function stored(otherwise) {
+				return match(key).then(function (hit) {
+					if (hit) answer(hit);
+					else if (otherwise) answer(otherwise);
+				}, function () {
+					if (otherwise) answer(otherwise);
+				});
+			}
+			var timer = setTimeout(function () { stored(null); }, ASSET_TIMEOUT_MS);
+			network.then(function (response) {
+				clearTimeout(timer);
+				if (response.ok || response.status === 404 || response.status === 410) answer(response);
+				else stored(response);
+			}, function () {
+				clearTimeout(timer);
+				stored(Response.error());
+			});
 		});
 	}
 
