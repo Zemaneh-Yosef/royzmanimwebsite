@@ -7,7 +7,8 @@ layout: nothing
 <link id="bs" href="/assets/libraries/bootstrap/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous"/>
 <link href="/assets/fonts/subtitle/stylesheet.css" rel="stylesheet">
 <link href="/assets/css/shul-wall/clock.css" rel="stylesheet">
-<!-- styles the netz countdown (clockCountdown.html, included below); without it, the countdown prints every digit as a tall column and pushes the zmanim off the screen -->
+<link href="/assets/css/shul-wall/marquee.css" rel="stylesheet" />
+<!-- styles the netz countdown (clockCountdown.html, included below); without it, the countdown prints every digit as a tall column and pushes the schedule off the screen -->
 <link href="/assets/css/timer.css" rel="stylesheet">
 
 <style>
@@ -24,6 +25,9 @@ layout: nothing
 		--design-w: 1920;
 		--design-h: 1080;
 		--bs-body-color: white;
+		--tablet: rgba(33, 31, 32, .9);
+		--gold: #b99f6e;
+		--gold-dark: #72603b;
 	}
 
 	html {
@@ -41,19 +45,16 @@ layout: nothing
 		overflow: hidden;
 	}
 
+	/* The board on top, the zemanim strip along the bottom */
 	#content {
 		width: 100vw;
 		height: 100vh;
 		display: grid;
+		grid-template-rows: minmax(0, 1fr) auto;
 		background-image: url(/assets/images/shul-wall/grapevine_pattern_ohr_hatorah_2.png);
 		background-size: contain;
 		font-family: 'Neutro', var(--bs-body-font-family);
-	}
-
-	#content > * {
-		grid-area: 1 / 1;
-		min-width: 0;
-		min-height: 0;
+		overflow: hidden;
 	}
 
 	.centerLeftgrid svg {
@@ -82,36 +83,32 @@ layout: nothing
 
 	#dataGrid {
 		margin: 1.35rem 1.2rem 0;
-		z-index: 5;
+		min-height: 0;
 		display: grid;
 
 		grid-template-areas:
 			"logo    building bsd"
-			"zmanim  building weekday";
-		/* Side tablets shrink-wrap their content (capped so long text wraps instead of
-		   taking over the screen); the middle tablet gets whatever is left.
-		   minmax(0, 1fr) stops the middle column's content from pushing it wider,
-		   which is what lets the Parasha name fit to the column instead of the reverse. */
-		/* --side is set by the script at the bottom to the wider of the two side tablets,
-		   so both sides are always the same width. Before it runs, fall back to shrink-wrap. */
-		grid-template-columns:
-			var(--side, fit-content(32%))
-			minmax(0, 1fr)
-			var(--side, fit-content(32%));
+			"weekday building flyers";
+		/* Equal side tablets: the flyers need a fixed frame, not one that follows the schedule's text */
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr);
+		grid-template-rows: auto minmax(0, 1fr);
 		position: relative; /* containing block for the logo's grid area */
-		grid-template-rows: auto 1fr;
 		align-items: center;
-		gap: 2.1rem;
+		column-gap: 2.1rem;
+		row-gap: 1.35rem;
 	}
 
 	#dataGrid .templeBG {
 		height: 100%;
-		background: rgba(33, 31, 32, .9);
+		min-height: 0;
+		background: var(--tablet);
 		border-top-left-radius: 50% 7%;
 		border-top-right-radius: 50% 7%;
 		padding: 1rem;
-		box-shadow: 0 0 .4375rem .3125rem rgba(33, 31, 32, .9);
+		box-shadow: 0 0 .4375rem .3125rem var(--tablet);
 		padding-top: 3rem;
+		display: flex;
+		flex-direction: column;
 	}
 
 	.schedule-entry-grid {
@@ -131,9 +128,8 @@ layout: nothing
 
 	#gne {
 		grid-area: logo;
-		/* Absolutely positioned inside its grid area: the logo no longer influences
-		   the column width (or row height). It just scales down to fit whatever
-		   cell the tablets and בס"ד define. */
+		/* Absolutely positioned inside its grid area: the logo doesn't decide the row height,
+		   it just scales down to fit the cell that בס"ד and the credits define. */
 		position: absolute;
 		inset: 0;
 		width: 100%;
@@ -143,47 +139,46 @@ layout: nothing
 		filter: drop-shadow(0 .3125rem .25rem rgba(0,0,0,1));
 	}
 
-	.wideView {
+	/* בס"ד, with the credits right underneath */
+	#bsdArea {
+		grid-area: bsd;
 		display: flex;
 		flex-direction: column;
+		align-items: flex-end;
+		padding-right: 1.5rem;
+		z-index: 3;
 	}
 
-	.wideView > * {
-		width: 100%;
-		display: flex;
-		font-size: 2em;
-		justify-content: space-between;
-		gap: 1em; /* keeps name and time apart when the tablet shrink-wraps */
-	}
+	#bsD {
+		font-family: "Narkisim";
+		line-height: 1;
+		font-size: 8rem;
+		text-align: right;
 
-	.wideView > *:first-child {
-		padding-left: 0;
-	}
+		color: transparent;
+		background: linear-gradient(69deg, #4f3e26 37%, #725b37 50%, #4f3e26 62%);
+		background-clip: text;
 
-	.wideView > *:last-child {
-		padding-right: 0;
-	}
+		width: min-content;
 
-	.wideView > *:not(:last-child) {
-		border-bottom: 1px solid rgba(255,255,255,.5);
-	}
-
-	article > .langTV {
-		height: calc(100% - 1em - 8px);
-		font-weight: bold;
+		filter: drop-shadow(0 .3125rem .25rem rgba(0,0,0,1));
 	}
 
 	#poweredBy {
-		justify-self: center;
-		align-self: end;
-		padding-top: 1.35rem;
-		padding-bottom: 1.35rem;
-		text-align: center;
-		line-height: 1.2;
+		max-width: 100%;
+		margin-top: .5rem;
+		padding: .35rem .75rem;
+		text-align: right;
+		font-size: 1.3rem;
+		line-height: 1.25;
 		color: white;
-		width: 100%;
-		background: linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,.5) 25%, rgba(0,0,0,1) 100%);
-		z-index: 20;
+		background: rgba(0, 0, 0, .55);
+		border-radius: .4rem;
+	}
+
+	#poweredBy .lang-he {
+		direction: rtl;
+		display: block;
 	}
 
 	#dataGrid .list-group-item {
@@ -204,46 +199,73 @@ layout: nothing
 		border: none;
 	}
 
-	#physicalLocation {
-		width: 75%;
-		justify-self: center;
-	}
-
-	#dailZmanim {
-		grid-area: zmanim;
-	}
-
-	#bsD {
-		grid-area: bsd;
-		font-family: "Narkisim";
-		line-height: 1;
-		padding-right: 1.5rem;
-		font-size: 8rem;
-		z-index: 3;
-		text-align: right;
-
-		color: transparent;
-		background: linear-gradient(69deg, #4f3e26 37%, #725b37 50%, #4f3e26 62%);
-		background-clip: text;
-
-		width: min-content;
-		justify-self: end;
-
-		filter: drop-shadow(0 .3125rem .25rem rgba(0,0,0,1));
-	}
-
+	/* Left tablet: the weekday schedule. Heading, countdown and day notes keep their height;
+	   the schedule takes what's left and scrolls if it's longer than that. */
 	#weekday {
 		grid-area: weekday;
 	}
 
+	#weekday > :not(zman-schedule) {
+		flex: 0 0 auto;
+	}
+
+	#dataGrid zman-schedule {
+		display: block;
+		min-height: 0;
+		overflow: hidden;
+		--bs-list-group-border-width: 0;
+	}
+
+	#weekday > zman-schedule {
+		flex: 1 1 0;
+	}
+
+	#dayNotes .list-group-item {
+		font-size: 1.6em;
+		text-align: center;
+	}
+
+	/* Right tablet: the flyers */
+	#flyers {
+		grid-area: flyers;
+		padding-bottom: 1.5rem;
+	}
+
+	#flyerCarousel,
+	#flyerCarousel .carousel-inner,
+	#flyerCarousel .carousel-item {
+		height: 100%;
+	}
+
+	#flyerCarousel {
+		flex: 1 1 0;
+		min-height: 0;
+	}
+
+	#flyerCarousel .carousel-item > img {
+		height: 100%;
+		width: 100%;
+		object-fit: contain;
+	}
+
+	/* Middle: the building. Sits on the floor and grows upward; if the Shabbat schedule
+	   would push it past the top, the schedule scrolls instead. */
 	#shulScheduling {
 		grid-area: building;
-		background: #b99f6e;
-		border: .3125rem groove #72603b;
+		background: var(--gold);
+		border: .3125rem groove var(--gold-dark);
 		border-bottom: none;
 		align-self: end;
+		max-height: 100%;
 		width: 100%;
 		min-width: 0;
+		display: flex;
+		flex-direction: column;
+	}
+
+	#shulScheduling > #dates,
+	#shulScheduling > #clock {
+		flex: 0 0 auto;
 	}
 
 	#dates {
@@ -278,17 +300,29 @@ layout: nothing
 
 		display: flex;
 		width: 100%;
+		flex: 0 1 auto;
+		min-height: 0;
 	}
 
 	#boardContent {
 		background: rgb(33, 31, 32);
 		padding: 1rem;
-		padding-bottom: 4rem;
+		padding-bottom: 2rem;
 		color: white;
 		flex: 1 1;
 		min-width: 0; /* lets fitty measure the real available width */
 		width: 100%;
 		text-align: center;
+		display: flex;
+		flex-direction: column;
+	}
+
+	#boardContent > :not(zman-schedule) {
+		flex: 0 0 auto;
+	}
+
+	#boardContent > zman-schedule {
+		flex: 0 1 auto;
 	}
 
 	#boardContentCont::after {
@@ -299,6 +333,11 @@ layout: nothing
 		margin-left: 1.25rem;
 	}
 
+	.schedule-marquee-track,
+	.schedule-marquee-track .list-group-item {
+		width: 100%;
+	}
+
 	hr {
 		margin: .25rem 0;
 	}
@@ -307,38 +346,72 @@ layout: nothing
 		font-size: 0.75em;
 	}
 
-	/*
-	 * Language pages. Normally driven by data-current-page; while the width script
-	 * is measuring, data-measure-page temporarily takes over so every language
-	 * can be measured without touching the real page flip.
-	 */
-	#content:is([data-measure-page="2"], :not([data-measure-page])[data-current-page="2"]) .timeDisplayWide.nextDay::before {
+	/* The zemanim, sliding along the bottom */
+	#timesBar {
+		position: relative;
+		z-index: 20;
+		overflow: hidden;
+		background: rgb(20, 19, 19);
+		border-top: .3125rem groove var(--gold-dark);
+		box-shadow: 0 -.4rem .8rem rgba(0, 0, 0, .6);
+		padding: .55rem 0;
+	}
+
+	#times {
+		display: flex;
+		gap: 3.5rem;
+		font-size: 2.4rem;
+		line-height: 1.2;
+		white-space: nowrap;
+		padding-inline: 1.75rem;
+	}
+
+	#times > * {
+		display: flex;
+		gap: .6rem;
+		align-items: baseline;
+	}
+
+	#times > * > *:first-child,
+	#times > * > .langTV {
+		font-weight: 700;
+		color: var(--gold);
+	}
+
+	#times .secondShemaDispl {
+		font-size: .7em;
+	}
+
+	/* Language pages */
+	#content[data-current-page="2"] .timeDisplayWide.nextDay::before {
 		content: "מחר, ";
 		unicode-bidi: isolate;
 	}
 
-	#content:is([data-measure-page="1"], :not([data-measure-page])[data-current-page="1"]) .timeDisplayWide.nextDay::before {
+	#content[data-current-page="1"] .timeDisplayWide.nextDay::before {
 		content: "Tom., ";
 	}
 
-	#content:is([data-measure-page="3"], :not([data-measure-page])[data-current-page="3"]) .timeDisplayWide.nextDay::before {
+	#content[data-current-page="3"] .timeDisplayWide.nextDay::before {
 		content: "Завтра, ";
 	}
 
-	#content:is([data-measure-page="1"], :not([data-measure-page])[data-current-page="1"]) .langTV:not(.lang-en) {
+	#content[data-current-page="1"] .langTV:not(.lang-en) {
 		display: none;
 	}
 
-	#content:is([data-measure-page="2"], :not([data-measure-page])[data-current-page="2"]) .langTV:not(.lang-he) {
+	#content[data-current-page="2"] .langTV:not(.lang-he) {
 		display: none;
 	}
 
-	#content:is([data-measure-page="3"], :not([data-measure-page])[data-current-page="3"]) .langTV:not(.lang-ru) {
+	#content[data-current-page="3"] .langTV:not(.lang-ru) {
 		display: none;
 	}
 
 	#dataGrid h3 {
-		font-size: 3.5rem;
+		font-size: 3rem;
+		line-height: 1.1;
+		text-align: center;
 	}
 
 	[data-parasha] {
@@ -365,32 +438,35 @@ layout: nothing
 			<div id="clock"><span data-sw-hour></span><span class="blink">:</span><span data-sw-minute></span> <span data-sw-portion></span></div>
 			<div id="boardContentCont">
 				<div id="boardContent">
-					<h1 data-parasha data-prefix="he"></h1>
+					<div><h1 data-parasha data-prefix="he"></h1></div>
 					<div class="centerLeftgrid">
 						<div style="text-align: left; width: fit-content;">
 							<div data-lightingCandles><i class="bi bi-fire"></i> </div>
 							<div data-tzetShab data-rt-text='R"T'><svg viewBox="0 0 100 100"><use href="/assets/images/havdalah.svg#Layer_1"/></svg> </div>
 						</div>
 					</div>
-					<div class="card">
-						<zman-schedule class="list-group list-group-flush" id="shabbatSch">
-						</zman-schedule>
-					</div>
+					<zman-schedule class="list-group list-group-flush" id="shabbatSch">
+					</zman-schedule>
 				</div>
 			</div>
 		</div>
-		<div id="bsD">בס"ד</div>
-		<div id="dailZmanim" class="templeBG">
-			<h3 style="text-align: center; margin-bottom: 0;">
-				<span class="langTV lang-he">זמני היום</span>
-				<span class="langTV lang-ru">Зманим дня</span>
-				<span class="langTV lang-en">Halachic Times</span>
+		<div id="bsdArea">
+			<div id="bsD">בס"ד</div>
+			<div id="poweredBy">
+				<span class="langTV lang-en">Powered using זמני יוסף, developed by Maor Na'im. All Halachic times based on Maran Ovadia Yosef zt"l</span>
+				<span class="langTV lang-he">הובה עליכם ממאור נעים והלוח זמני יוסף, שהולך על פי שיטת מרן עובדיה זצ"ל</span>
+				<span class="langTV lang-ru">Работает на основе "זמני יוסף", разработан Маором Наимом. Все галахические времена основаны на учении Марана Овадьи Йосефа, зт"л.</span>
+			</div>
+		</div>
+		<div id="weekday" class="templeBG">
+			<h3>
+				<span class="langTV lang-en">Weekday Schedule</span>
+				<span class="langTV lang-he">תפילות ימי חול</span>
+				<span class="langTV lang-ru">Расписание будних дней</span>
 			</h3>
 			{% include clockCountdown.html %}
-			<section class="wideView" data-zfFind="calendarFormatter" data-langPull="he en ru">
-				{% include shul-wall/zman-articles.html langs="he en ru" %}
-			</section>
-			<div class="card mb-2 mt-2 mt-lg-0" style="font-size: .8rem;">
+			<zman-schedule class="list-group list-group-flush" id="weekdaySch"></zman-schedule>
+			<div id="dayNotes" class="card mt-2">
 				<ul class="list-group list-group-flush">
 					<li class="list-group-item" data-zfReplace="SpecialDay" style="display: none;"></li>
 					<li class="list-group-item" data-zfFind="FastDays" style="display: none;">
@@ -439,17 +515,19 @@ layout: nothing
 				</ul>
 			</div>
 		</div>
-		<div id="weekday" class="templeBG">
-			<h3 style="text-align: center;">Weekday Schedule</h3>
-			<div class="card">
-				<zman-schedule class="list-group list-group-flush" id="weekdaySch"></zman-schedule>
+		<div id="flyers" class="templeBG">
+			<div id="flyerCarousel" class="carousel slide carousel-fade" data-bs-ride="carousel">
+				<div class="carousel-inner">
+					<!-- shown until the flyers load, and if there are none -->
+					<div class="carousel-item active"><img src="/assets/images/shul-wall/ohr-hatora.png" class="d-block" alt=""></div>
+				</div>
 			</div>
 		</div>
 	</div>
-	<div id="poweredBy">
-		<span class="langTV lang-en">Powered using זמני יוסף, developed by Maor Na'im. All Halachic times based on Maran Ovadia Yosef zt"l</span>
-		<span class="langTV lang-he">הובה עליכם ממאור נעים והלוח זמני יוסף, שהולך על פי שיטת מרן עובדיה זצ"ל</span>
-		<span class="langTV lang-ru">Работает на основе "זמני יוסף", разработан Маором Наимом. Все галахические времена основаны на учении Марана Овадьи Йосефа, зт"л.</span>
+	<div id="timesBar">
+		<div id="times" data-zfFind="calendarFormatter" data-langPull="he en ru">
+			{% include shul-wall/zman-articles.html langs="he en ru" %}
+		</div>
 	</div>
 </div>
 
@@ -491,43 +569,35 @@ layout: nothing
 	document.fonts?.ready.then(() => window.fittyElem.forEach(f => f.fit()));
 </script>
 <script type="module">
-	// Keep both side tablets at the same width: the widest natural width of either
-	// side, across EVERY language page (not just the one currently showing), so the
-	// layout never shifts when the page flips and the longest language always fits.
-	// All measuring happens synchronously in one frame, so nothing flickers on screen.
-	const grid = document.getElementById('dataGrid');
+	import autoscrollSchedules from '/assets/js/shul-wall/scheduleAutoscroll.js';
+	import { keepTrying, fetchOk } from '/assets/js/shul-wall/reload.js';
+
+	setTimeout(() => {
+		// the zemanim along the bottom (40 seconds a loop), and any schedule too long for its box
+		autoscrollSchedules('#times', { axis: 'x', seconds: 40 });
+		autoscrollSchedules('zman-schedule', { gap: 0 });
+	}, 2000);
+
+	// The strip shows the current language, so its length changes with each page flip. A class
+	// change on the strip makes the scroller measure it again (and carry on from where it was).
 	const content = document.getElementById('content');
-	const pageCount = parseInt(content.dataset.pageCount) || 1;
-	let queued = false;
+	const times = document.getElementById('times');
+	new MutationObserver(() => {
+		times.className = `lang-page-${content.dataset.currentPage}`;
+	}).observe(content, { attributes: true, attributeFilter: ['data-current-page'] });
 
-	function equalizeSides() {
-		queued = false;
-		grid.style.removeProperty('--side'); // let the sides shrink-wrap for measuring
-		let maxSide = 0;
-		for (let page = 1; page <= pageCount; page++) {
-			content.dataset.measurePage = page;
-			const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').map(parseFloat);
-			maxSide = Math.max(maxSide, cols[0], cols[2]);
-		}
-		delete content.dataset.measurePage;
-		grid.style.setProperty('--side', `${maxSide}px`);
+	keepTrying('flyerLoad', async () => {
+		const flyerURLs = (await (await fetchOk('https://zemaneh-yosef.github.io/extras/ls.txt')).text())
+			.split('\n')
+			.map(str => str.trim())
+			.filter(str => str.startsWith('./ohr-hatora/flyer/'));
 
-		// The middle column may have changed width; refit the Parasha name to it.
-		// @ts-ignore
-		window.fittyElem?.forEach(f => f.fit());
-	}
+		if (!flyerURLs.length)
+			return; // keep the logo slide
 
-	function queue() {
-		if (queued) return;
-		queued = true;
-		requestAnimationFrame(equalizeSides);
-	}
-
-	const watch = new MutationObserver(queue);
-	for (const id of ['dailZmanim', 'weekday', 'bsD'])
-		watch.observe(document.getElementById(id), { childList: true, subtree: true, characterData: true, attributes: true });
-
-	window.addEventListener('resize', queue);
-	document.fonts?.ready.then(queue);
-	queue();
+		document.querySelector('#flyerCarousel .carousel-inner').innerHTML = flyerURLs
+			.map((url, index) =>
+				`<div class="carousel-item ${index == 0 ? "active" : ''}" data-bs-interval="10000"><img src="${url.replace('./', 'https://zemaneh-yosef.github.io/extras/')}" class="d-block" alt=""></div>`)
+			.join('');
+	});
 </script>
