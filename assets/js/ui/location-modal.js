@@ -14,6 +14,7 @@ import * as KosherZmanim from "../../libraries/kosherZmanim/kosher-zmanim.js";
 import { hazeOn } from "../astro/star-nightfall.js";
 import { settings, saveSetting } from "../settings/handler.js";
 import { isInIsrael, applyLocationDefaults } from "../misc/israel.js";
+import { horizonHasBase } from "../core/zmanimSettings.js";
 
 /** @typedef {import("../core/refraction-snapshot.js").AtmosphereSpec} AtmosphereSpec */
 /** @typedef {import("../core/refraction-snapshot.js").Horizon} Horizon */
@@ -300,6 +301,7 @@ export default class LocationModal {
 		this._setText("locationLat", geo.getLatitude().toString());
 		this._setText("locationLng", geo.getLongitude().toString());
 		this._setText("locationElev", `${geo.getElevation().toFixed(1)} m`);
+		this._setNodes("locationElevUse", this._elevationUse());
 
 		let offset = "";
 		try {
@@ -311,6 +313,22 @@ export default class LocationModal {
 		this._setNodes("locationGroundHeight", ground === null
 			? val(tri({ he: "לא זמין", "he-Latn": "not available" }))
 			: val(`${ground.toFixed(1)} m`));
+	}
+
+	/**
+	 * How the calendar uses the elevation, from the config it computes with: over the land the horizon lies on
+	 * (the base level) where the horizon carries one, else the elevation above, else sea level. Nothing until
+	 * the calculator is set up.
+	 */
+	_elevationUse() {
+		const config = this.updater.zmanCalc?.config;
+		if (!config) return document.createDocumentFragment();
+		const t = config.baseLevel && horizonHasBase(this._horizon())
+			? { he: " (הנץ והשקיעה נמדדים מעל הקרקע שעליה האופק)", "he-Latn": " (sunrise and sunset measured above the land the horizon lies on)" }
+			: config.elevation
+				? { he: " (בשימוש)", "he-Latn": " (in use)" }
+				: { he: " (לא בשימוש, גובה פני הים)", "he-Latn": " (not in use: sea level)" };
+		return tri(t);
 	}
 
 	/** The refraction server's height for the spot, or null without a terrain horizon. */
