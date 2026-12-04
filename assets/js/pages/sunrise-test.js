@@ -460,7 +460,7 @@ function colNotes(attr, newNote) {
 		newNote
 	];
 	const ref = refIndex();
-	notes[ref] += tr(" · today's calendar: the others are compared with it", " · הלוח של היום: האחרות מושוות אליה");
+	notes[ref] += tr(" · the calendar before horizons: the others are compared with it", " · הלוח שלפני נתוני האופק: האחרות מושוות אליה");
 	document.querySelectorAll(`[${attr}]`).forEach(el => {
 		const i = parseInt(/** @type {string} */ (el.getAttribute(attr)));
 		el.textContent = notes[i];
@@ -469,8 +469,8 @@ function colNotes(attr, newNote) {
 }
 
 /**
- * The column the others are compared with: what the calendar shows today at the place shown, by the site's
- * default (elevation on in Israel, off abroad): 0 elevation on, 1 elevation off. Not the visitor's own
+ * The column the others are compared with: what the calendar showed before horizons at the place shown, by its
+ * default (elevation on in Israel, off abroad; the new way is the default now): 0 elevation on, 1 elevation off. Not the visitor's own
  * elevation setting: a saved one applies to every place, so one chosen for a calendar abroad would compare
  * Jerusalem with sea level.
  */
@@ -492,7 +492,7 @@ function addSection(tbody, content) {
 }
 
 /**
- * A row: its name and the three columns, the others marked where they differ from today's calendar (refIndex)
+ * A row: its name and the three columns, the others marked where they differ from the calendar before horizons (refIndex)
  * @param {string} name
  * @param {(Temporal.ZonedDateTime | Temporal.Duration | null)[]} values
  * @param {"time" | "duration"} [kind]
@@ -668,7 +668,7 @@ async function scanYear() {
 
 	// the gaps between each two ways
 	const names = [tr("elevation on", "גובה מופעל"), tr("elevation off", "גובה כבוי"), tr("the new way", "השיטה החדשה")];
-	// each against today's calendar, then the new way against the other old way
+	// each against the calendar before horizons, then the new way against the other old way
 	const ref = refIndex(), other = 1 - ref;
 	const pairs = [[2, ref], [other, ref], [2, other]];
 	const ext = $("stExtremeRows");

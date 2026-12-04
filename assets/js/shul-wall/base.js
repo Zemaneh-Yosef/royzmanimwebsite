@@ -28,6 +28,7 @@ const REFRACTION_CACHE_WAIT_MS = 4000;
         tekufaCalc: "shemuel" | "adabaravah";
         forceSunSeasonal: boolean;
         elevation?: boolean;
+        baseLevel?: boolean;
     },
     customTimes: {
         candleLighting: number,
@@ -99,7 +100,8 @@ async function refreshBase(configText = document.getElementById("zy-scheduleScre
 	jCal = new WebsiteLimudCalendar(currentZDT.toPlainDate());
 	jCal.setInIsrael(isInIsrael(geoLocation.getLatitude(), geoLocation.getLongitude()))
 	scheduleSettings.calendarToggle.tekufaMidpoint ??= jCal.getInIsrael() ? "arbitrary" : "hatzoth";
-	scheduleSettings.calendarToggle.elevation ??= jCal.getInIsrael();
+	// elevation and baseLevel not filled in: zemanimOptionsFromConfig gives the calendar's defaults (over the base
+	// level wherever the horizon carries it; elsewhere elevated in Israel only). "elevation": false keeps sea level.
 
 	// ─── Refraction (forecast air + terrain horizon), same source as the website and weekly print ───
 	// Every other module on the page imports this one, so nothing is drawn until this finishes: never wait

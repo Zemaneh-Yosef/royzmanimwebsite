@@ -1092,8 +1092,9 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 		// kept by the path model's cell Open-Meteo reported (none from NWS, Open-Meteo's single temperature or the
 		// server alone: then only within GPS noise)
 		const cell = atm?.forecastCell ?? undefined;
-		// Evaluating ~66 sunrises/sunsets takes a moment; do it after the page has rendered
-		whenIdle(() => {
+		// Evaluating ~66 sunrises/sunsets takes a moment; do it after the page has rendered. Not where there is
+		// nowhere to keep it (no IndexedDB: the notification server, which loads every place's forecast itself)
+		if (typeof indexedDB !== "undefined") whenIdle(() => {
 			/** @type {CachedForecast} */
 			const forecast = { fetchedAt, table: snapshotProvider(provider, null, yesterdayAt(p.forecast.lon), FORECAST_DAYS), cell: cell ?? null };
 			writeForPlace(p.forecast, "forecast", forecast, cell);

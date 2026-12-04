@@ -844,16 +844,20 @@ function buildColumn(prof, surfaceLayer, humidity = false, latitudeDeg = NaN) {
 	// Tabulate for speed: 2 m steps to 3 km, 20 m steps to the top (COL_* below). The lowest few metres
 	// (the surface layer over water) stay exact; elsewhere linear interpolation is far below 0.01".
 	// The table is filled as the rays reach it: a medium serves one date and event, and its rays touch only
-	// a fraction of the ~4,500 heights, so tabulating them all up front was most of the medium's cost.
+	// a fraction of the ~4,500 heights (about a tenth), so tabulating them all up front was most of the
+	// medium's cost. Its memory is likewise taken a page of COL_PAGE heights at a time, as the rays reach
+	// them: a whole table was ~70 KB per column, 9 columns per sunrise or sunset, mostly never written.
 	const size = COL_N1 + COL_N2 + 2;
 	/** @type {ColumnTable} */
 	const table = {
-		tN: new Float64Array(size), tD: new Float64Array(size), filled: new Uint8Array(size), exact,
+		pages: new Array(Math.ceil(size / COL_PAGE)).fill(null), filled: new Uint8Array(size), exact,
 		/** @param {number} i */
 		fill(i) {
 			const z = i <= COL_N1 ? i * COL_D1 : COL_Z1 + (i - COL_N1) * COL_D2;
 			const v = exact(z);
-			table.tN[i] = v[0]; table.tD[i] = v[1]; table.filled[i] = 1;
+			const page = table.pages[i >> COL_PAGE_BITS] ??= new Float64Array(2 * COL_PAGE);
+			const k = (i & (COL_PAGE - 1)) << 1;
+			page[k] = v[0]; page[k + 1] = v[1]; table.filled[i] = 1;
 		},
 	};
 	const pair = new Float64Array(2);
@@ -868,13 +872,17 @@ function buildColumn(prof, surfaceLayer, humidity = false, latitudeDeg = NaN) {
 // Column tables: 2 m steps to 3 km, 20 m steps to the top (see buildColumn)
 const COL_Z1 = 3000, COL_D1 = 2, COL_D2 = 20, COL_ZEXACT = 3;
 const COL_N1 = COL_Z1 / COL_D1, COL_N2 = Math.ceil((PATH_TOP_M + 2000 - COL_Z1) / COL_D2);
+/** Heights per page of a column table (a power of two): N and dN/dz side by side, allocated when first written */
+const COL_PAGE_BITS = 6, COL_PAGE = 1 << COL_PAGE_BITS;
 
 /**
  * A column's lazily filled table of N and dN/dz, plus the exact model for what the table doesn't cover.
+ * Height i is at pages[i >> COL_PAGE_BITS][2k] (N) and [2k + 1] (dN/dz), k = i & (COL_PAGE - 1); a page is
+ * null until one of its heights is filled (filled[i]).
  * Plain data rather than a closure per column, so the ray tracer's lookups all go through one function
  * (columnInto) that the engine can inline: a closure per column made that call site see one function per
  * column, too many to inline.
- * @typedef {{ tN: Float64Array, tD: Float64Array, filled: Uint8Array,
+ * @typedef {{ pages: (Float64Array | null)[], filled: Uint8Array,
  *             exact: (z: number) => [number, number], fill: (i: number) => void }} ColumnTable
  */
 
@@ -891,9 +899,12 @@ function columnInto(t, z, out, o) {
 	const filled = t.filled;
 	if (!filled[i]) t.fill(i);
 	if (!filled[i + 1]) t.fill(i + 1);
-	const f = x - i, tN = t.tN, tD = t.tD;
-	out[o] = tN[i] + (tN[i + 1] - tN[i]) * f;
-	out[o + 1] = tD[i] + (tD[i + 1] - tD[i]) * f;
+	const f = x - i, k = (i & (COL_PAGE - 1)) << 1;
+	const a = /** @type {Float64Array} */ (t.pages[i >> COL_PAGE_BITS]);
+	// height i + 1 is on the same page, or first on the next
+	const b = k + 2 < 2 * COL_PAGE ? a : /** @type {Float64Array} */ (t.pages[(i + 1) >> COL_PAGE_BITS]), kb = (k + 2) & (2 * COL_PAGE - 1);
+	out[o] = a[k] + (b[kb] - a[k]) * f;
+	out[o + 1] = a[k + 1] + (b[kb + 1] - a[k + 1]) * f;
 }
 
 /** small string hash for cache keys @param {string} s */
@@ -999,7 +1010,8 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 		let i = COL_N1 + COL_N2 + 1;
 		for (; i >= 0; i--) {
 			if (!t.filled[i]) t.fill(i);
-			if (!(1 + t.tN[i] + rMax * t.tD[i] >= 0)) break;
+			const page = /** @type {Float64Array} */ (t.pages[i >> COL_PAGE_BITS]), k = (i & (COL_PAGE - 1)) << 1;
+			if (!(1 + page[k] + rMax * page[k + 1] >= 0)) break;
 		}
 		const lowest = i + 1;
 		z = lowest > COL_N1 + COL_N2 + 1 ? Infinity

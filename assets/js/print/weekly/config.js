@@ -30,7 +30,10 @@
  * @property {'hatzoth'|'arbitrary'} [tekufaMidpoint] - Tekufa clock: "hatzoth" (−20m56s) or "arbitrary" (fixed); defaults by Israel.
  * @property {string} [tekufaCalc] - Calculation method used for season changes (e.g., "shemuel").
  * @property {boolean} forceSunSeasonal - Forces seasonal calculations based directly on the sun.
- * @property {boolean} [elevation] - Use the locations' elevation for sunrise / sunset; defaults by Israel.
+ * @property {boolean} [elevation] - Where there is no base level, the locations' height above sea level for sunrise
+ *   / sunset; defaults by Israel. false also turns the base level off (unless baseLevel says otherwise).
+ * @property {boolean} [baseLevel] - Sunrise / sunset over the land the horizon lies on, wherever the horizon carries
+ *   it; on by default unless elevation is false.
  */
 
 /**
@@ -141,7 +144,8 @@ async function configFromSettings() {
 			tekufaMidpoint: settings.calendarToggle.tekufaMidpoint(),
 			tekufaCalc: settings.calendarToggle.tekufaCalc(),
 			forceSunSeasonal: settings.calendarToggle.forceSunSeasonal(),
-			elevation: settings.calendarToggle.useElevation(isInIsrael(lat, long))
+			elevation: settings.calendarToggle.useElevation(isInIsrael(lat, long)),
+			baseLevel: settings.calendarToggle.useBaseLevel()
 		},
 		customTimes: {
 			candleLighting: settings.customTimes.candleLighting(),
@@ -202,7 +206,7 @@ function normalize(config) {
 			rtKulah: true,
 			forceSunSeasonal: false,
 			tekufaMidpoint: israel ? 'arbitrary' : 'hatzoth',
-			elevation: israel,
+			// elevation and baseLevel left out: zemanimOptionsFromConfig gives the calendar's defaults
 			...config.calendarToggle
 		},
 		customTimes: {

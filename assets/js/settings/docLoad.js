@@ -70,9 +70,23 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         if (document.getElementById('elevationToggle')) {
-            const useElevation = settings.calendarToggle.useElevation(isInIsrael(settings.location.lat(), settings.location.long()));
-            document.getElementById('elevationOn').checked = useElevation;
-            document.getElementById('elevationOff').checked = !useElevation;
+            // Not set, elevation is on wherever the place's horizon arrives with its base level, and as before horizons
+            // (on in Israel only) where it doesn't: the calendar says which (zmanimhorizon) once it knows. Until then,
+            // or on a page without a calendar, the default as it is when the server answers: on.
+            /** @type {boolean | null} */
+            let hasBase = null;
+            const showElevation = () => {
+                const useElevation = settings.calendarToggle.elevationChosen() || hasBase === false
+                    ? settings.calendarToggle.useElevation(isInIsrael(settings.location.lat(), settings.location.long()))
+                    : settings.calendarToggle.useBaseLevel();
+                document.getElementById('elevationOn').checked = useElevation;
+                document.getElementById('elevationOff').checked = !useElevation;
+            };
+            showElevation();
+            document.addEventListener('zmanimhorizon', (/** @type {any} */ e) => {
+                hasBase = e.detail.hasBase;
+                showElevation();
+            });
 
             document.getElementById('elevationToggle').addEventListener('click', () => {
                 saveSetting("useElevation", document.getElementById("elevationOn").checked ? "true" : "false");

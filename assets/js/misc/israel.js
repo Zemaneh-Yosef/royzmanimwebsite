@@ -58,11 +58,32 @@ export function isInIsrael(lat, lng) {
  */
 export function applyLocationDefaults(inIsrael, url) {
 	const defaults = inIsrael
-		? { hourCalculators: "seasonal", rtKulah: "false", tzeitTaanitHumra: "true", tekufa: "arbitrary", useElevation: "true" }
-		: { hourCalculators: "degrees", rtKulah: "true", tzeitTaanitHumra: "false", tekufa: "hatzoth", useElevation: "false" };
+		? { hourCalculators: "seasonal", rtKulah: "false", tzeitTaanitHumra: "true", tekufa: "arbitrary" }
+		: { hourCalculators: "degrees", rtKulah: "true", tzeitTaanitHumra: "false", tekufa: "hatzoth" };
 
 	for (const [key, value] of Object.entries(defaults)) {
 		localStorage.setItem(key, value);
 		url?.searchParams.delete(key);
 	}
+	// elevation's default is not stored: it depends on whether the place's horizon arrives (zmanimSettings.js)
+	localStorage.removeItem("useElevation");
+	url?.searchParams.delete("useElevation");
+}
+
+/**
+ * Before horizons, picking a location stored its elevation default ("true" in Israel, "false" elsewhere), so a
+ * stored value can't tell a choice from that default. Once per browser, a stored value equal to the old default
+ * for the stored location is dropped: the visitor then gets the new default (elevated wherever the horizon
+ * arrives). A value that differs from it was a choice, and stays.
+ */
+export function migrateElevationDefault() {
+	try {
+		if (localStorage.getItem("elevationDefault") == "2") return;
+		const stored = localStorage.getItem("useElevation");
+		const lat = parseFloat(localStorage.getItem("lat")), lon = parseFloat(localStorage.getItem("long"));
+		if (stored !== null && Number.isFinite(lat) && Number.isFinite(lon)
+			&& stored == isInIsrael(lat, lon).toString())
+			localStorage.removeItem("useElevation");
+		localStorage.setItem("elevationDefault", "2");
+	} catch { /* storage blocked: nothing stored to migrate */ }
 }

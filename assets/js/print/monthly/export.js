@@ -8,7 +8,7 @@ import fitty from "../../../libraries/fitty.js";
 import QrCode from "../../../libraries/qrCode.js";
 
 import { ZemanFunctions, zDTFromFunc } from "../../core/ROYZmanim.js";
-import { zemanimOptions, zemanimConfigFrom } from "../../core/zmanimSettings.js";
+import { zemanimOptions, zemanimConfigFrom, elevationInUse } from "../../core/zmanimSettings.js";
 import { loadPrintRefraction, fillVisibleSunriseTable } from "../refraction.js";
 
 import { drawPrintMap } from "../../ui/map.js";
@@ -116,7 +116,11 @@ const geoLocation = new GeoLocation(...glArgs);
 
 const inIsrael = isInIsrael(geoLocation.getLatitude(), geoLocation.getLongitude());
 const useOhrHachaim = inIsrael || settings.calendarToggle.forceSunSeasonal()
-const useElevation = settings.calendarToggle.useElevation(inIsrael);
+/** Whether the times are elevated: until the horizon is loaded, as without one (set again below, before the
+ * labels are sent to the workers) */
+let useElevation = settings.calendarToggle.useElevation(inIsrael);
+/** The labels that show the elevation, filled in again once it is known @type {(() => void)[]} */
+const elevationLabels = [];
 const amudehHoraahIndicators = [...document.querySelectorAll('[data-zfFind="luachAmudehHoraah"]')].filter(elem => elem instanceof HTMLElement);
 const ohrHachaimIndicators = [...document.querySelectorAll('[data-zfFind="luachOhrHachaim"]')].filter(elem => elem instanceof HTMLElement);
 if (useOhrHachaim) {
@@ -181,11 +185,12 @@ if (document.querySelector('[data-zyReplace="longitude"]'))
 
 const elevation = document.querySelector('[data-zyReplace="elevation"]');
 if (elevation) {
-	elevation.appendChild(document.createTextNode(
-		geoLocation.getElevation() == 0 || !useElevation
-			? "Disabled"
-			: meterFormatter.format(geoLocation.getElevation())
-	));
+	const text = elevation.appendChild(document.createTextNode(""));
+	const fill = () => text.textContent = geoLocation.getElevation() == 0 || !useElevation
+		? "Disabled"
+		: meterFormatter.format(geoLocation.getElevation());
+	fill();
+	elevationLabels.push(fill);
 }
 
 /** @type {HTMLElement} */
@@ -198,13 +203,16 @@ if (locationMapElem)
 const footer = document.getElementsByClassName("zyCalFooter")[0];
 if (footer) {
 	const geoCoordinates = footer.querySelector("[data-geoCoordinates]");
-	if (geoCoordinates)
-	geoCoordinates
-		.appendChild(document.createTextNode(`(${[
+	if (geoCoordinates) {
+		const text = geoCoordinates.appendChild(document.createTextNode(""));
+		const fill = () => text.textContent = `(${[
 			degreeFormatter.format(geoLocation.getLatitude()),
 			degreeFormatter.format(geoLocation.getLongitude()),
 			useElevation ? "↑" + meterFormatter.format(geoLocation.getElevation()) : ""
-		].filter(Boolean).join(", ")})`));
+		].filter(Boolean).join(", ")})`;
+		fill();
+		elevationLabels.push(fill);
+	}
 	const tz = footer.querySelector("[data-timeZone]")
 	if (tz)
 		tz.appendChild(document.createTextNode(geoLocation.getTimeZone()))
@@ -266,6 +274,9 @@ progress.set("Loading the horizon and weather data…");
 const firstPrintedDate = plainDateForLoop;
 const lastPrintedDate = plainDateForLoop.with({ month: 1 }).add({ months: monthsForCal }).subtract({ days: 1 });
 const { refraction, refractionInit } = await loadPrintRefraction(geoLocation, firstPrintedDate, lastPrintedDate);
+// over the base level where the horizon carries it (the elevation setting's default), else as before
+useElevation = elevationInUse(zemanimOptions(settings, inIsrael), refraction?.horizon);
+elevationLabels.forEach(fill => fill());
 
 // A range of path profiles is a large object graph, and postMessage clones it once for every worker, all on
 // this thread before the first month is sent. As one JSON string (made once, parsed in the worker) it is

@@ -224,21 +224,24 @@ class WebsiteCalendar extends KosherZmanim.JewishCalendar {
 					calculatedZman.title['he-Latn'] = 'HaNetz';
 					calculatedZman.title.en = 'Sunrise';
 
-					if (calculatedZman.funcRet instanceof Temporal.ZonedDateTime) {
+					// without a visible sunrise, getNetz() gives the later of the sea-level and the listed sunrise
+					const seaLevelNetz = calculatedZman.funcRet instanceof Temporal.ZonedDateTime
+						&& calculatedZman.funcRet.equals(zmanCalc.coreZC.getSeaLevelSunrise());
+					if (seaLevelNetz) {
 						calculatedZman.title.he += ' (משור)';
 						calculatedZman.title['he-Latn'] += ' (Mishor)';
 						calculatedZman.title.en += ' (Sea Level)';
-					} else {
+					} else if (!(calculatedZman.funcRet instanceof Temporal.ZonedDateTime)) {
 						calculatedZman.dtF[1].second = '2-digit'
 					}
 
 					calculatedZman.solar = solarInfoOf(zmanCalc, 'sunrise',
-						calculatedZman.funcRet instanceof Temporal.ZonedDateTime ? 'sea-level'
+						calculatedZman.funcRet instanceof Temporal.ZonedDateTime ? (seaLevelNetz ? 'sea-level' : 'elevated')
 						: "estimated" in calculatedZman.funcRet && calculatedZman.funcRet.estimated ? 'visible-estimated' : 'visible');
 					break;
 				case 'sunset':
-					calculatedZman.solar = solarInfoOf(zmanCalc, 'sunset',
-						zmanCalc.coreZC.isUseElevation() && zmanCalc.coreZC.getGeoLocation().getElevation() > 0 ? 'elevated' : 'sea-level');
+					calculatedZman.solar = solarInfoOf(zmanCalc, 'sunset', zmanCalc.timeRange.current.base
+						|| (zmanCalc.coreZC.isUseElevation() && zmanCalc.coreZC.getGeoLocation().getElevation() > 0) ? 'elevated' : 'sea-level');
 					break;
 				case 'candleLighting':
 					if (!this.hasCandleLighting()) {
@@ -957,27 +960,16 @@ class WebsiteCalendar extends KosherZmanim.JewishCalendar {
 		}
 
 		if ([KosherZmanim.JewishCalendar.AV, KosherZmanim.JewishCalendar.TISHREI].includes(this.getJewishMonth())) {
-			const monthCalc = new KosherZmanim.ZmanimCalendar(zmanCalc.coreZC.getGeoLocation());
-			monthCalc.setUseElevation(zmanCalc.coreZC.isUseElevation())
-
-			switch (this.getJewishMonth()) {
-				case KosherZmanim.JewishCalendar.AV:
-					const tishaBeav = this.clone();
-					tishaBeav.setJewishDayOfMonth(9);
-					if (tishaBeav.getDayOfWeek() == 7)
-						tishaBeav.setJewishDayOfMonth(10);
-
-					monthCalc.setDate(tishaBeav.getDate());
-					break;
-				case KosherZmanim.JewishCalendar.TISHREI:
-					const yomKippur = this.clone();
-					yomKippur.setJewishDayOfMonth(10);
-
-					monthCalc.setDate(yomKippur.getDate());
-					break;
+			// from the fast's end: its sunset as the calendar lists it (over the base level where there is one)
+			const fast = this.clone();
+			if (this.getJewishMonth() == KosherZmanim.JewishCalendar.AV) {
+				fast.setJewishDayOfMonth(9);
+				if (fast.getDayOfWeek() == 7)
+					fast.setJewishDayOfMonth(10);
+			} else {
+				fast.setJewishDayOfMonth(10);
 			}
-
-			dateObjs.start = (monthCalc.isUseElevation() ? monthCalc.getSunset() : monthCalc.getSeaLevelSunset());
+			dateObjs.start = zmanCalc.chainDate(fast.getDate()).getShkiya();
 		}
 
 		return {

@@ -25,8 +25,8 @@ import { hazeDelay, hazeOn } from "../astro/star-nightfall.js";
  *   sunrise in getNetz(). null / omitted = getNetz() returns its fallback (see getNetz)
  * @property {boolean} [baseLevel] measure the elevated sunrise and sunset from the land the horizon lies on,
  *   without the mountains (the base level), wherever the horizon set carries it (the server's baseCandidates),
- *   in Israel and outside it; `elevation` then doesn't apply. Off unless true (only /sunrise-test sets it, for now).
- *   Without base candidates (or not true)
+ *   in Israel and outside it; `elevation` then doesn't apply. Off unless true; the calendar's elevation setting sets
+ *   it unless turned off (zmanimSettings.js). Without base candidates (or not true)
  *   the times are as before: `elevation` decides between the height above sea level and sea level
  * @property {VisibleOptions} [visibleOptions] passed to getVisibleSunrise (e.g. { limb: 'top' }); getNetz() starts
  *   from { inversionCorrection: true }, which these options override
