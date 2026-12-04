@@ -1,4 +1,6 @@
-<script>
+<script data-once>
+	// data-once: a soft reload (shul-wall/reload.js) doesn't run this again: the polyfills are already
+	// loaded, and document.write after load would wipe the page.
 	// Polyfills for older browsers. document.write keeps them blocking (like a plain <script src>), so
 	// everything after can rely on them, while browsers that already have the features skip the
 	// download. The checks match assets/js/misc/worker-polyfills.js; the files are built by

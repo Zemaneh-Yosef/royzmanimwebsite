@@ -1,8 +1,40 @@
 {%- comment -%}
-	Module scripts of a TV page, emitted in the order given.
+	Module scripts of a TV page, emitted in the order given, after a watchdog that reloads the page if they didn't start.
 	Parameter: list = comma-separated names of files under /assets/js/shul-wall/ without ".js",
 	           e.g. {% include shul-wall/scripts.html list="date-and-time,reset,zemanim/transition" %}
 {%- endcomment -%}
+<script>
+	// Watchdog. A screen nobody stands next to can't be refreshed by hand, and if one of the page's many
+	// module files fails to download (weak Wi-Fi), the modules importing it never run: no times, and no
+	// reset.js to reload at midnight. So if base.js hasn't finished three minutes after the page loads, or a
+	// module script failed to load, reload (once back online). Classic script, before the modules, so it sees
+	// their load errors.
+	(function () {
+		var WAIT_MS = 3 * 60 * 1000;
+		var moduleFailed = false;
+		document.addEventListener("error", function (e) {
+			var t = e.target;
+			if (t && t.tagName === "SCRIPT" && t.type === "module") moduleFailed = true;
+		}, true);
+
+		function reloadWhenOnline() {
+			if (navigator.onLine === false) {
+				window.addEventListener("online", reloadWhenOnline);
+				return;
+			}
+			window.location.reload();
+		}
+
+		if (!window.timers) window.timers = {};
+		// in window.timers, so a soft reload (reload.js) clears it before this script runs again
+		window.timers.watchdog = setTimeout(function () {
+			if (!window.zyWallReady || moduleFailed) {
+				console.error("Watchdog: the page's scripts didn't start; reloading");
+				reloadWhenOnline();
+			}
+		}, WAIT_MS);
+	})();
+</script>
 {% assign names = include.list | split: "," %}
 {% for name in names %}<script type="module" src="/assets/js/shul-wall/{{ name | strip }}.js"></script>
 {% endfor %}
