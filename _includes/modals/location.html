@@ -109,15 +109,13 @@
 							</dt>
 							<dd dir="ltr"><span data-zfReplace="locationLat"></span>, <span data-zfReplace="locationLng"></span></dd>
 
-							<dt>
+							<!-- shown only while the calendar computes with this elevation (location-modal.js) -->
+							<dt data-zfFind="locationElevRow" style="display: none">
 								<span class="lang lang-he">גובה</span>
 								<span class="lang lang-he-Latn">Elevation</span>
 								<span class="lang lang-en">Elevation</span>
 							</dt>
-							<dd>
-								<span data-zfReplace="locationElev" dir="ltr"></span>
-								<span data-zfReplace="locationElevUse" class="text-body-secondary"></span>
-							</dd>
+							<dd data-zfFind="locationElevRow" style="display: none" data-zfReplace="locationElev" dir="ltr"></dd>
 
 							<dt>
 								<span class="lang lang-he">גובה הקרקע (שרת)</span>
@@ -176,7 +174,7 @@
 									</label>
 									<input type="number" class="form-control" id="locModal-long" name="long" min="-180" max="180" step="any" required dir="ltr">
 								</div>
-								<div>
+								<div data-zfFind="locationElevRow" style="display: none">
 									<label class="form-label small mb-1" for="locModal-elevation">
 										<span class="lang lang-he">גובה (מטרים)</span>
 										<span class="lang lang-he-Latn">Elevation (metres)</span>

@@ -301,7 +301,11 @@ export default class LocationModal {
 		this._setText("locationLat", geo.getLatitude().toString());
 		this._setText("locationLng", geo.getLongitude().toString());
 		this._setText("locationElev", `${geo.getElevation().toFixed(1)} m`);
-		this._setNodes("locationElevUse", this._elevationUse());
+		// the elevation, here and in the edit form, only while the calendar computes with it
+		const shown = this._elevationInUse();
+		this._all("locationElevRow").forEach(node => {
+			if (node instanceof HTMLElement) node.style.display = shown ? "" : "none";
+		});
 
 		let offset = "";
 		try {
@@ -316,19 +320,14 @@ export default class LocationModal {
 	}
 
 	/**
-	 * How the calendar uses the elevation, from the config it computes with: over the land the horizon lies on
-	 * (the base level) where the horizon carries one, else the elevation above, else sea level. Nothing until
-	 * the calculator is set up.
+	 * Whether the calendar computes with the location's own elevation: the elevation setting is on and the
+	 * horizon carries no base level (with one, sunrise and sunset are measured above the land the horizon lies
+	 * on instead). False until the calculator is set up.
 	 */
-	_elevationUse() {
+	_elevationInUse() {
 		const config = this.updater.zmanCalc?.config;
-		if (!config) return document.createDocumentFragment();
-		const t = config.baseLevel && horizonHasBase(this._horizon())
-			? { he: " (הנץ והשקיעה נמדדים מעל הקרקע שעליה האופק)", "he-Latn": " (sunrise and sunset measured above the land the horizon lies on)" }
-			: config.elevation
-				? { he: " (בשימוש)", "he-Latn": " (in use)" }
-				: { he: " (לא בשימוש, גובה פני הים)", "he-Latn": " (not in use: sea level)" };
-		return tri(t);
+		if (!config) return false;
+		return config.elevation && !(config.baseLevel && horizonHasBase(this._horizon()));
 	}
 
 	/** The refraction server's height for the spot, or null without a terrain horizon. */
