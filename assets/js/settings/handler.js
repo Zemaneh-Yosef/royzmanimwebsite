@@ -3,7 +3,10 @@
 import { Input } from "../../libraries/mdbootstrap/mdb.js"
 import { languageTag } from "../misc/language.js"
 import { zemanimSettings } from "../core/zmanimSettings.js"
+import { migrateElevationDefault } from "../misc/israel.js"
 const urlParams = new URLSearchParams(window.location.search);
+
+migrateElevationDefault();
 
 /** @param {string} param */
 const settingsURLOverride = (param) => urlParams.get(param) || localStorage.getItem(param);
@@ -106,10 +109,12 @@ const settings = Object.freeze({
 		// @ts-ignore
 		tekufaCalc: () => ['shemuel', 'adabaravah'].includes(settingsURLOverride("tekufaCalc")) ? settingsURLOverride("tekufaCalc") : 'shemuel',
 		forceSunSeasonal: zemanim.calendarToggle.forceSunSeasonal,
-		/** use the location's elevation for sunrise / sunset; on by default in Israel */
+		/** where there is no base level: the location's height above sea level (default on in Israel only) */
 		useElevation: zemanim.calendarToggle.useElevation,
-		/** measure the elevated sunrise and sunset from the land the horizon lies on (the server's base level) */
+		/** the elevated sunrise and sunset over the land the horizon lies on (the base level); on unless turned off */
 		useBaseLevel: zemanim.calendarToggle.useBaseLevel,
+		/** whether the visitor set elevation rather than taking the default */
+		elevationChosen: zemanim.calendarToggle.elevationChosen,
 	},
 	/** Atmosphere-model options, edited from the location modal (assets/js/ui/location-modal.js) */
 	refraction: zemanim.refraction,

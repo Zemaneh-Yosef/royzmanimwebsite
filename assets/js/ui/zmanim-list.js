@@ -21,6 +21,16 @@ import { readRows, siteTitles, fillRow } from "./zmanim-rows.js";
 import { notBeforeEarliest, atNextDay } from "../misc/util.js";
 import { showListLoadingAfterDelay } from "./list-loading.js";
 import VisibleSunriseClient from "../astro/visible-sunrise-client.js";
+import { horizonHasBase } from "../core/zmanimSettings.js";
+
+/**
+ * Tell the settings modal whether this place's horizon arrived with its base level: the elevation toggle's
+ * default follows it (settings/docLoad.js). null: not known yet (a new place).
+ * @param {boolean | null} hasBase
+ */
+function announceHorizon(hasBase) {
+	document.dispatchEvent(new CustomEvent("zmanimhorizon", { detail: { hasBase } }));
+}
 
 /**
  * A row of the list, read from the page
@@ -231,6 +241,7 @@ export default class ZmanimList {
 				this._refractionRefresh = null;
 			}
 			this.refraction = null;
+			announceHorizon(null);
 			// a calculator for the new place right away (no refraction yet), so nothing that runs while the
 			// stored data is read computes for the old place
 			this._setupZmanCalc({ atmosphereProvider: null, horizon: null, haze: null });
@@ -285,6 +296,12 @@ export default class ZmanimList {
 			...this.refractionOptions(),
 			force: options.force === true
 		}, () => token === this._refractionToken);
+		if (token !== this._refractionToken)
+			return false;
+		// no horizon (the server couldn't be reached, or has none for this place): elevation's default is as before
+		// horizons; one still being computed (horizonRetryS) is not known yet
+		if (data?.horizon || !data?.horizonRetryS)
+			announceHorizon(horizonHasBase(data?.horizon ?? this.zmanCalc.config.horizon));
 		if (!data)
 			return false;
 
@@ -329,6 +346,8 @@ export default class ZmanimList {
 	_setupZmanCalc(refraction, replacing) {
 		const { config, inIsrael } = this.zemanimConfig(refraction);
 		this.jCal.setInIsrael(inIsrael);
+		if (horizonHasBase(refraction.horizon))
+			announceHorizon(true);
 
 		if (this.netzWorker && refraction.horizon) {
 			const netzWorker = this.netzWorker;

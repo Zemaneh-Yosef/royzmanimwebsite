@@ -21,7 +21,7 @@ import QrCode from "../../../libraries/qrCode.js";
 import { analyzeCycle as analyzeTimeZoneCycle } from "../../../libraries/dst-transition.js";
 
 import { ZemanFunctions, zDTFromFunc } from "../../core/ROYZmanim.js";
-import { zemanimOptionsFromConfig, zemanimConfigFrom } from "../../core/zmanimSettings.js";
+import { zemanimOptionsFromConfig, zemanimConfigFrom, elevationInUse } from "../../core/zmanimSettings.js";
 import { loadRefraction, snapshotProvider, printNeedsTypicalAir } from "../../astro/refraction-data.js";
 
 import { drawPrintMap } from "../../ui/map.js";
@@ -134,9 +134,13 @@ const geoLocation = new GeoLocation(...glArgs);
 
 const inIsrael = config.israel ?? locations.some(loc => isInIsrael(loc.lat, loc.long));
 const useOhrHachaim = inIsrael || config.calendarToggle.forceSunSeasonal
-const useElevation = config.calendarToggle.elevation;
 /** The calculator's options, for this page and its workers */
 const zemanim = zemanimOptionsFromConfig(config, inIsrael);
+/** Whether each location's times are elevated: until the horizons are loaded, as without one (set again below)
+ * @type {boolean[]} */
+let usesElevation = locations.map(() => zemanim.elevation);
+/** The labels that show the elevation, filled in again once it is known @type {(() => void)[]} */
+const elevationLabels = [];
 const amudehHoraahIndicators = [...document.querySelectorAll('[data-zfFind="luachAmudehHoraah"]')];
 const ohrHachaimIndicators = [...document.querySelectorAll('[data-zfFind="luachOhrHachaim"]')];
 if (useOhrHachaim) {
@@ -167,13 +171,21 @@ const shortDegreeFormatter = new Intl.NumberFormat(local, { style: "unit", unit:
 
 /**
  * "(lat, long, ↑elevation)" for one location
- * @param {number} lat @param {number} long @param {number} elevation
+ * @param {number} lat @param {number} long @param {number} elevation @param {boolean} useElevation
  */
-const coordinateText = (lat, long, elevation, formatter = degreeFormatter) => `(${[
+const coordinateText = (lat, long, elevation, useElevation, formatter = degreeFormatter) => `(${[
 	formatter.format(lat),
 	formatter.format(long),
 	useElevation ? "↑" + meterFormatter.format(elevation) : ""
 ].filter(Boolean).join(", ")})`;
+
+/** A text node in `parent` that `text` fills now and again once the horizons are in @param {Node} parent @param {() => string} text */
+function elevationLabel(parent, text) {
+	const node = parent.appendChild(document.createTextNode(""));
+	const fill = () => node.textContent = text();
+	fill();
+	elevationLabels.push(fill);
+}
 
 if (document.querySelector('[data-zyReplace="latitude"]'))
 	document.querySelector('[data-zyReplace="latitude"]')
@@ -184,11 +196,9 @@ if (document.querySelector('[data-zyReplace="longitude"]'))
 
 const elevation = document.querySelector('[data-zyReplace="elevation"]');
 if (elevation) {
-	elevation.appendChild(document.createTextNode(
-		geoLocation.getElevation() == 0 || !useElevation
-			? "Disabled"
-			: meterFormatter.format(geoLocation.getElevation())
-	));
+	elevationLabel(elevation, () => geoLocation.getElevation() == 0 || !usesElevation.some(Boolean)
+		? "Disabled"
+		: meterFormatter.format(geoLocation.getElevation()));
 }
 
 // Several locations: one line each under the map
@@ -199,7 +209,8 @@ if (locationList) {
 		const name = document.createElement("strong");
 		name.appendChild(document.createTextNode(loc.name));
 		li.appendChild(name);
-		li.appendChild(document.createTextNode(" " + coordinateText(loc.lat, loc.long, loc.elevation, shortDegreeFormatter)));
+		const i = locations.indexOf(loc);
+		elevationLabel(li, () => " " + coordinateText(loc.lat, loc.long, loc.elevation, usesElevation[i], shortDegreeFormatter));
 		locationList.appendChild(li);
 	}
 }
@@ -224,9 +235,9 @@ const footer = document.getElementsByClassName("zyCalFooter")[0];
 if (footer) {
 	const geoCoordinates = footer.querySelector("[data-geoCoordinates]");
 	if (geoCoordinates)
-		geoCoordinates.appendChild(document.createTextNode(multiLocation
-			? locations.map(loc => loc.name + " " + coordinateText(loc.lat, loc.long, loc.elevation)).join("; ")
-			: coordinateText(geoLocation.getLatitude(), geoLocation.getLongitude(), geoLocation.getElevation())));
+		elevationLabel(geoCoordinates, () => multiLocation
+			? locations.map((loc, i) => loc.name + " " + coordinateText(loc.lat, loc.long, loc.elevation, usesElevation[i])).join("; ")
+			: coordinateText(geoLocation.getLatitude(), geoLocation.getLongitude(), geoLocation.getElevation(), usesElevation[0]));
 	const tz = footer.querySelector("[data-timeZone]")
 	if (tz)
 		tz.appendChild(document.createTextNode(geoLocation.getTimeZone()))
@@ -334,6 +345,9 @@ const [centreRefraction, ...perLocationRefraction] = await Promise.all([
 ]);
 /** One per location, in order (with one location, the centre's). */
 const locationRefractions = multiLocation ? perLocationRefraction : [centreRefraction];
+// over the base level where a location's horizon carries it (the elevation setting's default), else as before
+usesElevation = locationRefractions.map(r => elevationInUse(zemanim, r.refraction.horizon));
+elevationLabels.forEach(fill => fill());
 
 const refraction = centreRefraction.refraction;
 

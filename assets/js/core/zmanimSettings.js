@@ -64,13 +64,20 @@ export function zemanimSettings(source, options = {}) {
 	const calendarToggle = Object.freeze({
 		rtKulah: () => withDefault("rtKulah", "true") == "true",
 		forceSunSeasonal: () => withDefault("forceSunSeasonal") == "true",
-		/** use the location's elevation for sunrise / sunset; on by default in Israel */
+		/**
+		 * The elevation setting is one toggle with three states: not set (the default), "true" or "false".
+		 *  - useBaseLevel: measure the elevated sunrise and sunset from the land the horizon lies on (the base
+		 *    level), wherever the place's horizon carries it. On unless the visitor turned elevation off.
+		 *  - useElevation: where there is no base level (the server couldn't be reached, or sent no horizon), the
+		 *    location's height above sea level. Not set, the default from before horizons: on in Israel, off
+		 *    elsewhere; set, the visitor's choice.
+		 * So by default the times are elevated everywhere the horizon arrives, and as they always were where it
+		 * doesn't; "false" keeps everything at sea level, "true" is elevated everywhere.
+		 */
 		useElevation: (/** @type {boolean} */ inIsrael) => withDefault("useElevation", inIsrael.toString()) == "true",
-		/** measure the elevated sunrise and sunset from the land the horizon lies on (the base level), wherever the
-		 * horizon carries it; useElevation applies where it doesn't. Off everywhere for now, and not a setting a
-		 * visitor can turn on: only the /sunrise-test page uses it (it overrides this), until it joins the elevation
-		 * setting */
-		useBaseLevel: () => false,
+		useBaseLevel: () => withDefault("useElevation", "true") == "true",
+		/** whether the visitor chose (stored or in the URL) rather than taking the default */
+		elevationChosen: () => source.has("useElevation"),
 	});
 
 	const refraction = Object.freeze({
@@ -124,6 +131,27 @@ export function zemanimSettings(source, options = {}) {
 /** @typedef {ReturnType<typeof zemanimSettings>} ZemanimSettings */
 
 /**
+ * Whether a horizon set carries base levels (the server's baseCandidates) anywhere: then the elevation setting's
+ * default is on wherever the place is; without, it is the default from before (on in Israel only).
+ * @param {any} horizon
+ */
+export function horizonHasBase(horizon) {
+	for (const p of horizon?.points ?? [])
+		for (const event of ["sunrise", "sunset"])
+			if ((p[event] ?? []).some((/** @type {any} */ q) => q?.baseCandidates?.length)) return true;
+	return false;
+}
+
+/**
+ * Whether the times are elevated (above sea level), as the calendar computes them with these options and this
+ * horizon: over the base level where the horizon carries it, else by the elevation setting
+ * @param {{ elevation: boolean; baseLevel: boolean }} options @param {any} horizon
+ */
+export function elevationInUse(options, horizon) {
+	return options.baseLevel && horizonHasBase(horizon) ? true : options.elevation;
+}
+
+/**
  * The refraction settings as plain values, as a print or shul-wall config keeps them (all optional there;
  * a missing one takes the calendar's default)
  * @typedef {{ humidity: boolean; seaSurfaceLayer: boolean; hazeTzet: boolean; hazeMaxDelay: number | null }} RefractionSettings
@@ -170,7 +198,7 @@ export function zemanimOptions(settings, inIsrael) {
 
 /**
  * The same from a plain config (a weekly print's or a shul wall's JSON), whose values were read from the
- * settings when it was made. A missing elevation or refraction value takes the calendar's default.
+ * settings when it was made. A missing elevation, base level or refraction value takes the calendar's default.
  * @param {{
 	calendarToggle: { rtKulah: boolean; forceSunSeasonal: boolean; elevation?: boolean; baseLevel?: boolean };
 	customTimes: { candleLighting: number; tzeithIssurMelakha: { minutes: number; degree?: number } };
@@ -183,7 +211,9 @@ export function zemanimOptionsFromConfig(config, inIsrael) {
 	const refraction = config.refraction ?? {};
 	return {
 		elevation: config.calendarToggle.elevation ?? inIsrael,
-		baseLevel: config.calendarToggle.baseLevel ?? false,
+		// as the calendar's setting: on unless elevation was turned off (a config from before base levels that
+		// says elevation: false stays at sea level)
+		baseLevel: config.calendarToggle.baseLevel ?? config.calendarToggle.elevation ?? true,
 		fixedMil: inIsrael || config.calendarToggle.forceSunSeasonal,
 		rtKulah: config.calendarToggle.rtKulah,
 		candleLighting: config.customTimes.candleLighting,

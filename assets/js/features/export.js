@@ -9,6 +9,7 @@ import { createPool } from "../misc/worker.js";
 import { attachDatePicker } from "../misc/date-picker.js";
 import { Input } from "../../libraries/mdbootstrap/mdb.js";
 import { KINDS, AIRS, LANGS, icon, tri } from "../ui/solar-icons.js";
+import { horizonHasBase } from "../core/zmanimSettings.js";
 
 /**
  * The days an export covers, in the ISO calendar (both ends included).
@@ -210,8 +211,8 @@ async function workerCalcInputs(zmanLister, range) {
 
 /**
  * The sunrise and sunset kinds the export's config gives, as the page shows them: a horizon set makes the
- * sunrise the visible one, else sea level (getNetz); the sunset is the elevated one when elevation is used and
- * above 0 (WebsiteCalendar's solar info).
+ * sunrise the visible one, else sea level (getNetz); the sunset is the elevated one over the base level where the
+ * horizon carries it, else when elevation is used and above 0 (WebsiteCalendar's solar info).
  * @param {import('../pages/calendar.js').default} zmanLister
  * @returns {{ sunrise: 'visible' | 'sea-level', sunset: 'elevated' | 'sea-level' }}
  */
@@ -219,7 +220,8 @@ function exportSolarKinds(zmanLister) {
 	const config = zmanLister.zmanCalc.config;
 	return {
 		sunrise: config.horizon ? "visible" : "sea-level",
-		sunset: config.elevation && zmanLister.geoLocation.getElevation() > 0 ? "elevated" : "sea-level"
+		sunset: (config.baseLevel && horizonHasBase(config.horizon))
+			|| (config.elevation && zmanLister.geoLocation.getElevation() > 0) ? "elevated" : "sea-level"
 	};
 }
 
