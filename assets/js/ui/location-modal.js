@@ -520,7 +520,6 @@ export default class LocationModal {
 
 	/** @param {AtmosphereSpec | null} sunrise @param {AtmosphereSpec | null} sunset */
 	_otherSection(sunrise, sunset) {
-		const config = this.updater.zmanCalc.config;
 		const horizon = this._horizon();
 
 		/** @type {HTMLElement} */
@@ -553,15 +552,10 @@ export default class LocationModal {
 		view3d.rel = "noopener";
 		if (Math.abs(this.geo.getLatitude()) <= 60) terrain.append(view3d);   // the elevation data's reach
 
-		const overWater = [sunrise, sunset].some(spec => spec && "path" in spec && spec.path.some(p => p.water));
-		const sea = val(tri(config.seaSurfaceLayer ? { he: "פעיל", "he-Latn": "On" } : { he: "כבוי", "he-Latn": "Off" }));
-		if (overWater)
-			sea.append(note({ he: "השמש עולה או שוקעת מעל מים", "he-Latn": "the sun rises or sets over water" }));
-
+		// the sea surface layer's row is hidden with its switch (found unreliable; zmanimSettings.js keeps it off)
 		/** @type {[Tri, Node][]} */
 		const rows = [
-			[{ he: "אופק", "he-Latn": "Horizon" }, terrain],
-			[{ he: "שכבת פני הים", "he-Latn": "Sea surface layer" }, sea]
+			[{ he: "אופק", "he-Latn": "Horizon" }, terrain]
 		];
 
 		const notes = this.updater.refraction?.notes ?? [];
@@ -598,7 +592,8 @@ export default class LocationModal {
 			this._input(atm, "hazeMaxDelay").value = cap === null ? "" : String(cap);
 			this._input(atm, "hazeNoCap").checked = cap === null;
 			this._input(atm, "humidity").checked = settings.refraction.humidity();
-			this._input(atm, "seaSurfaceLayer").checked = settings.refraction.seaSurfaceLayer();
+			const seaSwitch = this._input(atm, "seaSurfaceLayer");   // hidden (commented out) for now
+			if (seaSwitch) seaSwitch.checked = settings.refraction.seaSurfaceLayer();
 			this._syncHazeInputs(atm);
 		}
 	}
@@ -672,7 +667,8 @@ export default class LocationModal {
 			saveSetting(KEYS.hazeTzet, String(this._input(form, "hazeTzet").checked));
 			saveSetting(KEYS.hazeMaxDelay, noCap ? "none" : Number.isFinite(cap) && cap >= 0 ? String(cap) : null);
 			saveSetting(KEYS.humidity, String(this._input(form, "humidity").checked));
-			saveSetting(KEYS.seaSurfaceLayer, String(this._input(form, "seaSurfaceLayer").checked));
+			const seaSwitch = this._input(form, "seaSurfaceLayer");
+			if (seaSwitch) saveSetting(KEYS.seaSurfaceLayer, String(seaSwitch.checked));
 			this._applyAtmosphere({ he: "נשמר", "he-Latn": "Saved" });
 		});
 

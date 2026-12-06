@@ -5,6 +5,7 @@ import ROYSPACalculator from "../astro/royzmanim-spa-corrections.js";
 import { MathUtils } from "../../libraries/kosherZmanim/kosher-zmanim.js";
 import TekufahCalculator from "./tekufot.js";
 import { hazeDelay, hazeOn } from "../astro/star-nightfall.js";
+import { storedVisibleSunrise, storeVisibleSunrise, visibleSunriseStoreAvailable } from "./visible-sunrise-store.js";
 
 /** @typedef {{minutes: number | null; degree?: number | null}} melakhaTzet */
 /** @typedef {import("./refraction-snapshot.js").AtmosphereProvider} AtmosphereProvider */
@@ -82,15 +83,95 @@ const visibleCacheKey = (date) => date.withCalendar("iso8601").toString({ calend
  * @param {number} epochMs NaN = no visible sunrise (getNetz() then shows its fallback)
  */
 export function setCachedVisibleSunrise(config, date, epochMs) {
-	visibleCacheFor(config).set(visibleCacheKey(date), epochMs);
+	const key = visibleCacheKey(date);
+	visibleCacheFor(config).set(key, epochMs);
+	const persisted = persistedConfigs.get(config);
+	if (persisted)
+		storeVisibleSunrise(persisted.prefix + key, persisted.fingerprint, epochMs);
 }
 
 /**
- * Whether a visible sunrise for this date is already known (computed or delivered) for this config.
+ * Whether a visible sunrise for this date is already known (computed, delivered, or stored from these same data)
+ * for this config. A stored one is moved into the cache.
  * @param {ZemanimConfig} config @param {Temporal.PlainDate} date
  */
 export function hasCachedVisibleSunrise(config, date) {
-	return visibleSunriseCache.get(config)?.has(visibleCacheKey(date)) ?? false;
+	return visibleSunriseCache.get(config)?.has(visibleCacheKey(date)) || takeStoredVisibleSunrise(config, date);
+}
+
+/**
+ * Store keys and fingerprints per config whose visible sunrises are kept between visits (persistVisibleSunrises).
+ * @type {WeakMap<ZemanimConfig, { prefix: string, fingerprint: string }>}
+ */
+const persistedConfigs = new WeakMap();
+
+/** Hash of each horizon's contents (horizonHash) @type {WeakMap<object, string>} */
+const horizonHashes = new WeakMap();
+
+/**
+ * A hash of what in a horizon set the visible sunrise depends on (the apps hash the same: points and profiles).
+ * @param {Horizon} horizon
+ */
+function horizonHash(horizon) {
+	let h = horizonHashes.get(horizon);
+	if (h === undefined) {
+		// FNV-1a over the set without its display-only parts (area, notes, the moon's horizon)
+		const text = JSON.stringify({ mode: horizon.mode, points: horizon.points, params: horizon.params ?? null });
+		let a = 0x811c9dc5, b = 0x01000193;
+		for (let i = 0; i < text.length; i++) {
+			const c = text.charCodeAt(i);
+			a = Math.imul(a ^ c, 0x01000193);
+			b = Math.imul(b ^ c, 0x5bd1e995) ^ (b >>> 15);
+		}
+		h = (a >>> 0).toString(16).padStart(8, "0") + (b >>> 0).toString(16).padStart(8, "0");
+		horizonHashes.set(horizon, h);
+	}
+	return h;
+}
+
+/**
+ * Keep this config's visible sunrises between visits (visible-sunrise-store.js, which the caller loads), and use
+ * the ones stored from the same data: the store key is the place, the visible options and the date; the
+ * fingerprint is `refractionStamp` (which forecast / normals the atmosphere came from), the horizon's contents
+ * and the settings that change the trace. No-op without IndexedDB (the notification server) or without a stamp.
+ * @param {ZemanimConfig} config
+ * @param {KosherZmanim.GeoLocation} geoLocation the place the calendar is for
+ * @param {string | null | undefined} refractionStamp place-refraction.js Refraction.refractionStamp
+ */
+export function persistVisibleSunrises(config, geoLocation, refractionStamp) {
+	if (!visibleSunriseStoreAvailable() || !config.horizon || !refractionStamp)
+		return;
+	const g = geoLocation;
+	const prefix = [g.getLatitude(), g.getLongitude(), g.getElevation(), g.getTimeZone(),
+		JSON.stringify({ inversionCorrection: true, ...config.visibleOptions })].join("|") + "|";
+	const fingerprint = [refractionStamp, horizonHash(config.horizon),
+		config.humidity === true ? "h" : "-", config.seaSurfaceLayer === true ? "s" : "-"].join("|");
+	persistedConfigs.set(config, { prefix, fingerprint });
+}
+
+/**
+ * The stored visible sunrise for this config and date, and whether it was computed from the same data (else it
+ * may only stand in while the new one is computed). undefined: none stored, or this config isn't persisted.
+ * @param {ZemanimConfig} config @param {Temporal.PlainDate} date
+ * @returns {{ ms: number, current: boolean } | undefined}
+ */
+function storedFor(config, date) {
+	const persisted = persistedConfigs.get(config);
+	if (!persisted) return undefined;
+	const stored = storedVisibleSunrise(persisted.prefix + visibleCacheKey(date));
+	return stored && { ms: stored.ms, current: stored.f === persisted.fingerprint };
+}
+
+/**
+ * If a visible sunrise stored from this config's data exists for the date, put it in the cache (as computed).
+ * @param {ZemanimConfig} config @param {Temporal.PlainDate} date
+ * @returns {boolean} whether it did
+ */
+export function takeStoredVisibleSunrise(config, date) {
+	const stored = storedFor(config, date);
+	if (!stored?.current) return false;
+	visibleCacheFor(config).set(visibleCacheKey(date), stored.ms);
+	return true;
 }
 
 /**
@@ -509,14 +590,24 @@ class ZemanimMathBase {
 
 		let ms = cache.get(key);
 		this.visibleSunriseIsEstimate = false;
+		// kept from an earlier visit (persistVisibleSunrises): from the same data it is the same time
+		const stored = ms === undefined ? storedFor(this.config, date) : undefined;
+		if (stored?.current) {
+			ms = stored.ms;
+			cache.set(key, ms);
+		}
 		if (ms === undefined && this.config.deferVisibleSunrise) {
 			// computed off-thread; until setCachedVisibleSunrise() fills it in, show the previous config's
-			// value if there was one (seedVisiblePlaceholders), else an estimate from a neighbouring day,
-			// else NaN -> getNetz() shows its fallback
+			// value if there was one (seedVisiblePlaceholders), else the one stored from older data, else an
+			// estimate from a neighbouring day, else NaN -> getNetz() shows its fallback
 			this.config.deferVisibleSunrise(date);
 			const seeded = visiblePlaceholders.get(this.config)?.get(key);
 			if (seeded !== undefined)
 				return seeded;
+			if (stored && Number.isFinite(stored.ms)) {
+				this.visibleSunriseIsEstimate = true;
+				return stored.ms;
+			}
 			const estimate = this.estimateVisibleSunriseEpochMs(date, cache);
 			this.visibleSunriseIsEstimate = Number.isFinite(estimate);
 			return estimate;

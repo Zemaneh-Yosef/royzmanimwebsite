@@ -10,7 +10,12 @@
 
 import { loadRefraction, readCachedRefraction, providerFromCache, MIN_REFRACTION_RECHECK_MS } from "./refraction-data.js";
 
-/** @typedef {Pick<import("../core/ROYZmanim.js").ZemanimConfig, 'atmosphereProvider' | 'horizon' | 'haze'>} Refraction */
+/**
+ * refractionStamp: which forecast (its download time) and whether monthly normals the atmosphere came from; with the
+ * horizon it fingerprints the stored visible sunrises (ROYZmanim.js persistVisibleSunrises). null: nothing stored.
+ * @typedef {Pick<import("../core/ROYZmanim.js").ZemanimConfig, 'atmosphereProvider' | 'horizon' | 'haze'>
+ *   & { refractionStamp?: string | null }} Refraction
+ */
 /** @typedef {import("./refraction-data.js").RefractionData} RefractionData */
 /** @typedef {import("./refraction-data.js").CachedRefraction} CachedRefraction */
 
@@ -39,7 +44,8 @@ export function refractionFromStored(cached) {
 	return {
 		atmosphereProvider: providerFromCache(cached),
 		horizon: cached?.horizon ?? null,
-		haze: cached?.haze ?? null
+		haze: cached?.haze ?? null,
+		refractionStamp: cached ? refractionStamp(cached.forecast?.fetchedAt, cached.normals) : null
 	};
 }
 
@@ -49,8 +55,12 @@ export function refractionFromStored(cached) {
  * @returns {Refraction}
  */
 export function refractionFromData(data) {
-	return { atmosphereProvider: data.provider, horizon: data.horizon, haze: data.haze };
+	return { atmosphereProvider: data.provider, horizon: data.horizon, haze: data.haze,
+		refractionStamp: refractionStamp(data.forecastFetchedAt, data.normals) };
 }
+
+/** @param {number | null | undefined} forecastFetchedAt @param {unknown} normals */
+const refractionStamp = (forecastFetchedAt, normals) => `${forecastFetchedAt ?? "none"}|${normals != null}`;
 
 /**
  * Load a place's data (from storage when current, else the network). Logs what could not be had and a failure,

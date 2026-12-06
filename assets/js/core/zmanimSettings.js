@@ -93,8 +93,12 @@ export function zemanimSettings(source, options = {}) {
 		},
 		/** include water vapour in the refraction; off by default */
 		humidity: () => withDefault("refrHumidity", "false") == "true",
-		/** model the sea surface layer over water; off by default (unvalidated) */
-		seaSurfaceLayer: () => withDefault("seaSurfaceLayer", "false") == "true",
+		/**
+		 * model the sea surface layer over water: off, whatever was saved. Validation found it unreliable, so its
+		 * switch is hidden (_includes/modals/location.html) and a visitor who had turned it on can't be left with it.
+		 * The code behind it is kept; to offer it again, read the setting as before.
+		 */
+		seaSurfaceLayer: () => false,
 	});
 
 	const customTimes = Object.freeze({
