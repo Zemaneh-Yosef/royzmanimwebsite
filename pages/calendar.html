@@ -256,14 +256,17 @@ accordian: true
 					<dl class="list-group list-group-flush lh-sm" data-zfFind="shaahZmanit">
 						<div class="list-group-item d-flex justify-content-between">
 							<dt class="lang lang-he">
+								<a data-bs-toggle="modal" data-bs-target="#shaahZmanitModal" role="button" aria-label="הסבר"><i class="bi bi-info-circle-fill"></i></a>
 								גר"א (װילנער גאון)<br>
 								<small class="fw-normal">מהנץ החמה עד שקיעה</small>
 							</dt>
 							<dt class="lang lang-he-Latn">
+								<a data-bs-toggle="modal" data-bs-target="#shaahZmanitModal" role="button" aria-label="Explanation"><i class="bi bi-info-circle-fill"></i></a>
 								GR"A (Vilna Gaon)<br>
 								<small class="fw-normal">From Hanetz until Sheqi'a</small>
 							</dt>
 							<dt class="lang lang-en">
+								<a data-bs-toggle="modal" data-bs-target="#shaahZmanitModal" role="button" aria-label="Explanation"><i class="bi bi-info-circle-fill"></i></a>
 								GR"A (Vilna Gaon)<br>
 								<small class="fw-normal">From sunrise until sunset</small>
 							</dt>
@@ -686,6 +689,7 @@ accordian: true
 		</div>
 	</div>
 </div>
+{% include modals/shaahZmanit.html %}
 {% include modals/location.html %}
 {% include modals/export.html %}
 {% include modals/notifications.html %}

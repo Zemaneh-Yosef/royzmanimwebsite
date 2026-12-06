@@ -1,0 +1,108 @@
+{% comment %}
+	The GR"A seasonal-hour modal: opened from the (i) in the Seasonal Hour card's GR"A row (pages/calendar.html).
+	The text is written here; the tables and the comparison graphic are filled in for the selected date by
+	assets/js/ui/shaah-zmanit-modal.js (data-zfFind="szTable" / "szGraphic").
+{% endcomment %}
+
+{% capture szIntroEn %}
+The GR"A (Vilna Gaon) measures the halachic day from sunrise until sunset, and divides it into twelve equal parts. Each part is a *zemanit*/seasonal hour, which runs longer than sixty minutes in the summer and shorter in the winter; Zemanim such as Sof Zeman Shema, Ḥatzot, Minḥa & Pelag Haminḥa are all counted in these hours. As such, the question of *which* sunrise and sunset to start counting from directly changes the length of the hour. There are three ways this can be done, each listed below with its times for the date you have selected.
+{% endcapture %}
+{% capture szIntroHe %}
+הגר"א מודד את היום ההלכתי מהנץ החמה ועד השקיעה, ומחלק אותו לשתים עשרה חלקים שווים. כל חלק הוא "שעה זמנית", הארוכה משישים דקות בקיץ וקצרה מהן בחורף; וזמנים כגון סוף זמן קריאת שמע, חצות, מנחה ופלג המנחה כולם נמנים בשעות אלו. לפיכך, השאלה מאיזו זריחה ומאיזו שקיעה מתחילים למנות משנה ישירות את אורך השעה. ישנן שלוש דרכים לעשות זאת, וכל אחת מהן מופיעה להלן עם זמניה לתאריך שבחרת.
+{% endcapture %}
+
+{% capture szSeaEn %}
+The most basic calculation places a person at sea level ("Mishor"), facing an open & flat horizon. Sunrise is when the uppermost edge of the sun's sphere first peeks above the eastern horizon (Rav Pe'alim vol. II, Oraḥ Ḥayim siman 3; Yalkut Yosef - new edition, siman 89 page 460), and sunset is with the complete setting of the sphere in the west (Halacha Berura, introduction to siman 261 halacha 21). Rabbi David Yosef writes that many have told him that Maran zt"l held to use these sea-level times (see Halacha Berura vol. 14, Otzrot Yosef - Kuntrus Ki Ba Hashemesh, siman 6 perek 21), and it is the natural choice for cities that lie close to sea level.
+{% endcapture %}
+{% capture szSeaHe %}
+החישוב הבסיסי ביותר מעמיד את האדם בגובה פני הים ("מישור"), מול אופק פתוח ושטוח. הנץ החמה הוא כאשר הקצה העליון של גלגל החמה מציץ לראשונה מעל האופק המזרחי (רב פעלים ח"ב או"ח סימן ג'; ילקוט יוסף מהדורה חדשה סימן פ"ט עמוד ת"ס), והשקיעה היא בשקיעת כל גלגל החמה במערב (הלכה ברורה, הקדמה לסימן רס"א הלכה כ"א). הגר"ד יוסף שליט"א כותב שרבים אמרו לו שמרן זצ"ל נקט לחשב לפי זמני המישור (ראה הלכה ברורה חלק י"ד, אוצרות יוסף - קונטרס כי בא השמש, סימן ו' פרק כ"א), וזו הבחירה הטבעית לערים הקרובות לגובה פני הים.
+{% endcapture %}
+
+{% capture szElevEn %}
+A person standing higher up can see further beyond the curve of the earth, and thus sees the sun rise earlier and set later. Rabbi Asher Darshan (of the Ohr Hachaim calendar's team) reported that Maran zt"l held that sunrise & sunset should be as seen from the highest point in the city, and Rabbi David Yosef suggests that this may have only been meant for where it leads to a stringency (ibid.). This calculation takes your location's height above sea level and measures sunrise and sunset from it - yet it still assumes that the land around you slopes all the way down to sea level.
+{% endcapture %}
+{% capture szElevHe %}
+אדם העומד במקום גבוה רואה רחוק יותר מעבר לעקמומיות כדור הארץ, ולכן רואה את החמה זורחת מוקדם יותר ושוקעת מאוחר יותר. הרב אשר דרשן (מצוות לוח אור החיים) מסר שמרן זצ"ל נקט שיש לחשב את הזריחה והשקיעה כפי שהן נראות מהמקום הגבוה ביותר בעיר, והגר"ד יוסף שליט"א מציע שאולי כוונתו הייתה רק למקום שהדבר מביא לחומרא (שם). חישוב זה לוקח את גובה מיקומך מעל פני הים ומודד ממנו את הזריחה והשקיעה - אך עדיין מניח שהקרקע סביבך יורדת עד לגובה פני הים.
+{% endcapture %}
+
+{% capture szBaseEn %}
+That assumption rarely holds true: a city in the mountains looks out over land that is itself high above sea level, so measuring from the sea makes the day too long. Therefore, when elevation is turned on (which is the default), we look at the terrain in the direction the sun rises and sets, and find the level of the land the horizon lies on, without the peaks on top of it. Your height is then measured above *that* land rather than above the sea.
+
+Since the land in the east and the land in the west may sit at different heights, the sun would be at two different angles below the horizon at sunrise and at sunset, and splitting that day as-is would no longer center it on Ḥatzot. Instead, the hours are counted using the lower of the two angles at both ends of the day, keeping twelve equal hours balanced around Ḥatzot (as a sea-level day is). The listed sunrise and sunset remain each one measured over its own land.
+{% endcapture %}
+{% capture szBaseHe %}
+הנחה זו כמעט ואינה נכונה: עיר בהרים צופה על קרקע שגם היא עצמה גבוהה מעל פני הים, כך שמדידה מגובה פני הים מאריכה את היום יתר על המידה. לכן, כאשר הגובה מופעל (וזו ברירת המחדל), אנו בוחנים את השטח בכיוון שבו החמה זורחת ושוקעת, ומוצאים את גובה הקרקע שעליה נמצא האופק, בלי הפסגות שמעליה. גובהך נמדד אז מעל אותה קרקע, ולא מעל פני הים.
+
+מכיוון שהקרקע במזרח והקרקע במערב עשויות להיות בגבהים שונים, החמה הייתה נמצאת בשתי זוויות שונות מתחת לאופק בזריחה ובשקיעה, וחלוקת היום כמות שהוא כבר לא הייתה ממרכזת אותו סביב חצות. לכן השעות נמנות לפי הנמוכה מבין שתי הזוויות בשני קצות היום, כדי לשמור על שתים עשרה שעות שוות סביב חצות (כפי שהוא ביום של מישור). הזריחה והשקיעה המופיעות בלוח נשארות כל אחת מדודה מעל הקרקע שלה.
+{% endcapture %}
+
+{% capture szVisibleEn %}
+As an aside, one may wonder why we don't count the hours from the sunrise and sunset that one actually *sees* over the mountains (as the listed Hanetz itself tries to match). The visibility of mountains, however, does not impact the movement of the sun in the sky; a ridge to the east would hold back the visible sunrise while an open valley to the west would extend the visible sunset, skewing the day such that its middle no longer falls out on Ḥatzot. We nevertheless list the visible times for your location below, so you can see this for yourself.
+{% endcapture %}
+{% capture szVisibleHe %}
+אגב, ניתן לתהות מדוע איננו מונים את השעות מהזריחה והשקיעה שרואים בפועל מעל ההרים (כפי שזמן הנץ שבלוח עצמו מנסה להתאים). אולם נראות ההרים אינה משפיעה על מהלך החמה ברקיע; רכס במזרח מעכב את הזריחה הנראית, ואילו עמק פתוח במערב מאריך את השקיעה הנראית, וכך היום מתעוות עד שאמצעו כבר אינו חל בחצות. אף על פי כן, אנו מציגים להלן את הזמנים הנראים במיקומך, כדי שתוכל לראות זאת בעצמך.
+{% endcapture %}
+
+<div class="modal fade" id="shaahZmanitModal" tabindex="-1" aria-labelledby="shaahZmanitModalLabel" aria-hidden="true">
+	<div class="modal-dialog modal-lg modal-dialog-scrollable">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h5 class="modal-title" id="shaahZmanitModalLabel">
+					<span class="lang lang-he">שעה זמנית לפי הגר"א</span>
+					<span class="lang lang-he-Latn">Sha'ah Zmanith according to the GR"A</span>
+					<span class="lang lang-en">The GR"A's Seasonal Hour</span>
+				</h5>
+				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+			</div>
+			<div class="modal-body">
+				<div class="lang lang-he">{{ szIntroHe | markdownify }}</div>
+				<div class="lang lang-he-Latn">{{ szIntroEn | markdownify }}</div>
+				<div class="lang lang-en">{{ szIntroEn | markdownify }}</div>
+
+				<div data-zfFind="szGraphic" class="mb-3"></div>
+
+				<h5>
+					<span class="lang lang-he">מישור (גובה פני הים)</span>
+					<span class="lang lang-he-Latn">Mishor (Sea Level)</span>
+					<span class="lang lang-en">Sea Level</span>
+				</h5>
+				<div class="lang lang-he">{{ szSeaHe | markdownify }}</div>
+				<div class="lang lang-he-Latn">{{ szSeaEn | markdownify }}</div>
+				<div class="lang lang-en">{{ szSeaEn | markdownify }}</div>
+				<div data-zfFind="szTable" data-zfIndex="sea" class="mb-3"></div>
+
+				<h5>
+					<span class="lang lang-he">גובה</span>
+					<span class="lang lang-he-Latn">Elevation</span>
+					<span class="lang lang-en">Elevation</span>
+				</h5>
+				<div class="lang lang-he">{{ szElevHe | markdownify }}</div>
+				<div class="lang lang-he-Latn">{{ szElevEn | markdownify }}</div>
+				<div class="lang lang-en">{{ szElevEn | markdownify }}</div>
+				<div data-zfFind="szTable" data-zfIndex="elevation" class="mb-3"></div>
+
+				<h5>
+					<span class="lang lang-he">גובה מעל הקרקע הנמוכה (ברירת המחדל)</span>
+					<span class="lang lang-he-Latn">Elevation over the Lower Terrain (default)</span>
+					<span class="lang lang-en">Elevation over the Lower Terrain (default)</span>
+				</h5>
+				<div class="lang lang-he">{{ szBaseHe | markdownify }}</div>
+				<div class="lang lang-he-Latn">{{ szBaseEn | markdownify }}</div>
+				<div class="lang lang-en">{{ szBaseEn | markdownify }}</div>
+				<div data-zfFind="szTable" data-zfIndex="base" class="mb-3"></div>
+
+				<hr>
+
+				<h5>
+					<span class="lang lang-he">הערה: זריחה ושקיעה נראות</span>
+					<span class="lang lang-he-Latn">An aside: Visible Sunrise & Sunset</span>
+					<span class="lang lang-en">An aside: Visible Sunrise & Sunset</span>
+				</h5>
+				<div class="lang lang-he">{{ szVisibleHe | markdownify }}</div>
+				<div class="lang lang-he-Latn">{{ szVisibleEn | markdownify }}</div>
+				<div class="lang lang-en">{{ szVisibleEn | markdownify }}</div>
+				<div data-zfFind="szTable" data-zfIndex="visible"></div>
+			</div>
+		</div>
+	</div>
+</div>

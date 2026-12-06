@@ -45,7 +45,7 @@ const KEYS = Object.freeze({
  * Three spans, one per language, for the page's .lang switching.
  * @param {Tri} t
  */
-function tri(t) {
+export function tri(t) {
 	const frag = document.createDocumentFragment();
 	for (const [cls, text] of /** @type {[string, string][]} */ ([["lang-he", t.he], ["lang-he-Latn", t["he-Latn"]], ["lang-en", t.en ?? t["he-Latn"]]])) {
 		const span = document.createElement("span");
@@ -61,7 +61,7 @@ function tri(t) {
  * @param {string} [className]
  * @param {...(Node | string | null | undefined)} children
  */
-function el(tag, className, ...children) {
+export function el(tag, className, ...children) {
 	const node = document.createElement(tag);
 	if (className) node.className = className;
 	for (const child of children)
@@ -70,7 +70,7 @@ function el(tag, className, ...children) {
 }
 
 /** A language-neutral value (numbers, units), kept left-to-right inside Hebrew text. @param {string} text */
-function ltr(text) {
+export function ltr(text) {
 	const span = el("span", undefined, text);
 	span.dir = "ltr";
 	return span;
