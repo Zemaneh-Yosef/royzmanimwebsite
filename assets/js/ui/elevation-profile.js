@@ -319,7 +319,7 @@ export async function drawElevationProfile(plan, { rtl, format }) {
 	}
 	// the person
 	svg.append(svgEl("circle", { cx: CX, cy: Y(plan.eyeM), r: 5, fill: COLORS.eye, stroke: "#fff", "stroke-width": 1.5 }),
-		label(metres(plan.eyeM), { x: CX, y: Y(plan.eyeM) + 20, "text-anchor": "middle", "font-weight": 600 }));
+		label({ he: metres(plan.eyeM, true), "he-Latn": metres(plan.eyeM) }, { x: CX, y: Y(plan.eyeM) + 20, "text-anchor": "middle", "font-weight": 600 }));
 
 	// headings: the calendar's times, and where the netz is seen from
 	for (const s of plan.sides) {
@@ -384,7 +384,7 @@ function drawSimple(plan, rtl) {
 			svgEl("circle", { cx: x, cy: sea - 2, r: 9, fill: COLORS[event] }));
 	}
 	svg.append(svgEl("circle", { cx: CX, cy: eyeY, r: 5, fill: COLORS.eye, stroke: "#fff", "stroke-width": 1.5 }),
-		label(metres(plan.eyeM), { x: CX + 10, y: eyeY - 8, fill: "currentColor", stroke: "none", "font-weight": 600 }),
+		label({ he: metres(plan.eyeM, true), "he-Latn": metres(plan.eyeM) }, { x: CX + 10, y: eyeY - 8, fill: "currentColor", stroke: "none", "font-weight": 600 }),
 		label({ he: `${seaLabel.he} · אין נתוני אופק`, "he-Latn": `${seaLabel["he-Latn"]} · no horizon data` },
 			{ x: CX, y: sea + 18, "text-anchor": "middle", fill: "currentColor", stroke: "none", opacity: .65, "font-size": 11 }));
 	return svg;
