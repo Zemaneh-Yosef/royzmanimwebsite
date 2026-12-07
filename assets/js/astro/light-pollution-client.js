@@ -55,6 +55,19 @@
 /** @type {Map<string, Promise<LightPollution>>} */
 const cache = new Map();
 
+/** How long a request waits, in all, for the server to download a place's atlas tile (503 "computing") before failing. */
+const MAX_PENDING_WAIT_S = 60;
+
+/** @param {number} ms @param {AbortSignal} [signal] */
+function sleep(ms, signal) {
+	return new Promise((resolve, reject) => {
+		if (signal?.aborted) return reject(signal.reason);
+		const t = setTimeout(() => { signal?.removeEventListener('abort', stop); resolve(undefined); }, ms);
+		function stop() { clearTimeout(t); reject(signal?.reason); }
+		signal?.addEventListener('abort', stop, { once: true });
+	});
+}
+
 /**
  * @param {string} baseUrl the server root, e.g. 'https://example.org/refraction'
  * @param {number | null} lat @param {number | null} lon (may be null with options.bbox: the box centre)
@@ -79,13 +92,19 @@ export function fetchLightPollution(baseUrl, lat, lon, options = {}) {
 	if (hit) return hit;
 	const doFetch = options.fetch ?? globalThis.fetch;
 	const p = (async () => {
-		const r = await doFetch(url, { signal: options.signal });
-		if (!r.ok) {
-			let msg = `HTTP ${r.status}`;
-			try { msg = (await r.json()).error ?? msg; } catch { /* not JSON */ }
-			throw new Error(`light-pollution request failed: ${msg}`);
+		let waited = 0;
+		for (;;) {
+			const r = await doFetch(url, { signal: options.signal });
+			if (r.ok) return /** @type {LightPollution} */ (await r.json());
+			let msg = `HTTP ${r.status}`, body = null;
+			try { body = await r.json(); msg = body.error ?? msg; } catch { /* not JSON */ }
+			// 503 "computing": the server is downloading this place's atlas tile; asking again joins that download
+			const retryS = r.status === 503 && body?.computing ? Math.max(1, Number(body.retryAfterS) || 15) : null;
+			if (retryS == null || waited + retryS > MAX_PENDING_WAIT_S)
+				throw new Error(`light-pollution request failed: ${msg}`);
+			await sleep(retryS * 1000, options.signal);
+			waited += retryS;
 		}
-		return /** @type {LightPollution} */ (await r.json());
 	})();
 	cache.set(url, p);
 	p.catch(() => cache.delete(url));
