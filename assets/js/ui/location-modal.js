@@ -15,6 +15,7 @@ import { hazeOn } from "../astro/star-nightfall.js";
 import { settings, saveSetting } from "../settings/handler.js";
 import { isInIsrael, applyLocationDefaults } from "../misc/israel.js";
 import { horizonHasBase } from "../core/zmanimSettings.js";
+import { planElevationProfile, drawElevationProfile } from "./elevation-profile.js";
 
 /** @typedef {import("../core/refraction-snapshot.js").AtmosphereSpec} AtmosphereSpec */
 /** @typedef {import("../core/refraction-snapshot.js").Horizon} Horizon */
@@ -203,6 +204,10 @@ export default class LocationModal {
 		this.root = document.getElementById("locationModal");
 		/** The direction map, while the modal is open (drawn once the tiles' address is in) @type {Promise<import("ol/Map.js").default> | null} */
 		this.map = null;
+		/** What the elevation picture shows, to redraw only when it changes @type {{ config: object, horizon: any, date: string, rtl: boolean, geo: object } | null} */
+		this._elevationKey = null;
+		/** The latest elevation drawing; an older one that finishes late is dropped @type {object | null} */
+		this._elevationToken = null;
 		if (!this.root) return;
 
 		const mapTab = this.root.querySelector("#locModal-direction-tab");
@@ -300,8 +305,7 @@ export default class LocationModal {
 		const geo = this.geo;
 		this._setText("locationLat", geo.getLatitude().toString());
 		this._setText("locationLng", geo.getLongitude().toString());
-		this._setText("locationElev", `${geo.getElevation().toFixed(1)} m`);
-		// the elevation, here and in the edit form, only while the calendar computes with it
+		// the edit form's elevation only while the calendar computes with it
 		const shown = this._elevationInUse();
 		this._all("locationElevRow").forEach(node => {
 			if (node instanceof HTMLElement) node.style.display = shown ? "" : "none";
@@ -330,6 +334,51 @@ export default class LocationModal {
 		return config.elevation && !(config.baseLevel && horizonHasBase(this._horizon()));
 	}
 
+	/**
+	 * The elevation picture (ui/elevation-profile.js) for the selected date. Redrawn only when the date, the
+	 * settings, the horizon or the language changed; the terrain loads in the background, and an older drawing
+	 * that finishes late is dropped.
+	 */
+	_renderElevationProfile() {
+		const box = this.root?.querySelector('[data-zfFind="locationElevProfile"]');
+		const zc = this.updater.zmanCalc;
+		if (!(box instanceof HTMLElement) || !zc) return;
+		const horizon = this._horizon();
+		const rtl = settings.language() == "he";
+		const date = zc.coreZC.getDate().withCalendar("iso8601").toString();
+		const key = this._elevationKey;
+		if (key && key.config === zc.config && key.horizon === horizon && key.date === date && key.rtl === rtl && key.geo === this.geo)
+			return;
+		this._elevationKey = { config: zc.config, horizon, date, rtl, geo: this.geo };
+		const token = {};
+		this._elevationToken = token;
+		// its own calculator at the date, so the calendar can move on meanwhile; after a frame, so the tab
+		// shows first (the netz's vantage points are ray traced)
+		const day = zc.chainDate(zc.coreZC.getDate());
+		const dtF = this.updater.dtF;
+		// while it loads (the terrain can take seconds the first time): the old picture dimmed, or a note
+		if (box.firstElementChild instanceof SVGElement) box.style.opacity = "0.5";
+		else box.replaceChildren(el("p", "small text-body-secondary mb-0", tri({ he: "טוען את פני השטח…", "he-Latn": "Loading the terrain…" })));
+		setTimeout(async () => {
+			try {
+				// the calendar moved to another date meanwhile (chainDate gives the calendar's own calculator
+				// for its current date): that date's drawing follows
+				if (this._elevationToken !== token || day.coreZC.getDate().withCalendar("iso8601").toString() !== date) return;
+				const plan = planElevationProfile(day, horizon);
+				const svg = await drawElevationProfile(plan, { rtl, format: t => t.toLocaleString(...dtF) });
+				if (this._elevationToken !== token) return;
+				box.replaceChildren(svg);
+				box.style.opacity = "";
+			} catch (e) {
+				console.warn("Elevation profile:", e);
+				if (this._elevationToken === token) {
+					box.replaceChildren();
+					box.style.opacity = "";
+				}
+			}
+		}, 50);
+	}
+
 	/** The refraction server's height for the spot, or null without a terrain horizon. */
 	_groundHeight() {
 		const horizon = this._horizon();
@@ -347,6 +396,7 @@ export default class LocationModal {
 		const container = this.root?.querySelector('[data-zfFind="locationTechnical"]');
 		if (!container || !this.updater.zmanCalc) return;
 		this._fillLocationFields();
+		this._renderElevationProfile();
 
 		const zc = this.updater.zmanCalc;
 		const config = zc.config;

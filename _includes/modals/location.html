@@ -109,14 +109,6 @@
 							</dt>
 							<dd dir="ltr"><span data-zfReplace="locationLat"></span>, <span data-zfReplace="locationLng"></span></dd>
 
-							<!-- shown only while the calendar computes with this elevation (location-modal.js) -->
-							<dt data-zfFind="locationElevRow" style="display: none">
-								<span class="lang lang-he">גובה</span>
-								<span class="lang lang-he-Latn">Elevation</span>
-								<span class="lang lang-en">Elevation</span>
-							</dt>
-							<dd data-zfFind="locationElevRow" style="display: none" data-zfReplace="locationElev" dir="ltr"></dd>
-
 							<dt>
 								<span class="lang lang-he">גובה הקרקע (שרת)</span>
 								<span class="lang lang-he-Latn">Ground height (server)</span>
@@ -131,6 +123,14 @@
 							</dt>
 							<dd data-zfReplace="locationTimeZone" dir="ltr"></dd>
 						</dl>
+
+						<h5 class="mb-2">
+							<span class="lang lang-he">גובה</span>
+							<span class="lang lang-he-Latn">Elevation</span>
+							<span class="lang lang-en">Elevation</span>
+						</h5>
+						<!-- the ground along the day's sun lines and the heights the times are measured from (ui/elevation-profile.js) -->
+						<div data-zfFind="locationElevProfile" class="mb-2" style="min-height: 56px"></div>
 
 						<!-- Climate, haze, humidity, light pollution and the rest, rendered by location-modal.js -->
 						<div data-zfFind="locationTechnical"></div>

@@ -147,5 +147,29 @@ export function terrainSource({ server, decode, onTile = () => {} }) {
 		return out;
 	}
 
-	return { heightmap, hillshade };
+	/**
+	 * Heights (m) at points from Mercator zoom z, the nearest pixel's (NaN where a tile failed): for a profile
+	 * along a line (ui/elevation-profile.js).
+	 * @param {number} z
+	 * @param {[number, number][]} points [lat, lon]
+	 */
+	async function heightsAt(z, points) {
+		const n = 2 ** z;
+		const px = points.map(([lat, lon]) => {
+			const l = Math.max(-85.05, Math.min(85.05, lat)) * D2R;
+			return [(lon + 180) / 360 * n * 256, (1 - Math.asinh(Math.tan(l)) / Math.PI) / 2 * n * 256];
+		});
+		const tileOf = (/** @type {number[]} */ [gx, gy]) =>
+			/** @type {[number, number]} */ ([((Math.floor(gx / 256) % n) + n) % n, Math.max(0, Math.min(n - 1, Math.floor(gy / 256)))]);
+		const got = await Promise.all(px.map(p => mercTile(z, ...tileOf(p))));
+		return px.map((p, i) => {
+			const t = got[i];
+			if (!t) return NaN;
+			const ix = Math.max(0, Math.min(255, Math.floor(p[0] - Math.floor(p[0] / 256) * 256)));
+			const iy = Math.max(0, Math.min(255, Math.floor(p[1] - tileOf(p)[1] * 256)));
+			return t[iy * 256 + ix];
+		});
+	}
+
+	return { heightmap, hillshade, heightsAt };
 }
