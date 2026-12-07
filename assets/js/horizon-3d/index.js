@@ -23,7 +23,11 @@ import { REFRACTION_SERVER, TERRAIN_VERSION, readCachedRefraction, loadRefractio
 import { ZmanimDay, zmanimListFromData, timeFormat } from "../core/zmanimCore.js";
 import { settings } from "../settings/handler.js";
 import { fetchHorizonForArea, HorizonPendingError } from "../astro/horizon-client.js";
-import { sunAltAz, morningSunAt, eveningSunAt } from "../astro/star-nightfall.js";
+import { sunAltAz, morningSunAt, eveningSunAt, hazeOn } from "../astro/star-nightfall.js";
+import { SkyAir, ozoneClimatologyDu } from "../astro/sky/sky-air.js";
+import { hazeMakeUpAt } from "../astro/sky/sky-air-client.js";
+import { MIN_GROUND } from "../astro/sky/physical-sky.js";
+import { AstronomyImp } from "../astro/moon.js";
 import { ROY_REFRACTION_ARCMIN } from "../astro/royzmanim-spa-corrections.js";
 import { terrainSource, SERVER_MAX_ZOOM } from "./terrain.js";
 import { EARLIEST_DATE, notBeforeEarliest } from "../misc/util.js";
@@ -230,35 +234,21 @@ function sunOnHorizon(spot, event, decl, air = null) {
 	return { az, alt, entry };
 }
 
-// ─── The sky by the sun's depression ─────────────────────────────────────────
+// ─── The sky ───────────────────────────────────────────────────────────────────
+// Not a table by the sun's depression: the sky physically modelled from the Sun's place, the Moon's, that day's air
+// and the light pollution (astro/sky/physical-sky.js, as the app's Netz and horizon screens draw it), worked out in
+// horizon-3d/sky-worker.js on a coarse grid and stretched behind the globe. See "The sky behind the globe" below.
 
-/** [depression (deg; negative: the sun up), sky, horizon, darkening of the ground (0..1)] */
-const SKY_STOPS = /** @type {[number, string, string, number][]} */ ([
-	[-6, "#6fa3dc", "#e3edf7", 0],
-	[0, "#5b88c2", "#f3c993", 0.05],
-	[3, "#3f5f92", "#e7955f", 0.2],
-	[6, "#263a63", "#a8677a", 0.4],
-	[9, "#16223f", "#4c4466", 0.58],
-	[12, "#0c1427", "#25283f", 0.7],
-	[15, "#070b18", "#11141f", 0.78],
-	[18, "#04060c", "#06080f", 0.84]
-]);
-
-const hex = (/** @type {string} */ c) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
-const mixHex = (/** @type {string} */ a, /** @type {string} */ b, /** @type {number} */ f) => "#" + hex(a).map((x, i) => Math.round(x + (hex(b)[i] - x) * f).toString(16).padStart(2, "0")).join("");
-
-/**
- * The sky's colours and the ground's darkening for a depression (deg below the horizon).
- * @param {number} depression
- */
-function skyAt(depression) {
-	const d = Math.max(SKY_STOPS[0][0], Math.min(18, depression));
-	let i = 0;
-	while (i < SKY_STOPS.length - 2 && d > SKY_STOPS[i + 1][0]) i++;
-	const [d0, s0, h0, g0] = SKY_STOPS[i], [d1, s1, h1, g1] = SKY_STOPS[i + 1];
-	const f = (d - d0) / (d1 - d0);
-	return { sky: mixHex(s0, s1, f), horizon: mixHex(h0, h1, f), dark: g0 + (g1 - g0) * f };
-}
+/** columns of the grid the sky is worked out on (rows: as many as keep the cells about square) */
+const SKY_COLS = 24;
+/** a new moment's or air's sky fades in over the one before over this long (ms) */
+const SKY_FADE_MS = 1200;
+/** the moment the sky is worked out for is rounded to this (ms): the Sun moves 0.02 deg in it */
+const SKY_STEP_MS = 5000;
+/** the sky until it is first worked out */
+const NIGHT_SKY = "#04060c";
+/** the ground's own colour where no imagery is drawn */
+const GROUND_RGB = [0xc9, 0xc3, 0xb4];
 
 // ─── Terrain: the elevation tiles, as Cesium heightmaps ───────────────────────
 // The work (fetching, decoding, resampling, shading) is horizon-3d/terrain.js, in a worker so that it never holds up
@@ -489,8 +479,8 @@ async function main() {
 		// drawn only when something changes (the view, the moment, the markers, tiles arriving), not every frame
 		requestRenderMode: true,
 		maximumRenderTimeChange: Infinity,
-		// the sky is the page's own (behind a transparent globe view): by the sun's depression, as the calendar
-		// reckons twilight in degrees; Cesium's darkens far too early and leaves the ground lit
+		// the sky is the page's own (behind a transparent globe view): physically modelled for the moment and the
+		// day's air (astro/sky/physical-sky.js); Cesium's darkens far too early and leaves the ground lit
 		skyBox: false, skyAtmosphere: false,
 		contextOptions: { webgl: { alpha: true } },
 		// drawn at the screen's own pixels (on a high-DPI screen Cesium otherwise draws fewer and stretches them):
@@ -681,7 +671,7 @@ async function main() {
 	function glideTo() {
 		cancelAnimationFrame(glide);
 		const from = shownWhen, to = when, span = Math.abs(to - from);
-		const apply = () => { sky = skyAt(-sunAt(shownWhen).alt); darkenGround(); };
+		const apply = () => { askSky(); scene.requestRender(); };   // the sun's disc, and the sky for that moment
 		if (!span || span > 3 * 3600000) { shownWhen = to; apply(); return; }
 		const t0 = performance.now(), dur = Math.min(350, 120 + span / 60000 * 20);
 		const step = () => {
@@ -816,25 +806,219 @@ async function main() {
 	scene.preRender.addEventListener(placeSun);
 
 
-	/** The sky behind the globe: the depression's colours, the horizon's glow at the horizon line on screen. */
-	let sky = skyAt(6), skyKey = "";
-	function paintSky() {
-		const H = scene.canvas.clientHeight;
-		const p = toScreen(pointToward(az, 0));
-		const y = p ? Math.max(-H, Math.min(2 * H, p.y)) : H / 2;
-		const key = `${sky.sky}${sky.horizon}${Math.round(y)}`;
-		if (key === skyKey) return;
-		skyKey = key;
-		$("map").style.background = `linear-gradient(to bottom, ${sky.sky} 0px, ${sky.sky} ${Math.round(y - H * 0.55)}px, ${sky.horizon} ${Math.round(y)}px, ${sky.horizon} 100%)`;
+	// ─── The sky behind the globe ───
+	// The sky physically modelled (astro/sky/physical-sky.js) for the moment shown, worked out in a worker
+	// (sky-worker.js) on a SKY_COLS-wide grid for the camera's own view and stretched over the screen, behind the
+	// transparent globe. One sky is asked for at a time: while one is worked out, only the newest view and moment
+	// wanted are kept, so dragging the clock skips the moments passed over instead of queueing them. A new moment's
+	// or air's sky fades in over what is shown (SKY_FADE_MS); a turn of the view alone is shown at once (a fade there
+	// would smear the sky against the ridges). With it, how lit the ground is and how much of its colour shows.
+
+	const skyCanvas = document.createElement("canvas");
+	skyCanvas.width = skyCanvas.height = 1;
+	skyCanvas.style.cssText = "position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;";
+	$("map").prepend(skyCanvas);
+	// The ground below the horizon, in the ground's light, until the terrain is drawn over it (the sky alone would go on
+	// under the horizon, a mirror of itself, while the tiles load); not from above, where the view is the ground.
+	const groundFill = document.createElement("div");
+	groundFill.style.cssText = "position: absolute; inset: 100% 0 0 0; pointer-events: none;";
+	skyCanvas.after(groundFill);
+	$("map").style.background = NIGHT_SKY;
+	const skyCtx = /** @type {CanvasRenderingContext2D} */ (skyCanvas.getContext("2d", { willReadFrequently: true }));
+
+	/** The calendar's refraction data for this place (setupZmanim): its haze, weather and light pollution. */
+	/** @type {Awaited<ReturnType<typeof loadRefraction>> | null} */
+	let refData = null;
+
+	/** @type {Map<string, SkyAir | Promise<void>>} */
+	const skyAirs = new Map();
+	/**
+	 * The air the sky of an event (the date's sunrise or sunset) is drawn through: the calendar's haze at that moment,
+	 * its weather there, the haze's make-up and depth (Open-Meteo, a few days around today only) and the ozone's
+	 * climatology. Worked out once per date and event; until it is, typical air with the place's ozone (the sky is
+	 * asked for again when it arrives).
+	 * @param {SunEvent} ev
+	 */
+	function skyAirFor(ev) {
+		const ozone = ozoneClimatologyDu(lat, lon, date.dayOfYear);
+		const key = `${date}|${ev}|${refData ? "data" : ""}`;
+		const have = skyAirs.get(key);
+		if (have instanceof SkyAir) return have;
+		if (!have) {
+			const d = date;
+			skyAirs.set(key, loadSkyAir(ev, d, ozone).catch(e => {
+				console.warn("the sky's air:", e);
+				return SkyAir.of(null, null, null, ozone);
+			}).then(a => { skyAirs.set(key, a); askSky(); }));
+		}
+		return SkyAir.of(null, null, null, ozone);
 	}
-	scene.postRender.addEventListener(paintSky);
-	/** The ground as dark as the sky says. */
-	function darkenGround() {
-		const b = 1 - sky.dark;
-		for (let i = 0; i < scene.imageryLayers.length; i++) scene.imageryLayers.get(i).brightness = b;
-		globe.baseColor = Cesium.Color.fromCssColorString("#c9c3b4").withAlpha(1).darken(sky.dark, new Cesium.Color());
-		scene.requestRender();                     // the sun's disc and the sky follow the moment too
+	/** @param {SunEvent} ev @param {Temporal.PlainDate} d @param {number} ozone */
+	async function loadSkyAir(ev, d, ozone) {
+		const r = refData;
+		const at = (ev === "sunrise" ? morningSunAt : eveningSunAt)(ymd(d), lat, lon, SUNRISE_ALT);
+		let aod = null, spec = null;
+		try { aod = r?.haze ? hazeOn(r.haze, ymd(d), { depressionDeg: -SUNRISE_ALT, rising: ev === "sunrise" })?.aod ?? null : null; }
+		catch (e) { console.warn("the haze at the sky's moment:", e); }
+		try { spec = r?.provider?.(d, ev, new KosherZmanim.GeoLocation("", lat, lon, Math.max(0, elevation), tz)) ?? null; }
+		catch (e) { console.warn("the weather at the sky's moment:", e); }
+		// the boundary layer and the air-quality forecast cover yesterday to two days ahead
+		const near = Number.isFinite(at) && at > Date.now() - 36 * 3600000 && at < Date.now() + 66 * 3600000;
+		const haze = near ? await hazeMakeUpAt(lat, lon, at) : null;
+		return SkyAir.of(aod, spec, haze, ozone);
 	}
+
+	/** The Moon from the eye (apparent), its phase and distance, or null. @param {number} ms */
+	function moonAt(ms) {
+		const A = /** @type {any} */ (AstronomyImp);
+		try {
+			const t = new Date(ms);
+			const obs = new A.Observer(spot.lat, spot.lon, Math.max(0, eyeAltitude()));
+			const eq = A.Equator(A.Body.Moon, t, obs, true, true);
+			const hor = A.Horizon(t, obs, eq.ra, eq.dec, "normal");
+			return { altDeg: hor.altitude, azDeg: hor.azimuth, phaseAngleDeg: A.Illumination(A.Body.Moon, t).phase_angle,
+				distanceKm: eq.dist * A.KM_PER_AU };
+		} catch (e) {
+			return null;
+		}
+	}
+
+	const skyWorker = new Worker(new URL("./sky-worker.js", import.meta.url), { type: "module" });
+	/** what a sky was asked for with: the worker's message, and what decides whether it fades in */
+	/** @typedef {{ msg: any, moment: number, air: string }} SkyAsk */
+	/** @type {SkyAsk | null} */
+	let skyAsking = null;
+	/** @type {SkyAsk | null} */
+	let skyNext = null;
+	let skyId = 0;
+
+	/** The sky for the moment shown and the view as it is now. @returns {SkyAsk | null} */
+	function skyAsk() {
+		const W = scene.canvas.clientWidth, H = scene.canvas.clientHeight;
+		if (!W || !H) return null;
+		const ms = Math.round(shownWhen / SKY_STEP_MS) * SKY_STEP_MS;
+		const sun = sunAt(ms);
+		const air = skyAirFor(sun.az < 180 ? "sunrise" : "sunset");
+		const blp = refData?.haze?.blpCdM2;
+		return {
+			moment: ms, air: air.key,
+			msg: {
+				sky: { sunAltDeg: sun.app, sunAzDeg: sun.az, air: { ...air }, elevationM: Math.max(0, eyeAltitude()),
+					lightPollutionBlp: Number.isFinite(blp) ? blp : null, year: zoned(ms).year, moon: moonAt(ms) },
+				view: { cols: SKY_COLS, rows: Math.max(SKY_COLS / 2, Math.min(SKY_COLS * 3, Math.round(SKY_COLS * H / W))),
+					width: W, height: H, headingDeg: camera.heading / D2R, pitchDeg: camera.pitch / D2R, vFovDeg: fov }
+			}
+		};
+	}
+	/** Asks for the sky as things are now (the newest ask replaces any still waiting). */
+	function askSky() {
+		const a = skyAsk();
+		if (!a) return;
+		skyNext = a;
+		if (!skyAsking) sendSky();
+	}
+	function sendSky() {
+		skyAsking = skyNext;
+		skyNext = null;
+		if (skyAsking) skyWorker.postMessage({ id: ++skyId, ...skyAsking.msg });
+	}
+	skyWorker.onmessage = (e) => {
+		const done = skyAsking;
+		const m = e.data;
+		if (m.error) console.warn("drawing the sky failed:", m.error);
+		else if (done) {
+			// each frame's time, as the app logs it (the first for an air includes building its tables)
+			console.info(`sky ${m.cols}x${m.rows}: ${Math.round(m.skyMs)} ms${m.newTables ? " (new tables)" : ""}, render ${Math.round(m.renderMs)} ms; air ${done.air}`);
+			showSky(m, done);
+		}
+		sendSky();
+	};
+	skyWorker.onerror = (e) => { console.warn("the sky's worker:", e.message); skyAsking = null; };
+
+	/** what is shown: the sky's pixels, the ground's brightness and colour, and what they were asked for with */
+	/** @type {{ img: ImageData, ground: number, colour: number, moment: number, air: string } | null} */
+	let skyShown = null;
+	/** a fade under way: from what was on screen */
+	/** @type {{ img: Uint8ClampedArray, ground: number, colour: number, t0: number } | null} */
+	let skyFrom = null;
+	let groundNow = { b: MIN_GROUND, c: 0 }, fadeFrame = 0;
+
+	/** @param {{ cols: number, rows: number, rgba: Uint8ClampedArray, ground: number, groundColour: number }} m @param {SkyAsk} ask */
+	function showSky(m, ask) {
+		const img = new ImageData(new Uint8ClampedArray(m.rgba), m.cols, m.rows);
+		const before = skyShown;
+		const fade = !!before && before.img.width === m.cols && before.img.height === m.rows
+			&& (before.moment !== ask.moment || before.air !== ask.air);
+		skyShown = { img, ground: m.ground, colour: m.groundColour, moment: ask.moment, air: ask.air };
+		cancelAnimationFrame(fadeFrame);
+		if (fade) {
+			skyFrom = { img: skyCtx.getImageData(0, 0, m.cols, m.rows).data, ground: groundNow.b, colour: groundNow.c, t0: performance.now() };
+		} else {
+			skyFrom = null;
+			if (!before) skyFrom = { img: new Uint8ClampedArray(img.data.length).fill(0), ground: MIN_GROUND, colour: 0, t0: performance.now() };
+			if (skyCanvas.width !== m.cols || skyCanvas.height !== m.rows) { skyCanvas.width = m.cols; skyCanvas.height = m.rows; }
+		}
+		drawSky();
+	}
+	/** The sky and the ground as far into the fade as it is. */
+	function drawSky() {
+		const s = skyShown;
+		if (!s) return;
+		const f = skyFrom ? Math.min(1, (performance.now() - skyFrom.t0) / SKY_FADE_MS) : 1;
+		if (f < 1 && skyFrom) {
+			const out = new ImageData(s.img.width, s.img.height), a = skyFrom.img, b = s.img.data;
+			for (let i = 0; i < b.length; i++) out.data[i] = a[i] + (b[i] - a[i]) * f;
+			skyCtx.putImageData(out, 0, 0);
+			lightGround(skyFrom.ground + (s.ground - skyFrom.ground) * f, skyFrom.colour + (s.colour - skyFrom.colour) * f);
+			fadeFrame = requestAnimationFrame(drawSky);
+		} else {
+			skyFrom = null;
+			skyCtx.putImageData(s.img, 0, 0);
+			lightGround(s.ground, s.colour);
+		}
+	}
+	/**
+	 * The ground as the eye sees it under this sky: its imagery as bright (b, 0-1) and as coloured (c, 0-1) as the
+	 * light on it makes it (the sky's ground illuminance: about as by day through civil twilight, then dim and grey).
+	 * @param {number} b @param {number} c
+	 */
+	function lightGround(b, c) {
+		groundNow = { b, c };
+		for (let i = 0; i < scene.imageryLayers.length; i++) {
+			const layer = scene.imageryLayers.get(i);
+			layer.brightness = b;
+			layer.saturation = c;
+		}
+		const grey = (GROUND_RGB[0] + GROUND_RGB[1] + GROUND_RGB[2]) / 3;
+		const [r, g, bl] = GROUND_RGB.map(v => (grey + (v - grey) * c) * b / 255);
+		globe.baseColor = new Cesium.Color(r, g, bl, 1);
+		groundFill.style.background = globe.baseColor.toCssColorString();
+		scene.requestRender();
+	}
+	/** The ground fill's top at the sea-level horizon (the eye's dip below level) ahead, as the camera now looks. */
+	function placeGroundFill() {
+		const y = eyeMode ? toScreen(pointToward(camera.heading / D2R, -Math.acos(R_EARTH / (R_EARTH + Math.max(0, eyeAltitude()))) / D2R))?.y : undefined;
+		groundFill.style.top = y === undefined ? "100%" : `${Math.max(0, y)}px`;
+	}
+	// "Loading the terrain…" while tiles are still coming in, after a moment (a quick load shows nothing)
+	let loadingTimer = 0;
+	globe.tileLoadProgressEvent.addEventListener((/** @type {number} */ queued) => {
+		if (queued > 0) {
+			if (!loadingTimer && $("loading").hidden) loadingTimer = setTimeout(() => { loadingTimer = 0; $("loading").hidden = false; }, 600);
+		} else {
+			clearTimeout(loadingTimer); loadingTimer = 0;
+			$("loading").hidden = true;
+		}
+	});
+	/** a turn of the view (or the screen's size) asks for its sky */
+	let skyViewKey = "";
+	scene.postRender.addEventListener(() => {
+		placeGroundFill();
+		const k = `${scene.canvas.clientWidth}x${scene.canvas.clientHeight}|${camera.heading.toFixed(4)}|${camera.pitch.toFixed(4)}|${fov}`;
+		if (k === skyViewKey) return;
+		skyViewKey = k;
+		askSky();
+	});
 
 	/** Puts the controls, the sky and the sun at `when`; with `aimed`, turns to face the sun. */
 	function showMoment(aimed = false) {
@@ -936,6 +1120,7 @@ async function main() {
 		if (!zmanimDay) makeZmanimDay(undefined);
 		try {
 			const r = await loadRefraction(lat, lon, { humidity: settings.refraction.humidity(), seaSurface: settings.refraction.seaSurfaceLayer() });
+			refData = r;                             // the sky's air and light pollution too
 			makeZmanimDay({ atmosphereProvider: r.provider, horizon: r.horizon, haze: r.haze });
 		} catch (e) {
 			console.warn("refraction data:", e);       // the calendar's fallback too: the plain times
@@ -1000,6 +1185,12 @@ async function main() {
 	// ─── Controls ───
 	$("evSunrise").onclick = () => setEvent("sunrise");
 	$("evSunset").onclick = () => setEvent("sunset");
+	// on a phone the panel is a sheet: closed it shows the clock, open the rest
+	$("sheetToggle").onclick = () => {
+		const open = $("panel").classList.toggle("open");
+		$("sheetToggle").setAttribute("aria-expanded", String(open));
+		$("sheetToggle").querySelector("i").className = open ? "bi bi-chevron-down" : "bi bi-chevron-up";
+	};
 	$("eyeBtn").onclick = () => { eyeMode = true; look(); };
 	$("aboveBtn").onclick = () => {
 		eyeMode = false;
@@ -1021,7 +1212,7 @@ async function main() {
 		scene.imageryLayers.removeAll();
 		if (v === "sat" || v === "osm") scene.imageryLayers.addImageryProvider(imagery[v]);
 		else if (!ownFormat) scene.imageryLayers.addImageryProvider(relief ??= new HillshadeImagery());
-		darkenGround();
+		lightGround(groundNow.b, groundNow.c);
 	};
 	$("spot").onchange = (/** @type {{ target: { value: any; }; }} */ e) => {
 		spot = set.points[Number(e.target.value)];

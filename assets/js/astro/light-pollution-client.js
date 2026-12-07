@@ -7,7 +7,7 @@
  *   // the exact spot (one 30" atlas pixel, ~0.9 x 0.7 km at 40 N):
  *   const here = await fetchLightPollution('https://example.org/refraction', 31.7767, 35.2345);
  *   here.artificialMcdM2;   // 5.756   the atlas value
- *   here.blpCdM2;           // 0.01808 Blp as calc_time.py's app passes it to nightfall() (pi x cd/m^2)
+ *   here.blpCdM2;           // 0.01295 the whole sky's mean, cd/m^2 (zenith x 2.25), the Blp nightfall() takes
  *   here.totalMagArcsec2;   // 18.15   zenith brightness incl. the natural sky (for display)
  *   // the whole official area the point is in (the server looks it up, as for horizons); the value is
  *   // the 90th percentile of its pixels, i.e. a nightfall about 90% of the area has reached:
@@ -30,7 +30,10 @@
  *             totalMagArcsec2: number, coverage: boolean }} LightPollutionValue
  *   artificialMcdM2: artificial zenith brightness, mcd/m^2 (the atlas value).
  *   artificialCdM2:  the same in cd/m^2; equals calc_time.py's light_pollution(lat, lon).
- *   blpCdM2:         pi x artificialCdM2, the Blp calc_time.py's app passes to nightfall() / halakhic_time().
+ *   blpCdM2:         the artificial light's mean over the whole sky, cd/m^2: artificialCdM2 x the server's
+ *                    skyAverageFactor 2.25 (the sky brightens toward the horizon). NOT pi x cd/m^2 (calc_time.py's
+ *                    unexplained factor, which the server dropped). Star nightfall adds it as a uniform background;
+ *                    the drawn sky (astro/sky/physical-sky.js) puts blp / 2.25 at the zenith, rising toward the horizon.
  *   ratioToNatural:  artificial / natural sky brightness (0.174 mcd/m^2).
  *   totalMagArcsec2: artificial + natural, in mag/arcsec^2 (about 22 for a pristine sky, ~17 in a city).
  *   coverage:        false outside the atlas (85.05 N .. 60.00 S); then everything is 0.

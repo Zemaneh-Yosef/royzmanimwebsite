@@ -2,6 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     { "name": "static", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "8765"], "port": 8765 },
-    { "name": "jekyll", "url": "http://localhost:4000", "port": 4000 }
+    { "name": "jekyll", "url": "http://localhost:4000", "port": 4000 },
+    { "name": "jekyll-serve", "runtimeExecutable": "bundle", "runtimeArgs": ["exec", "jekyll", "serve", "--incremental", "--safe", "--port", "4000"], "port": 4000 }
   ]
 }
