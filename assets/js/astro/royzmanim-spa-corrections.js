@@ -2331,7 +2331,9 @@ export default class ROYSPACalculator extends SPACalculator {
 	_airIsPath(date, event, geo) {
 		if (!this._atmosphereProvider) return false;
 		const spec = this._atmosphereProvider(date, event, geo);
+		// a stored forecast from before path specs carried their source still shows it in the key ("srv|climatology-…")
 		return !!spec && 'path' in spec && !(typeof spec.source === 'string' && spec.source.startsWith('climatology'))
+			&& !(typeof spec.key === 'string' && spec.key.startsWith('srv|climatology'))
 			&& !specProblem(spec) && !anomalyProblem(spec, date, geo);
 	}
 

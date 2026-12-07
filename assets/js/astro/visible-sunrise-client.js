@@ -10,9 +10,12 @@
  * On a cache miss getNetz() then shows an estimate (or its fallback: the later of sea-level and the listed sunrise) and asks the worker; when the answer
  * comes back it goes into the same cache getNetz() reads, and `onResult(date)` fires so the page re-renders.
  * prefetchAround(date) queues the surrounding days behind it, nearest first.
+ * Results are kept between visits (visible-sunrise-store.js, loaded here): a day stored from the same data is
+ * shown at once and not asked again.
  */
 
-import { setCachedVisibleSunrise } from "../core/ROYZmanim.js";
+import { setCachedVisibleSunrise, persistVisibleSunrises, takeStoredVisibleSunrise } from "../core/ROYZmanim.js";
+import { loadVisibleSunriseStore, visibleSunriseStoreLoaded } from "../core/visible-sunrise-store.js";
 import { snapshotProvider } from "../core/refraction-snapshot.js";
 import { registerSunriseSlot } from "./visible-horizon-client.js";
 
@@ -38,6 +41,7 @@ export default class VisibleSunriseClient {
 		this.pending = new Map();
 		/** the date last asked for as "needed now", so repeated asks in one render don't each send a bump */
 		this.lastNow = "";
+		loadVisibleSunriseStore();
 
 		this.slot = registerSunriseSlot({
 			onAnswer: ({ gen, date, ms }) => {
@@ -56,14 +60,17 @@ export default class VisibleSunriseClient {
 	/**
 	 * Point the worker at a new config (new location, or fresh forecast data). Sends the horizon once.
 	 * @param {ZemanimConfig} config @param {any} geoLocation KosherZmanim GeoLocation
+	 * @param {string | null} [refractionStamp] the data's stamp (place-refraction.js Refraction): with it the results
+	 *   are kept between visits
 	 */
-	configure(config, geoLocation) {
+	configure(config, geoLocation, refractionStamp = null) {
 		this.gen++;
 		this.config = config;
 		this.geo = geoLocation;
 		this.pending.clear();
 		if (!config.horizon)
 			return;
+		persistVisibleSunrises(config, geoLocation, refractionStamp);
 		this._send({
 			type: "init",
 			gen: this.gen,
@@ -101,6 +108,27 @@ export default class VisibleSunriseClient {
 		this.pending.set(key, priority);
 		if (priority === 0) this.lastNow = key;
 
+		if (!visibleSunriseStoreLoaded()) {
+			// asked before the stored ones were read: a day stored from these data needs no tracing
+			const gen = this.gen;
+			loadVisibleSunriseStore().then(() => {
+				if (gen !== this.gen || this.pending.get(key) === undefined)
+					return;
+				if (takeStoredVisibleSunrise(config, date)) {
+					this.pending.delete(key);
+					this.onResult(date);
+				} else {
+					this._compute(date, key, this.pending.get(key) ?? priority);
+				}
+			});
+			return;
+		}
+		this._compute(date, key, priority);
+	}
+
+	/** @param {Temporal.PlainDate} date @param {string} key @param {number} priority */
+	_compute(date, key, priority) {
+		const config = /** @type {ZemanimConfig} */ (this.config);
 		// The provider is a closure and can't be posted; send its results for the days around this one
 		const table = config.atmosphereProvider
 			? snapshotProvider(config.atmosphereProvider, this.geo, date.subtract({ days: 1 }), 3)

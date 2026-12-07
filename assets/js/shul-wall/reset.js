@@ -53,6 +53,7 @@ const carouselFolder = {
     "shaare-tefila-queens-big": "shaare-tefila-marquee",
     "sha'areh-tefila-queens-big": "shaare-tefila-marquee",
     "ateret-marjan": "ateret-marjan/events",
+    "ohr-hatora-queens": "ohr-hatora/flyer",
 }
 
 const wallPage = decodeURIComponent(location.pathname.split("/").pop() || "").replace(/\.html$/, "")

@@ -10,6 +10,7 @@ import { zDTFromFunc } from "../core/ROYZmanim.js";
 import ZmanimList, { queryAllElements } from "../ui/zmanim-list.js";
 import { settings } from "../settings/handler.js";
 import LocationModal, { isValidTimeZone } from "../ui/location-modal.js";
+import ShaahZmanitModal from "../ui/shaah-zmanit-modal.js";
 import { renderSolarIcons } from "../ui/solar-icons.js";
 import { buildZemanimConfig } from "../core/zmanimCore.js";
 import makamObj from "../core/makamObj.js";
@@ -58,6 +59,9 @@ export default class zmanimListUpdater extends ZmanimList {
 
 		/** The location modal: direction & map, technical details, editing */
 		this.locationModalUI = new LocationModal(this);
+
+		/** The GR"A seasonal-hour modal: sea level, elevation, lower terrain and visible, for the selected date */
+		this.shaahZmanitModal = new ShaahZmanitModal(this);
 
 		/**
 		 * The Birkat Halevana card (/calendar only): loaded on demand, since it pulls in the moon library.
@@ -768,6 +772,7 @@ export default class zmanimListUpdater extends ZmanimList {
 			if (shaahZmanitCont instanceof HTMLElement)
 				this.shaahZmanits(shaahZmanitCont);
 		}
+		this.shaahZmanitModal?.refresh();
 	}
 
 	// ─── Render: Hiloulot ─────────────────────────────────────────────────────

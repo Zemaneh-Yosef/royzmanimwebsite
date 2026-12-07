@@ -352,7 +352,7 @@ export default class ZmanimList {
 		if (this.netzWorker && refraction.horizon) {
 			const netzWorker = this.netzWorker;
 			config.deferVisibleSunrise = (date) => netzWorker.request(date);
-			netzWorker.configure(config, this.geoLocation);
+			netzWorker.configure(config, this.geoLocation, refraction.refractionStamp ?? null);
 			seedVisiblePlaceholders(config, replacing);
 		}
 
