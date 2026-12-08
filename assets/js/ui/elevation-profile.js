@@ -11,7 +11,8 @@
  *     getVisibleEvents, as getNetz() takes it) and the ridge the Sun clears there, chosen as the calculator
  *     chooses it: the horizon entry or alternate seen highest in the day's air (getRefractionFor). The calendar's
  *     sunset is the listed one, so the sunset side has no such point.
- *   - The ground in between, sampled along each line from the refraction server's terrain tiles (AWS's where it
+ *   - The ground in between, sampled along each line from the person's own place (the netz spot is drawn above
+ *     it, at its own height; it is a few km off at most, while the ridge it sees over is usually much farther), the refraction server's terrain tiles (AWS's where it
  *     is slow; horizon-3d/terrain.js).
  *
  * The Earth's curve is drawn with an effective radius: the one that puts the base horizon where the calculator
@@ -99,7 +100,7 @@ async function sampleGround(lat, lon, az, farKm) {
  * @typedef {{
  *   event: 'sunrise' | 'sunset',
  *   az: number,                        the line's azimuth (deg): the netz's from its spot, else sea-level sunrise / sunset's
- *   origin: [number, number],          where the ground is sampled from (the netz spot, else the person)
+ *   origin: [number, number],          where the ground is sampled from: the person, so the middle is where they stand
  *   eyeM: number,                      the person's eye as the calculator takes it (getBaseLevelFromSet)
  *   baseM: number, aboveM: number,     the base level and how far the eye is above it
  *   tangentKm: number,                 where the eye's line of sight grazes the base
@@ -162,7 +163,6 @@ export function planElevationProfile(zc, horizon) {
 			const kx = Math.cos(geo.getLatitude() * D2R);
 			rise.time = instant.toZonedDateTimeISO(tz);
 			rise.az = az;
-			rise.origin = [point.lat, point.lon];
 			rise.spot = {
 				km: Math.hypot((point.lat - geo.getLatitude()) * 111.19, (point.lon - geo.getLongitude()) * 111.19 * kx),
 				heightM: point.height
@@ -288,9 +288,11 @@ export async function drawElevationProfile(plan, { rtl, format }) {
 			}
 		}
 		const color = COLORS[s.event];
-		// the base level, on the curve
+		// the base level the times use, on the curve: never above the eye (baseLevelDay takes the lower of the two),
+		// so where the land under the horizon is higher than the person it is their own height
+		const usedM = Math.min(s.baseM, s.eyeM);
 		const steps = [...Array(61).keys()].map(i => i / 60 * s.farKm);
-		svg.append(svgEl("polyline", { points: poly(steps.map(km => [X(s, km), Y(s.baseM - drop(s, km))])),
+		svg.append(svgEl("polyline", { points: poly(steps.map(km => [X(s, km), Y(usedM - drop(s, km))])),
 			fill: "none", stroke: color, "stroke-width": 1.5, "stroke-dasharray": "5 4" }));
 		// the eye's line of sight grazing it, on to the Sun
 		const x0 = CX, y0 = Y(plan.eyeM);
@@ -301,10 +303,13 @@ export async function drawElevationProfile(plan, { rtl, format }) {
 		if (s.tangentKm > 0)
 			svg.append(svgEl("circle", { cx: X(s, s.tangentKm), cy: Y(s.baseM - drop(s, s.tangentKm)), r: 2.5, fill: color }));
 		svg.append(svgEl("circle", { cx: X(s, s.farKm), cy: sunY - 3, r: 11, fill: color }));
-		const near = X(s, s.tangentKm || s.farKm / 2);
+		// on the dashed line: at the grazing point, or (no grazing: the base is the eye) out toward the far end,
+		// clear of the labels in the middle; the text runs toward the middle
+		const atKm = s.tangentKm || s.farKm * 0.8;
 		const outward = X(s, 1) > CX;
-		svg.append(label({ he: `בסיס ${metres(s.baseM, true)}`, "he-Latn": `base ${metres(s.baseM)}` },
-			{ x: near + (outward ? -6 : 6), y: Y(s.baseM - drop(s, s.tangentKm)) - 10, "text-anchor": outward ? "end" : "start", "font-size": 11 }));
+		svg.append(label(s.aboveM > 0 ? { he: `בסיס ${metres(s.baseM, true)}`, "he-Latn": `base ${metres(s.baseM)}` }
+			: { he: `בסיס: גובהך (הקרקע ${metres(s.baseM, true)})`, "he-Latn": `base: your height (land ${metres(s.baseM)})` },
+			{ x: X(s, atKm) + (outward ? -6 : 6), y: Y(usedM - drop(s, atKm)) - 10, "text-anchor": outward ? "end" : "start", "font-size": 11 }));
 	}
 
 	// the netz: its vantage point, and the line from it over the ridge the Sun clears
@@ -315,11 +320,12 @@ export async function drawElevationProfile(plan, { rtl, format }) {
 			svg.append(svgEl("line", { x1: CX, y1: y0, x2: rx, y2: ry, stroke: "#fff", "stroke-width": 1.2, "stroke-dasharray": "2 3" }),
 				svgEl("path", { d: `M${rx - 5},${ry - 10} L${rx + 5},${ry - 10} L${rx},${ry - 3}Z`, fill: "#fff" }));
 		}
-		svg.append(svgEl("circle", { cx: CX, cy: y0, r: 4.5, fill: "#fff", stroke: COLORS.sunrise, "stroke-width": 2 }));
+		svg.append(svgEl("circle", { cx: CX, cy: y0, r: 4.5, fill: "#fff", stroke: COLORS.sunrise, "stroke-width": 2 }),
+			label({ he: "נקודת הנץ", "he-Latn": "netz spot" }, { x: CX, y: Math.min(y0, Y(plan.eyeM)) - 10, "text-anchor": "middle", "font-size": 11 }));
 	}
 	// the person
 	svg.append(svgEl("circle", { cx: CX, cy: Y(plan.eyeM), r: 5, fill: COLORS.eye, stroke: "#fff", "stroke-width": 1.5 }),
-		label({ he: metres(plan.eyeM, true), "he-Latn": metres(plan.eyeM) }, { x: CX, y: Y(plan.eyeM) + 20, "text-anchor": "middle", "font-weight": 600 }));
+		label({ he: `מיקומך · ${metres(plan.eyeM, true)}`, "he-Latn": `you · ${metres(plan.eyeM)}` }, { x: CX, y: Y(plan.eyeM) + 20, "text-anchor": "middle", "font-weight": 600 }));
 
 	// headings: the calendar's times, and where the netz is seen from
 	for (const s of plan.sides) {

@@ -16,6 +16,8 @@ import { settings, saveSetting } from "../settings/handler.js";
 import { isInIsrael, applyLocationDefaults } from "../misc/israel.js";
 import { horizonHasBase } from "../core/zmanimSettings.js";
 import { planElevationProfile, drawElevationProfile } from "./elevation-profile.js";
+import { fetchGroundHeight } from "../astro/ground-height.js";
+import { REFRACTION_SERVER } from "../astro/refraction-data.js";
 
 /** @typedef {import("../core/refraction-snapshot.js").AtmosphereSpec} AtmosphereSpec */
 /** @typedef {import("../core/refraction-snapshot.js").Horizon} Horizon */
@@ -208,6 +210,8 @@ export default class LocationModal {
 		this._elevationKey = null;
 		/** The latest elevation drawing; an older one that finishes late is dropped @type {object | null} */
 		this._elevationToken = null;
+		/** The ground height at the place's coordinates, per place (_groundHeight) @type {{ key: string, state: "loading" | "done", value: number | null } | null} */
+		this._ground = null;
 		if (!this.root) return;
 
 		const mapTab = this.root.querySelector("#locModal-direction-tab");
@@ -317,10 +321,20 @@ export default class LocationModal {
 		} catch { /* custom timezone */ }
 		this._setText("locationTimeZone", geo.getTimeZone() + offset);
 
+		this._showGroundHeight();
+	}
+
+	/** The ground height row and the edit form's "Use ground" button, from _groundHeight(). */
+	_showGroundHeight() {
 		const ground = this._groundHeight();
-		this._setNodes("locationGroundHeight", ground === null
-			? val(tri({ he: "לא זמין", "he-Latn": "not available" }))
-			: val(`${ground.toFixed(1)} m`));
+		this._setNodes("locationGroundHeight", ground.state === "loading"
+			? val(tri({ he: "טוען…", "he-Latn": "loading…" }))
+			: ground.value === null
+				? val(tri({ he: "לא זמין", "he-Latn": "not available" }))
+				: val(`${ground.value.toFixed(1)} m`));
+		/** @type {HTMLButtonElement | null | undefined} */
+		const groundBtn = this._form("locationEditForm")?.querySelector('[data-zfFind="locationUseGround"]');
+		if (groundBtn) groundBtn.disabled = ground.value === null;
 	}
 
 	/**
@@ -379,11 +393,29 @@ export default class LocationModal {
 		}, 50);
 	}
 
-	/** The refraction server's height for the spot, or null without a terrain horizon. */
+	/**
+	 * The ground's height (m) at the place's own coordinates, from the refraction server's terrain (the heights
+	 * its horizons use; AWS's where it is slow), as the location search fills the elevation in. Not a horizon
+	 * set's point: an area's set holds many vantage points, the first of them anywhere in the area, and each
+	 * point's height is its ground plus the eye. Looked up once per place; the row and the button follow when
+	 * it is in.
+	 * @returns {{ state: "loading" | "done", value: number | null }}
+	 */
 	_groundHeight() {
-		const horizon = this._horizon();
-		const h = horizon?.points?.[0]?.height;
-		return Number.isFinite(h) ? h : null;
+		const lat = this.geo.getLatitude(), lon = this.geo.getLongitude();
+		const key = `${lat},${lon}`;
+		if (this._ground?.key !== key) {
+			const entry = { key, state: /** @type {"loading" | "done"} */ ("loading"), value: /** @type {number | null} */ (null) };
+			this._ground = entry;
+			fetchGroundHeight(REFRACTION_SERVER, lat, lon)
+				.then(h => { if (Number.isFinite(h)) entry.value = h; })
+				.catch(e => console.warn("Ground height:", e))
+				.finally(() => {
+					entry.state = "done";
+					if (this._ground === entry) this._showGroundHeight();
+				});
+		}
+		return /** @type {{ state: "loading" | "done", value: number | null }} */ (this._ground);
 	}
 
 	/** @returns {Horizon | null} */
@@ -630,9 +662,7 @@ export default class LocationModal {
 			this._input(loc, "timeZone").value = this.geo.getTimeZone();
 			this._setText("locationEditError", "");
 
-			/** @type {HTMLButtonElement | null} */
-			const groundBtn = loc.querySelector('[data-zfFind="locationUseGround"]');
-			if (groundBtn) groundBtn.disabled = this._groundHeight() === null;
+			this._showGroundHeight();
 		}
 
 		const atm = this._form("atmosphereEditForm");
@@ -660,8 +690,9 @@ export default class LocationModal {
 		}
 
 		form.querySelector('[data-zfFind="locationUseGround"]')?.addEventListener("click", () => {
-			const ground = this._groundHeight();
-			if (ground !== null) this._input(form, "elevation").value = ground.toFixed(1);
+			const ground = this._groundHeight().value;
+			// the calendar keeps no height below sea level (as the location search)
+			if (ground !== null) this._input(form, "elevation").value = Math.max(0, ground).toFixed(1);
 		});
 
 		form.addEventListener("submit", (event) => {
