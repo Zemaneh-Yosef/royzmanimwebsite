@@ -74,6 +74,7 @@ export async function lowerTopLevelAwait(modules) {
 	for (const mod of modules) {
 		if (!info[mod.name].transformNeeded) continue;
 		const ast = transformModule(chunks[mod.name], asts[mod.name], mod.name, info, DEFAULT_OPTIONS);
+		if (ARROW_BODY_IS_FUNCTION_BODY) upgradeArrowBodies(ast);
 		let code = SWC.printSync(ast, {}).code;
 		for (const [relative, original] of restore.get(mod.name))
 			code = code.split(JSON.stringify(relative)).join(JSON.stringify(original))
@@ -81,6 +82,26 @@ export async function lowerTopLevelAwait(modules) {
 		lowered.set(mod.name, code);
 	}
 	return lowered;
+}
+
+// @swc/core 1.13+ gives a block-bodied arrow function a `FunctionBody` (with the scope context moved up
+// to the arrow), where older versions used a `BlockStatement`. The plugin builds its arrows the old way,
+// so on newer versions they're converted before printing.
+const ARROW_BODY_IS_FUNCTION_BODY = SWC.parseSync("() => {}", { syntax: "ecmascript" })
+	.body[0].expression.body.type === "FunctionBody";
+
+function upgradeArrowBodies(node) {
+	if (!node || typeof node !== "object") return;
+	if (Array.isArray(node)) {
+		for (const item of node) upgradeArrowBodies(item);
+		return;
+	}
+	if (node.type === "ArrowFunctionExpression" && node.body?.type === "BlockStatement") {
+		const { ctxt = 0, ...body } = node.body;
+		node.body = { ...body, type: "FunctionBody" };
+		node.ctxt ??= ctxt;
+	}
+	for (const key in node) upgradeArrowBodies(node[key]);
 }
 
 /** Relative specifier from a site directory ("" = root) to a site path. */
