@@ -314,15 +314,18 @@ export async function drawElevationProfile(plan, { rtl, format }) {
 		const steps = [...Array(61).keys()].map(i => i / 60 * s.farKm);
 		svg.append(svgEl("polyline", { points: poly(steps.map(km => [X(s, km), Y(usedM - drop(s, km))])),
 			fill: "none", stroke: color, "stroke-width": 1.5, "stroke-dasharray": "5 4" }));
-		// the eye's line of sight grazing it, on to the Sun
-		const x0 = CX, y0 = Y(plan.eyeM);
+		// the eye's line of sight, out to where the Sun meets it at the listed time: the point where it grazes the
+		// base (drawn straight, the line rises off the curve beyond it, so a Sun at the picture's edge would float
+		// far above the horizon); with no grazing (the base is the eye: a level line), where that line meets the land, but clear of the
+		// middle's marks
 		const slope = s.tangentKm > 0 ? -2 * s.aboveM / s.tangentKm : 0;     // m per km, falling away from the eye
-		const endKm = s.farKm * 0.97;
-		const sunY = Y(plan.eyeM + slope * endKm);
-		svg.append(svgEl("line", { x1: x0, y1: y0, x2: X(s, endKm), y2: sunY, stroke: color, "stroke-width": 1.4 }));
-		if (s.tangentKm > 0)
-			svg.append(svgEl("circle", { cx: X(s, s.tangentKm), cy: Y(s.baseM - drop(s, s.tangentKm)), r: 2.5, fill: color }));
-		svg.append(svgEl("circle", { cx: X(s, s.farKm), cy: sunY - 3, r: 11, fill: color }));
+		const lineM = (/** @type {number} */ km) => plan.eyeM + slope * km;
+		let sunKm = s.tangentKm;
+		if (!(sunKm > 0))
+			sunKm = Math.max(s.farKm * 0.3, (s.ground ?? []).find(([km, h]) => km >= 1 && Number.isFinite(h) && h - drop(s, km) >= lineM(km))?.[0] ?? s.farKm * 0.97);
+		const sunX = X(s, sunKm), sunY = Y(lineM(sunKm));
+		svg.append(svgEl("line", { x1: CX, y1: Y(plan.eyeM), x2: sunX, y2: sunY, stroke: color, "stroke-width": 1.4 }),
+			svgEl("circle", { cx: sunX, cy: sunY - 4, r: 9, fill: color, stroke: "#fff", "stroke-width": 1 }));
 		// under the dashed line (above it run the lines of sight): at the grazing point, or (no grazing: the base is the eye) out toward the far end,
 		// clear of the labels in the middle; the text runs toward the middle
 		// (at least a third of the way out, clear of the person's label)
