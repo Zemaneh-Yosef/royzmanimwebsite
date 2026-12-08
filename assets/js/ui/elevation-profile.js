@@ -15,9 +15,8 @@
  *     it, at its own height; it is a few km off at most, while the ridge it sees over is usually much farther), the refraction server's terrain tiles (AWS's where it
  *     is slow; horizon-3d/terrain.js).
  *
- * The Earth's curve is drawn with an effective radius: the one that puts the base horizon where the calculator
- * found it, else the one that puts the sea horizon where that side's air shows it (the day's air bends the line of
- * sight; curveRadiusKm), so both sides are drawn in the day's air. Heights are stretched to fit and
+ * The Earth's curve is drawn with an effective radius: the one that puts the sea horizon where that side's air
+ * shows it (the day's air bends the line of sight; curveRadiusKm), so both sides are drawn in the day's air. Heights are stretched to fit and
  * the stretch is printed. Both sides run as far, a little past the farthest of the base horizons and the ridge.
  * Without base levels (no horizon data, or elevation turned off) the picture is a simple one: the eye above sea
  * level, or sea level.
@@ -116,18 +115,16 @@ async function sampleGround(lat, lon, az, farKm) {
  */
 
 /**
- * The effective Earth radius (km) a side is drawn with, in that side's air: the line of sight bends with the
- * air, so drawn straight over a curve of this radius it meets the ground where the eye sees it meet.
- *   - With a base below the eye: the radius that makes the eye's line of sight graze the base where the
- *     calculator found its horizon (the dip of a level surface `aboveM` below the eye is sqrt(2 aboveM / R')).
- *   - Else (the land under the horizon is at or above the eye): the same from the sea horizon, its dip in the
- *     day's air for that event (getRefractionFor), the eye above sea level.
- *   - Else (the eye at sea level): standard refraction.
+ * The effective Earth radius (km) a side is drawn with, in that side's air: the line of sight bends with the air,
+ * so drawn straight over a curve of this radius it meets the ground where the eye sees it meet. Fitted to the sea
+ * horizon's dip in the day's air for that event (getRefractionFor: a level surface h below the eye is seen
+ * sqrt(2 h / R') below the horizontal), the eye above sea level; standard refraction with the eye at sea level.
+ * Not fitted to the base's horizonKm: that is the distance of the land seen highest, not where the line of sight
+ * grazes the base (fitted to it, the sunset side at Pico-Robertson came out 2.4 times too flat).
  * @param {any} calc @param {Temporal.PlainDate} date @param {any} geo @param {'sunrise'|'sunset'} event
- * @param {number} eyeM @param {number} aboveM @param {number} horizonKm
+ * @param {number} eyeM
  */
-function curveRadiusKm(calc, date, geo, event, eyeM, aboveM, horizonKm) {
-	if (aboveM > 0.5 && horizonKm > 0) return horizonKm ** 2 / (2 * aboveM / 1000);
+function curveRadiusKm(calc, date, geo, event, eyeM) {
 	if (eyeM > 0.5) {
 		try {
 			const dip = -calc.getRefractionFor(date, geo, event, { heightM: eyeM }).seaHorizonDeg * D2R;
@@ -163,7 +160,7 @@ export function planElevationProfile(zc, horizon) {
 		// as baseLevelDay: both events or neither
 		if (!b) return fallback;
 		const aboveM = Math.max(0, b.eyeM - b.baseM);
-		const rpKm = Math.max(R_KM, Math.min(10 * R_KM, curveRadiusKm(calc, date, geo, event, b.eyeM, aboveM, b.horizonKm)));
+		const rpKm = Math.max(R_KM, Math.min(10 * R_KM, curveRadiusKm(calc, date, geo, event, b.eyeM)));
 		sides.push({
 			event, az, origin: [geo.getLatitude(), geo.getLongitude()],
 			eyeM: b.eyeM, baseM: b.baseM, aboveM, rpKm,
@@ -326,13 +323,14 @@ export async function drawElevationProfile(plan, { rtl, format }) {
 		if (s.tangentKm > 0)
 			svg.append(svgEl("circle", { cx: X(s, s.tangentKm), cy: Y(s.baseM - drop(s, s.tangentKm)), r: 2.5, fill: color }));
 		svg.append(svgEl("circle", { cx: X(s, s.farKm), cy: sunY - 3, r: 11, fill: color }));
-		// on the dashed line: at the grazing point, or (no grazing: the base is the eye) out toward the far end,
+		// under the dashed line (above it run the lines of sight): at the grazing point, or (no grazing: the base is the eye) out toward the far end,
 		// clear of the labels in the middle; the text runs toward the middle
-		const atKm = s.tangentKm || s.farKm * 0.8;
+		// (at least a third of the way out, clear of the person's label)
+		const atKm = Math.max(s.tangentKm || s.farKm * 0.8, s.farKm * 0.35);
 		const outward = X(s, 1) > CX;
 		svg.append(label(s.aboveM > 0 ? { he: `בסיס ${metres(s.baseM, true)}`, "he-Latn": `base ${metres(s.baseM)}` }
 			: { he: `בסיס: גובהך (הקרקע ${metres(s.baseM, true)})`, "he-Latn": `base: your height (land ${metres(s.baseM)})` },
-			{ x: X(s, atKm) + (outward ? -6 : 6), y: Y(usedM - drop(s, atKm)) - 10, "text-anchor": outward ? "end" : "start", "font-size": 11 }));
+			{ x: X(s, atKm) + (outward ? -6 : 6), y: Y(usedM - drop(s, atKm)) + 16, "text-anchor": outward ? "end" : "start", "font-size": 11 }));
 	}
 
 	// the netz: its vantage point, and the line from it over the ridge the Sun clears
