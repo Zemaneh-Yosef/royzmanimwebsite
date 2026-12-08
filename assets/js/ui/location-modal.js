@@ -34,6 +34,23 @@ const harHabait = new KosherZmanim.GeoLocation('Jerusalem, Israel', 31.778, 35.2
 /** Natural night-sky brightness (µcd/m²) that artificial brightness is compared with (Falchi et al. 2016). */
 const NATURAL_SKY_UCD = 174;
 
+/**
+ * The elevation picture's scale (ui/elevation-profile.js): each side to its own distance ('fit', the default) or
+ * both to the farther's ('same'). The viewer's own choice of how to look at it, kept in this browser; it changes
+ * no time.
+ */
+const ELEVATION_SCALE_KEY = "elevationPictureScale";
+/** The choice made on this page, where the browser keeps none @type {'fit' | 'same' | null} */
+let elevationScaleChosen = null;
+/** @returns {'fit' | 'same'} */
+function elevationScale() {
+	let stored = elevationScaleChosen;
+	try {
+		stored = /** @type {any} */ (localStorage.getItem(ELEVATION_SCALE_KEY)) ?? stored;
+	} catch { /* storage blocked */ }
+	return stored === "same" ? "same" : "fit";
+}
+
 /** The localStorage keys of the atmosphere options (settings.refraction). */
 const KEYS = Object.freeze({
 	hazeTzet: "hazeTzet",
@@ -210,9 +227,21 @@ export default class LocationModal {
 		this._elevationKey = null;
 		/** The latest elevation drawing; an older one that finishes late is dropped @type {object | null} */
 		this._elevationToken = null;
+		/** The elevation picture last drawn, to redraw in the other scale @type {{ plan: any, rtl: boolean, format: (t: Temporal.ZonedDateTime) => string, token: object } | null} */
+		this._elevationDrawn = null;
 		/** The ground height at the place's coordinates, per place (_groundHeight) @type {{ key: string, state: "loading" | "done", value: number | null } | null} */
 		this._ground = null;
 		if (!this.root) return;
+
+		this.root.querySelector('[data-zfFind="locationElevScale"]')?.addEventListener("change", (event) => {
+			const input = event.target;
+			if (!(input instanceof HTMLInputElement) || input.name !== "locElevScale") return;
+			try {
+				localStorage.setItem(ELEVATION_SCALE_KEY, input.value);
+			} catch { /* not kept: this view only */ }
+			elevationScaleChosen = /** @type {'fit' | 'same'} */ (input.value);
+			this._rescaleElevation();
+		});
 
 		const mapTab = this.root.querySelector("#locModal-direction-tab");
 		mapTab?.addEventListener("shown.bs.tab", () => this.map?.then(map => map.updateSize()).catch(() => {}));
@@ -379,18 +408,51 @@ export default class LocationModal {
 				// for its current date): that date's drawing follows
 				if (this._elevationToken !== token || day.coreZC.getDate().withCalendar("iso8601").toString() !== date) return;
 				const plan = planElevationProfile(day, horizon);
-				const svg = await drawElevationProfile(plan, { rtl, format: t => t.toLocaleString(...dtF) });
+				/** @param {Temporal.ZonedDateTime} t */
+				const format = t => t.toLocaleString(...dtF);
+				const svg = await drawElevationProfile(plan, { rtl, format, scale: elevationScale() });
 				if (this._elevationToken !== token) return;
+				this._elevationDrawn = { plan, rtl, format, token };
 				box.replaceChildren(svg);
 				box.style.opacity = "";
+				this._showElevationScale(plan.kind === 'base');
 			} catch (e) {
 				console.warn("Elevation profile:", e);
 				if (this._elevationToken === token) {
 					box.replaceChildren();
 					box.style.opacity = "";
+					this._showElevationScale(false);
 				}
 			}
 		}, 50);
+	}
+
+	/**
+	 * The picture's scale switch: shown with the base-level picture (the simple ones have no sides to scale),
+	 * on the viewer's choice.
+	 * @param {boolean} shown
+	 */
+	_showElevationScale(shown) {
+		const group = this.root?.querySelector('[data-zfFind="locationElevScale"]');
+		if (!(group instanceof HTMLElement)) return;
+		group.style.display = shown ? "" : "none";
+		const current = elevationScale();
+		group.querySelectorAll('input[name="locElevScale"]').forEach(input => {
+			if (input instanceof HTMLInputElement) input.checked = input.value === current;
+		});
+	}
+
+	/** The viewer switched the picture's scale: keep the choice, and redraw the same picture in it. */
+	async _rescaleElevation() {
+		const drawn = this._elevationDrawn;
+		const box = this.root?.querySelector('[data-zfFind="locationElevProfile"]');
+		if (!drawn || drawn.token !== this._elevationToken || !(box instanceof HTMLElement)) return;
+		try {
+			const svg = await drawElevationProfile(drawn.plan, { rtl: drawn.rtl, format: drawn.format, scale: elevationScale() });
+			if (drawn.token === this._elevationToken) box.replaceChildren(svg);
+		} catch (e) {
+			console.warn("Elevation profile:", e);
+		}
 	}
 
 	/**

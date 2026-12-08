@@ -131,6 +131,21 @@
 						</h5>
 						<!-- the ground along the day's sun lines and the heights the times are measured from (ui/elevation-profile.js) -->
 						<div data-zfFind="locationElevProfile" class="mb-2" style="min-height: 56px"></div>
+						<!-- how the picture's two sides are scaled; shown with the base-level picture only (location-modal.js) -->
+						<div class="btn-group btn-group-sm mb-3" role="group" data-zfFind="locationElevScale" style="display: none">
+							<input type="radio" class="btn-check" name="locElevScale" id="locModal-elevScale-fit" value="fit" autocomplete="off">
+							<label class="btn btn-outline-secondary" for="locModal-elevScale-fit">
+								<span class="lang lang-he">כל צד לפי מרחקו</span>
+								<span class="lang lang-he-Latn">Fit each side</span>
+								<span class="lang lang-en">Fit each side</span>
+							</label>
+							<input type="radio" class="btn-check" name="locElevScale" id="locModal-elevScale-same" value="same" autocomplete="off">
+							<label class="btn btn-outline-secondary" for="locModal-elevScale-same">
+								<span class="lang lang-he">קנה מידה אחיד</span>
+								<span class="lang lang-he-Latn">Same scale</span>
+								<span class="lang lang-en">Same scale</span>
+							</label>
+						</div>
 
 						<!-- Climate, haze, humidity, light pollution and the rest, rendered by location-modal.js -->
 						<div data-zfFind="locationTechnical"></div>

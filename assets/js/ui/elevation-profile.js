@@ -17,7 +17,8 @@
  *
  * The Earth's curve is drawn with an effective radius: the one that puts the sea horizon where that side's air
  * shows it (the day's air bends the line of sight; curveRadiusKm), so both sides are drawn in the day's air. Heights are stretched to fit and
- * the stretch is printed. Both sides run as far, a little past the farthest of the base horizons and the ridge.
+ * the stretch is printed. Each side runs a little past its grazing point or its ridge, its Sun at its edge, or (the
+ * 'same' scale) both as far as the farther, so the two compare.
  * Without base levels (no horizon data, or elevation turned off) the picture is a simple one: the eye above sea
  * level, or sea level.
  */
@@ -105,11 +106,13 @@ async function sampleGround(lat, lon, az, farKm) {
  *   baseM: number, aboveM: number,     the base level and how far the eye is above it
  *   tangentKm: number,                 where the eye's line of sight grazes the base
  *   rpKm: number,                      the effective Earth radius it is drawn with
- *   farKm: number,
+ *   fitKm: number, sameKm: number,     how far the side runs on its own (a little past its grazing point or its
+ *                                      ridge: its Sun at its edge), and with both sides as far (one scale)
+ *   farKm: number,                     how far it runs in the drawing (drawElevationProfile's scale)
  *   time: Temporal.ZonedDateTime | null, the calendar's time: the netz, or the listed sunset
  *   spot: { km: number, heightM: number } | null, the netz's vantage point: its distance from the person, its eye
  *   ridge: { km: number, heightM: number } | null, what the Sun clears at the netz
- *   ground?: [number, number][]
+ *   grounds?: Map<number, Promise<[number, number][]>>  the ground sampled out to each distance drawn
  * }} Side
  * @typedef {{ kind: 'sea' } | { kind: 'elevation', eyeM: number } | { kind: 'base', eyeM: number, sides: Side[] }} Plan
  */
@@ -165,7 +168,7 @@ export function planElevationProfile(zc, horizon) {
 			event, az, origin: [geo.getLatitude(), geo.getLongitude()],
 			eyeM: b.eyeM, baseM: b.baseM, aboveM, rpKm,
 			tangentKm: Math.sqrt(2 * rpKm * aboveM / 1000),
-			farKm: 0, time: event === 'sunset' ? zc.getShkiya() : null, spot: null, ridge: null
+			fitKm: 0, sameKm: 0, farKm: 0, time: event === 'sunset' ? zc.getShkiya() : null, spot: null, ridge: null
 		});
 	}
 
@@ -204,9 +207,11 @@ export function planElevationProfile(zc, horizon) {
 		console.warn("Elevation profile: netz", e);
 	}
 
-	// both sides as far as the farther needs: one scale, so the two curves and slopes compare
-	const farKm = Math.min(300, Math.max(2, ...sides.map(s => Math.max(s.tangentKm, s.ridge?.km ?? 0))) * MARGIN);
-	for (const s of sides) s.farKm = farKm;
+	// each side as far as it needs (its Sun at its edge), or both as far as the farther (one scale, so the two
+	// curves and slopes compare)
+	for (const s of sides) s.fitKm = Math.min(300, Math.max(2, s.tangentKm, s.ridge?.km ?? 0) * MARGIN);
+	const sameKm = Math.max(...sides.map(s => s.fitKm));
+	for (const s of sides) s.farKm = s.sameKm = sameKm;
 	return { kind: 'base', eyeM: sides[0].eyeM, sides };
 }
 
@@ -249,16 +254,31 @@ const kms = (km, he = false) => `${km.toFixed(km < 10 ? 1 : 0)} ${he ? 'ק"מ' :
 
 const COLORS = { sunrise: "#ffc107", sunset: "#fd7e14", eye: "#4dabf7", water: "#4a90c8" };
 
+/** The two ways the sides are scaled: each to its own distance, or both to the farther's. @typedef {'fit' | 'same'} Scale */
+
 /**
  * @param {Plan} plan
- * @param {{ rtl: boolean, format: (t: Temporal.ZonedDateTime) => string }} options
- *   rtl: east on the right (Hebrew); format: a time as the calendar shows it
+ * @param {{ rtl: boolean, format: (t: Temporal.ZonedDateTime) => string, scale?: Scale }} options
+ *   rtl: east on the right (Hebrew); format: a time as the calendar shows it; scale: 'fit' (default) each side
+ *   to its own distance, its Sun at its edge; 'same' both sides as far, one scale. Drawing the same plan again
+ *   in the other scale reuses its ground where the distance is the same (the tiles are cached either way).
  * @returns {Promise<SVGSVGElement>}
  */
-export async function drawElevationProfile(plan, { rtl, format }) {
+export async function drawElevationProfile(plan, { rtl, format, scale = 'fit' }) {
 	if (plan.kind !== 'base') return drawSimple(plan, rtl);
 
-	await Promise.all(plan.sides.map(async s => { s.ground = await sampleGround(s.origin[0], s.origin[1], s.az, s.farKm); }));
+	/** @type {Map<Side, [number, number][]>} */
+	const groundOf = new Map();
+	await Promise.all(plan.sides.map(async s => {
+		s.farKm = scale === 'same' ? s.sameKm : s.fitKm;
+		s.grounds ??= new Map();
+		let g = s.grounds.get(s.farKm);
+		if (!g) {
+			g = sampleGround(s.origin[0], s.origin[1], s.az, s.farKm);
+			s.grounds.set(s.farKm, g);
+		}
+		groundOf.set(s, await g);
+	}));
 
 	const W = 600, H = 250, CX = W / 2, HALF = 270, TOP = 52, BOT = 212;
 	const [rise, set] = plan.sides;
@@ -270,7 +290,7 @@ export async function drawElevationProfile(plan, { rtl, format }) {
 	// the heights to fit: the ground, the eyes, the far ends of the lines of sight
 	const ys = [plan.eyeM, rise.spot?.heightM ?? plan.eyeM];
 	for (const s of plan.sides) {
-		for (const [km, h] of s.ground ?? []) if (Number.isFinite(h)) ys.push(h - drop(s, km));
+		for (const [km, h] of groundOf.get(s) ?? []) if (Number.isFinite(h)) ys.push(h - drop(s, km));
 		ys.push(s.baseM - drop(s, s.farKm), -drop(s, s.farKm));
 	}
 	const yMin = Math.min(...ys), yMax = Math.max(...ys);
@@ -291,7 +311,7 @@ export async function drawElevationProfile(plan, { rtl, format }) {
 	/** @param {[number, number][]} pts */
 	const poly = pts => pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
 	for (const s of plan.sides) {
-		const ground = s.ground ?? [];
+		const ground = groundOf.get(s) ?? [];
 		const known = ground.filter(([, h]) => Number.isFinite(h));
 		if (known.length > 1) {
 			svg.append(svgEl("polygon", { points: poly([...known.map(([km, h]) => [X(s, km), Y(h - drop(s, km))]),
@@ -322,7 +342,7 @@ export async function drawElevationProfile(plan, { rtl, format }) {
 		const lineM = (/** @type {number} */ km) => plan.eyeM + slope * km;
 		let sunKm = s.tangentKm;
 		if (!(sunKm > 0))
-			sunKm = Math.max(s.farKm * 0.3, (s.ground ?? []).find(([km, h]) => km >= 1 && Number.isFinite(h) && h - drop(s, km) >= lineM(km))?.[0] ?? s.farKm * 0.97);
+			sunKm = Math.max(s.farKm * 0.3, (groundOf.get(s) ?? []).find(([km, h]) => km >= 1 && Number.isFinite(h) && h - drop(s, km) >= lineM(km))?.[0] ?? s.farKm * 0.97);
 		const sunX = X(s, sunKm), sunY = Y(lineM(sunKm));
 		svg.append(svgEl("line", { x1: CX, y1: Y(plan.eyeM), x2: sunX, y2: sunY, stroke: color, "stroke-width": 1.4 }),
 			svgEl("circle", { cx: sunX, cy: sunY - 4, r: 9, fill: color, stroke: "#fff", "stroke-width": 1 }));
