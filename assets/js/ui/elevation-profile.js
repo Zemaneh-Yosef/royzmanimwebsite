@@ -16,8 +16,9 @@
  *     is slow; horizon-3d/terrain.js).
  *
  * The Earth's curve is drawn with an effective radius: the one that puts the base horizon where the calculator
- * found it (the day's air bends the line of sight), else standard refraction's. Heights are stretched to fit and
- * the stretch is printed. Each side runs a little past the farther of its base horizon and its ridge.
+ * found it, else the one that puts the sea horizon where that side's air shows it (the day's air bends the line of
+ * sight; curveRadiusKm), so both sides are drawn in the day's air. Heights are stretched to fit and
+ * the stretch is printed. Both sides run as far, a little past the farthest of the base horizons and the ridge.
  * Without base levels (no horizon data, or elevation turned off) the picture is a simple one: the eye above sea
  * level, or sea level.
  */
@@ -115,6 +116,30 @@ async function sampleGround(lat, lon, az, farKm) {
  */
 
 /**
+ * The effective Earth radius (km) a side is drawn with, in that side's air: the line of sight bends with the
+ * air, so drawn straight over a curve of this radius it meets the ground where the eye sees it meet.
+ *   - With a base below the eye: the radius that makes the eye's line of sight graze the base where the
+ *     calculator found its horizon (the dip of a level surface `aboveM` below the eye is sqrt(2 aboveM / R')).
+ *   - Else (the land under the horizon is at or above the eye): the same from the sea horizon, its dip in the
+ *     day's air for that event (getRefractionFor), the eye above sea level.
+ *   - Else (the eye at sea level): standard refraction.
+ * @param {any} calc @param {Temporal.PlainDate} date @param {any} geo @param {'sunrise'|'sunset'} event
+ * @param {number} eyeM @param {number} aboveM @param {number} horizonKm
+ */
+function curveRadiusKm(calc, date, geo, event, eyeM, aboveM, horizonKm) {
+	if (aboveM > 0.5 && horizonKm > 0) return horizonKm ** 2 / (2 * aboveM / 1000);
+	if (eyeM > 0.5) {
+		try {
+			const dip = -calc.getRefractionFor(date, geo, event, { heightM: eyeM }).seaHorizonDeg * D2R;
+			if (dip > 0) return 2 * eyeM / dip ** 2 / 1000;
+		} catch (e) {
+			console.warn("Elevation profile: sea horizon", e);
+		}
+	}
+	return R_KM / (1 - K_STANDARD);
+}
+
+/**
  * The picture for the calculator's date and settings (synchronous: no terrain yet).
  * @param {ROYZmanim} zc @param {any} horizon
  * @returns {Plan}
@@ -138,10 +163,7 @@ export function planElevationProfile(zc, horizon) {
 		// as baseLevelDay: both events or neither
 		if (!b) return fallback;
 		const aboveM = Math.max(0, b.eyeM - b.baseM);
-		// the radius that makes the eye's line of sight graze the base where the calculator found its horizon
-		const standard = R_KM / (1 - K_STANDARD);
-		const fitted = aboveM > 0.5 && b.horizonKm > 0 ? b.horizonKm ** 2 / (2 * aboveM / 1000) : NaN;
-		const rpKm = Number.isFinite(fitted) ? Math.max(R_KM, Math.min(10 * R_KM, fitted)) : standard;
+		const rpKm = Math.max(R_KM, Math.min(10 * R_KM, curveRadiusKm(calc, date, geo, event, b.eyeM, aboveM, b.horizonKm)));
 		sides.push({
 			event, az, origin: [geo.getLatitude(), geo.getLongitude()],
 			eyeM: b.eyeM, baseM: b.baseM, aboveM, rpKm,
@@ -185,8 +207,9 @@ export function planElevationProfile(zc, horizon) {
 		console.warn("Elevation profile: netz", e);
 	}
 
-	for (const s of sides)
-		s.farKm = Math.min(300, Math.max(2, s.tangentKm, s.ridge?.km ?? 0) * MARGIN);
+	// both sides as far as the farther needs: one scale, so the two curves and slopes compare
+	const farKm = Math.min(300, Math.max(2, ...sides.map(s => Math.max(s.tangentKm, s.ridge?.km ?? 0))) * MARGIN);
+	for (const s of sides) s.farKm = farKm;
 	return { kind: 'base', eyeM: sides[0].eyeM, sides };
 }
 

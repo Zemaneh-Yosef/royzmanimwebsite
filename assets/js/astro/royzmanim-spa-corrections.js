@@ -1889,6 +1889,8 @@ export default class ROYSPACalculator extends SPACalculator {
 	 *   trueOf(apparentDeg): the true altitude seen at that apparent altitude
 	 *   elevationOf(heightM, distM): the apparent elevation angle of terrain that high (above sea level) that far
 	 *     (ground distance), traced as the visible sunrise traces the horizon's points
+	 *   seaHorizonDeg: the apparent altitude of the sea horizon (the lowest direction the Sun can be seen in; over
+	 *     water warmer than the air, the mirage's vanishing line), e.g. to draw the Earth's curve in this air
 	 * From the sea horizon to 5 deg above it from this air's refraction table (the one the visible times use),
 	 * higher by direct traces; below the sea horizon the refraction there.
 	 * @param {Temporal.PlainDate} date @param {GeoLocation} geoLocation @param {'sunrise'|'sunset'} event
@@ -1924,6 +1926,7 @@ export default class ROYSPACalculator extends SPACalculator {
 		};
 		const trueOf = (/** @type {number} */ a) => a - refr(a);
 		return {
+			seaHorizonDeg: seaAlt,
 			trueOf,
 			/** @param {number} t */
 			apparentOf: t => {
