@@ -1773,11 +1773,16 @@ export default class ROYSPACalculator extends SPACalculator {
 	 * The date whose noon by longitude is this place's civil noon on `date`: KosherJava's antimeridian adjustment
 	 * (AstronomicalCalendar.getAdjustedDate). It differs only where the time zone lies across the date line from
 	 * the longitude (Samoa, Tonga, Kiribati's Line Islands, the Chatham Islands, Attu); there, solving for `date`
-	 * itself gives the sunrise and sunset of the day before or after.
+	 * itself gives the sunrise and sunset of the day before or after. As KosherJava's getAntimeridianAdjustment(Instant),
+	 * the zone's offset is the one in force at the start of `date` (kosher-zmanim's takes the current year's raw offset,
+	 * which puts Samoa's dates before its 2011 switch across the date line a day out).
 	 * @param {Temporal.PlainDate} date @param {GeoLocation} geo
 	 */
 	_solarDate(date, geo) {
-		const k = geo.getAntimeridianAdjustment();
+		const offsetMs = date.toZonedDateTime(geo.getTimeZone()).offsetNanoseconds / 1e6;
+		const localMeanTimeOffsetMs = Math.trunc(geo.getLongitude() * 4 * 60_000 - offsetMs);
+		const hours = localMeanTimeOffsetMs / 3_600_000;
+		const k = hours >= 20 ? 1 : hours <= -20 ? -1 : 0;
 		return k ? date.add({ days: k }) : date;
 	}
 
