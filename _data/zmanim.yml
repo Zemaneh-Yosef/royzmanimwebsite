@@ -129,14 +129,10 @@
     Shacharit, and you should preferably say Musaf before this time.
     </p>
     <p>
-    This time is calculated as 6 zmaniyot/seasonal hours after sunrise.
-    The GR"A calculates a zmaniyot/seasonal hour by taking the time
-    between sunrise and sunset (elevation included) and divides it into
-    12 equal parts.
-    </p>
-    <p>
-    Outside Eretz Yisrael, this time is calculated the same way as
-    above except no elevation is included.
+    This time is calculated as the moment the sun is at its highest,
+    halfway between sunrise and sunset at sea level. Elevation is not
+    included: a higher place sees sunrise and sunset earlier and later by
+    about the same amount, so it does not move the middle of the day.
     </p>
   round: earlier
 - id: minha
@@ -357,9 +353,8 @@
     It is best to have Melaveh Malka before this time.
     </p>
     <p>
-    This time is calculated as 6 zmaniyot/seasonal hours after sunset.
-    The GR"A calculates a zmaniyot/seasonal hour by taking the time
-    between sunset and sunrise (elevation included) and divides it into
-    12 equal parts.
+    This time is calculated as the moment the sun is at its lowest,
+    12 hours after midday (halfway between sunset and sunrise at sea
+    level).
     </p>
   round: later
