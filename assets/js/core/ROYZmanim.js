@@ -438,7 +438,9 @@ class ZemanimMathBase {
 				stringentNightfall: this.durationOfEquinoxDegreeSeasonalHour(5.075, true),
 				TzetHakokhavim: this.durationOfEquinoxDegreeSeasonalHour(16.04, true),
 
-				milLength: this.durationOfEquinoxDegreeSeasonalHour(4.8, true)
+				// 18 minutes after sea-level sunset on the equinox in Jerusalem, as the others above (4.8 was
+				// ~18.6 minutes there; Beit Horaah Ahavat Shalom's calendar gives 4.61-4.75 for 18-18.5 minutes)
+				milLength: this.durationOfEquinoxDegreeSeasonalHour(4.65, true)
 			}
 
 		this.setDate(this.coreZC.getDate())

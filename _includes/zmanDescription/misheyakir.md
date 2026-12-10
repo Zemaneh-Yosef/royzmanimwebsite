@@ -36,7 +36,7 @@ This time is subject to many The time allocated to each is consistently differen
     <p>
     In Luach Amudei Horaah mode, this time is calculated by finding out
     how many minutes are between sunrise and 72 minutes as degrees
-    (16.1) before sunrise on an equal day with sunrise and sunset set
+    (16.04) before sunrise on an equal day with sunrise and sunset set
     around 12 hours apart. Then we take those minutes and make them
     zmaniyot according to the GR\"A, and we subtract 5/6 of that time
     from sunrise to get the time for Misheyakir. This is according to
