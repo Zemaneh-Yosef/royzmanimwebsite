@@ -769,6 +769,9 @@ const SURFACE_Z0H = 1e-4;
 const PATH_TOP_M = 60000;
 // Over water, rays passing below typical wave-crest height are treated as blocked. Without this the
 // "sea horizon" would hinge on the bottom millimetres of air over a perfectly smooth sphere.
+/** how far below the surface the sea horizon's probes follow a ray that reaches it (run, clear): enough for its
+ * clearance to say how far it missed, near the edge where that matters (a choice) */
+const CLEAR_DEPTH_M = 50;
 const WAVE_CLEARANCE_M = 0.5;
 
 /**
@@ -1034,11 +1037,17 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 	 * (0 < b < 1 rad), past the last column and above safeHeight(R), where b only grows and r only
 	 * increases (the integration steps add only non-negative db and positive dr there). It then returns 0
 	 * instead of the refraction. Whether the result is NaN is exactly what the full trace would give.
+	 * With `clear`, a probe that measures as well: it returns the ray's least clearance above the surface (m) at
+	 * the ends of its steps, as far as the probe would trace it, negative for a ray that comes down to it (traced
+	 * on past it until it turns up again or is CLEAR_DEPTH_M below it). Negative exactly where the probe gives
+	 * NaN, and it changes smoothly with aDeg, so the sea horizon is found in a few rays (seaHorizon).
 	 * @param {number} ho @param {number} aDeg @param {number} R @param {number} floorM @param {boolean} probe
 	 * @param {NearFloor | null} [near] the surface near the eye, where it differs (see NearFloor)
+	 * @param {boolean} [clear]
 	 */
-	const run = (ho, aDeg, R, floorM, probe, near = null) => {
-		const zSafe = probe ? safeHeight(R) : Infinity;
+	const run = (ho, aDeg, R, floorM, probe, near = null, clear = false) => {
+		const zSafe = probe || clear ? safeHeight(R) : Infinity;
+		let least = Infinity;
 		// state: r (radius), th (central angle travelled), b (ray elevation above the local horizontal)
 		let r = R + ho, th = 0, b = aDeg * DEG;
 		for (let i = 0; i < 200000 && r - R <= PATH_TOP_M; i++) {
@@ -1053,10 +1062,14 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 			// blocked below the surface: the basin floor, else the wave crests over water (0 when no column
 			// is over water, so the nearest-column search is skipped then)
 			const fl = near && R * th < near.m ? near.floorM : floorM;
-			if (r - R < (fl < 0 ? fl : fl + (anyWater ? clearance(R * th) : 0))) return NaN;
-			if (b > 0 && b < 1 && r - R >= zSafe && R * th >= dLast) return 0;
+			const c = r - R - (fl < 0 ? fl : fl + (anyWater ? clearance(R * th) : 0));
+			if (clear) {
+				if (c < least) least = c;
+				if (least < 0 && (b > 0 || c < -CLEAR_DEPTH_M)) return least;
+			} else if (c < 0) return NaN;
+			if (b > 0 && b < 1 && r - R >= zSafe && R * th >= dLast) return clear ? least : 0;
 		}
-		return aDeg - (b - th) / DEG;
+		return clear ? least : aDeg - (b - th) / DEG;
 	};
 	/**
 	 * Trace a ray from height ho with apparent altitude aDeg. Returns the refraction (degrees), or NaN
@@ -1169,15 +1182,16 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 		// that climbs over it at near.m.
 		seaHorizon(ho, R, floorM = 0, near = null) {
 			if (ho <= floorM && !near) return 0;
-			// Only whether each ray reaches the surface (NaN) matters here, so the rays are probes (see run),
-			// and a direction already traced isn't traced again (the bracket loops end on one)
+			// Each ray's least clearance above the surface (see run: negative for one that reaches it), and a direction
+			// already traced isn't traced again (the bracket loops end on one)
 			/** @type {Map<number, number>} */
 			const seen = new Map();
-			const tr = (/** @type {number} */ a) => {
+			const clr = (/** @type {number} */ a) => {
 				let v = seen.get(a);
-				if (v === undefined) { v = run(ho, a, R, floorM, true, near); seen.set(a, v); }
+				if (v === undefined) { v = run(ho, a, R, floorM, true, near, true); seen.set(a, v); }
 				return v;
 			};
+			const blocked = (/** @type {number} */ a) => !(clr(a) >= 0);
 			// bracket around the estimate for an atmosphere like the observer's column, widening if needed
 			// (over a surface above the eye: the geometric angle to it at near.m)
 			const n0 = 1 + nearCol(floorM)[0], no = 1 + nearCol(ho)[0];
@@ -1186,11 +1200,22 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 				: -Math.acos(Math.min(1, n0 * (R + floorM) / (no * (R + ho)))) / DEG;
 			const geo = above ? 0 : Math.acos((R + floorM) / (R + ho)) / DEG;
 			let lo = est - 0.005, hi = est + 0.005;
-			while (Number.isNaN(tr(hi)) && hi < Math.max(0.5, est + 1)) { lo = hi; hi += 0.1; }
-			while (!Number.isNaN(tr(lo)) && lo > -2 * geo - 1) { hi = lo; lo -= 0.1; }
-			if (!Number.isNaN(tr(lo))) return lo;                             // nothing reaches the surface
-			// bisect to 1e-5 deg (0.04") - far below anything visible
-			while (hi - lo > 1e-5) { const m = (lo + hi) / 2; if (Number.isNaN(tr(m))) lo = m; else hi = m; }
+			while (blocked(hi) && hi < Math.max(0.5, est + 1)) { lo = hi; hi += 0.1; }
+			while (!blocked(lo) && lo > -2 * geo - 1) { hi = lo; lo -= 0.1; }
+			if (!blocked(lo)) return lo;                                      // nothing reaches the surface
+			// Narrowed to 1e-5 deg (0.04", far below anything visible) by false position on the clearance, which is
+			// nearly linear in the angle there (the Illinois variant: an end that stays put has its value halved, so both
+			// ends close in), kept 0.45e-5 deg inside the bracket so its last step straddles the edge. Bisection on
+			// blocked / clear took ~10 rays from the bracket; this takes ~3-4.
+			const tol = 0.45e-5;
+			let glo = clr(lo), ghi = clr(hi), side = 0;
+			for (let i = 0; i < 60 && hi - lo > 1e-5; i++) {
+				let m = Number.isFinite(glo) && Number.isFinite(ghi) && ghi !== glo ? hi - ghi * (hi - lo) / (ghi - glo) : (lo + hi) / 2;
+				m = Math.min(hi - tol, Math.max(lo + tol, m));
+				if (!(m > lo && m < hi)) m = (lo + hi) / 2;
+				if (blocked(m)) { lo = m; glo = clr(m); if (side < 0) ghi /= 2; side = -1; }
+				else { hi = m; ghi = clr(m); if (side > 0) glo /= 2; side = 1; }
+			}
 			const aHit = hi + 1e-7;
 			if (!warmWater || floorM < 0) return aHit;                        // no mirage possible
 			/** true altitude reached by the ray @param {number} a */
