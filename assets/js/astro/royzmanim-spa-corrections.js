@@ -779,6 +779,8 @@ const PATH_TOP_M = 60000;
 /** how far below the surface the sea horizon's probes follow a ray that reaches it (run, clear): enough for its
  * clearance to say how far it missed, near the edge where that matters (a choice) */
 const CLEAR_DEPTH_M = 50;
+/** How many consecutive points of a profile one ridge hint runs over (see _computeThresholds; a choice) */
+const RIDGE_RUN = 16;
 const WAVE_CLEARANCE_M = 0.5;
 
 /**
@@ -1393,6 +1395,17 @@ class Cache {
 }
 
 /**
+ * A profile's thresholds (_computeThresholds), traced as they are read: a visible sunrise reads only the few
+ * azimuths the Sun crosses (about 4% of a profile), so only their ridges, and the sea horizons over their floors,
+ * are traced. Each value is the one tracing the whole profile gives.
+ * azimuthDeg: the points' azimuths, ascending. appAt(k) / thrAt(k): the k-th point's apparent elevation and the
+ * true altitude the Sun must reach there (deg). lowerBound: a true altitude no threshold is below, known without
+ * tracing a ridge. apparentDeg / thresholdDeg: every point's (traces the rest).
+ * @typedef {{ azimuthDeg: number[], appAt: (k: number) => number, thrAt: (k: number) => number, lowerBound: number,
+ *   readonly apparentDeg: number[], readonly thresholdDeg: number[] }} HorizonThresholds
+ */
+
+/**
  * @typedef {{ limbPoints?: number, stepSeconds?: number, maxGapDeg?: number, inversionCorrection?: boolean,
  *             limb?: 'any' | 'top' | 'bottom' | 'full', observerHeightM?: number }} VisibleOptions
  *   observerHeightM: the eye's height above sea level when it differs from the GeoLocation's elevation -
@@ -1442,7 +1455,7 @@ export default class ROYSPACalculator extends SPACalculator {
 		this._horizonCache = new Cache(256);
 		/** @type {Cache<{a:Float64Array, refr:Float64Array, rough:Uint8Array}>} */
 		this._refrTableCache = new Cache(64);
-		/** horizon thresholds per profile (see _horizonThresholds) @type {WeakMap<object, Cache<{ azimuthDeg: number[], apparentDeg: number[], thresholdDeg: number[] }>>} */
+		/** horizon thresholds per profile (see _horizonThresholds) @type {WeakMap<object, Cache<HorizonThresholds>>} */
 		this._thresholdCache = new WeakMap();
 		this._seaSurfaceLayer = false;
 		this._humidity = false;
@@ -2100,8 +2113,8 @@ export default class ROYSPACalculator extends SPACalculator {
 	 * The result depends only on the profile, the medium (its key covers the date's air), the observer's
 	 * height and floor, the Earth radius and, without a provider, the refraction constant. Read-only.
 	 * @param {Temporal.PlainDate} date @param {GeoLocation} geoLocation @param {HorizonPoint[]} profile @param {'sunrise'|'sunset'} event
-	 * @param {{ heightM?: number, groundM?: number }} [observer]
-	 * @returns {{ azimuthDeg: number[], apparentDeg: number[], thresholdDeg: number[] }}
+	 * @param {{ heightM?: number, groundM?: number, nearM?: number }} [observer] nearM: the distance (m) from which the profile's floors hold (the server's min_km)
+	 * @returns {HorizonThresholds}
 	 */
 	_horizonThresholds(date, geoLocation, profile, event, observer = {}) {
 		const ho = Number.isFinite(observer.heightM) ? /** @type {number} */ (observer.heightM) : Math.max(0, geoLocation.getElevation());
@@ -2157,45 +2170,74 @@ export default class ROYSPACalculator extends SPACalculator {
 			if (v === undefined) { v = atm.seaHorizon(ho, R, fl, nearFor(fl)); seaAlts.set(fl, v); }
 			return v;
 		};
-		// each ridge's search starts from its neighbour's correction (terrainElevation), within fixed runs of 16
-		// azimuths so that a calculator splitting the profile across cores gets the same rays
-		const hint = { corr: /** @type {number | null} */ (null) };
-		const pts = profile.map((p, i) => {
-			if (i % 16 === 0) hint.corr = null;
-			let app, sea = seaAlt;
-			if ('elevationDeg' in p && p.elevationDeg != null) {
-				app = p.elevationDeg;
-			} else {
-				const q = /** @type {DemHorizonPoint} */ (p);
-				// this direction's own floor (the server's floorM), else the one for the whole horizon
-				const fl = Number.isFinite(q.floorM) ? /** @type {number} */ (q.floorM) : floorM;
-				sea = seaAltOver(fl);
-				// the ray to the terrain traced through the same air as the Sun's (terrainElevation). The server
-				// picks each azimuth's highest point under standard refraction; where other air could make a
-				// farther (or nearer) point the higher one it sends those too (alternates), and the highest wins
-				const elevation = (/** @type {number} */ hm, /** @type {number} */ dm, main = false) => this._terrainRays
-					? terrainElevation(atm, ho, hm, dm, R, fl, this._terrainImages, nearFor(fl), main ? hint : null)
-					: geometricElevation(ho, hm, dm, R) + terrestrialRefraction(atm, ho, hm,
-						Math.hypot(dm, (R + hm) * Math.cos(dm / R) - (R + ho)));
-				app = elevation(q.heightM, q.distanceKm * 1000, true);
-				for (const [dk, hm] of q.alternates ?? [])
-					app = Math.max(app, elevation(hm, dk * 1000));
+		const n = profile.length;
+		if (n < 2) throw new Error('Horizon profile needs at least two points');
+		/** a point's azimuth in [0, 360) @param {number} i */
+		const azOf = i => ((profile[i].azimuthDeg % 360) + 360) % 360;
+		/** the points by azimuth (a stable sort: equal azimuths keep the profile's order) */
+		const order = [...profile.keys()].sort((x, y) => azOf(x) - azOf(y));
+		/** each point's apparent elevation (the sea horizon over its floor where that is higher), NaN until traced */
+		const apps = new Float64Array(n).fill(NaN);
+		// Ridges are traced a run of RIDGE_RUN points (in the profile's order) at a time: each ridge's search starts
+		// from its neighbour's correction (terrainElevation), reset at the start of every run, so a point's value is
+		// the same whichever of its run's points was asked for first, and on a calculator that shares runs out among cores
+		/** @param {number} r */
+		const traceRun = r => {
+			const hint = { corr: /** @type {number | null} */ (null) };
+			for (let i = r * RIDGE_RUN; i < Math.min(n, (r + 1) * RIDGE_RUN); i++) {
+				const p = profile[i];
+				let app, sea = seaAlt;
+				if ('elevationDeg' in p && p.elevationDeg != null) {
+					app = p.elevationDeg;
+				} else {
+					const q = /** @type {DemHorizonPoint} */ (p);
+					// this direction's own floor (the server's floorM), else the one for the whole horizon
+					const fl = Number.isFinite(q.floorM) ? /** @type {number} */ (q.floorM) : floorM;
+					sea = seaAltOver(fl);
+					// the ray to the terrain traced through the same air as the Sun's (terrainElevation). The server
+					// picks each azimuth's highest point under standard refraction; where other air could make a
+					// farther (or nearer) point the higher one it sends those too (alternates), and the highest wins
+					const elevation = (/** @type {number} */ hm, /** @type {number} */ dm, main = false) => this._terrainRays
+						? terrainElevation(atm, ho, hm, dm, R, fl, this._terrainImages, nearFor(fl), main ? hint : null)
+						: geometricElevation(ho, hm, dm, R) + terrestrialRefraction(atm, ho, hm,
+							Math.hypot(dm, (R + hm) * Math.cos(dm / R) - (R + ho)));
+					app = elevation(q.heightM, q.distanceKm * 1000, true);
+					for (const [dk, hm] of q.alternates ?? [])
+						app = Math.max(app, elevation(hm, dk * 1000));
+				}
+				apps[i] = Math.max(app, sea);
 			}
-			return { az: ((p.azimuthDeg % 360) + 360) % 360, app: Math.max(app, sea) };
-		}).sort((a, b) => a.az - b.az);
-		if (pts.length < 2) throw new Error('Horizon profile needs at least two points');
+		};
+		/** the k-th point by azimuth's apparent elevation @param {number} k */
+		const appAt = k => {
+			const i = order[k];
+			if (Number.isNaN(apps[i])) traceRun(Math.floor(i / RIDGE_RUN));
+			return apps[i];
+		};
 
-		const maxApp = Math.max(...pts.map(p => p.app));
-		const table = this._refractionTable(atm, ho, R, seaAlt, maxApp, floorM, near);
-		const A = table.a, tab = table.refr, N = tab.length;
+		// The refraction table, built as high as the points read so far need (a degree more, so that it seldom has to
+		// be built again; a choice). Its nodes are the same however high it goes, and a point is always at least 0.5 deg
+		// below its top, so the interpolation between them gives the same value too.
+		/** @type {{ a: Float64Array, refr: Float64Array, rough: Uint8Array } | null} */
+		let table = null;
+		let tableTop = -Infinity;
+		/** @param {number} app */
+		const tableFor = app => {
+			if (!table || app > tableTop) {
+				tableTop = Math.max(app, tableTop) + 1;
+				table = this._refractionTable(atm, ho, R, seaAlt, tableTop, floorM, near);
+			}
+			return table;
+		};
 		/** cubic Hermite interpolation on the table's (uneven) nodes; a direct trace where a node is a blocked ray @param {number} a */
 		const refrAt = a => {
+			const tb = tableFor(a), A = tb.a, tab = tb.refr, N = tab.length;
 			let i = 0, j = N - 1;
 			if (a <= A[0]) j = 1;
 			else if (a >= A[N - 1]) i = N - 2;
 			else { while (j - i > 1) { const k = (i + j) >> 1; if (A[k] <= a) i = k; else j = k; } }
 			i = Math.min(i, N - 2);
-			if (table.rough[i]) return scale * atm.refraction(ho, a, R, floorM, near);
+			if (tb.rough[i]) return scale * atm.refraction(ho, a, R, floorM, near);
 			const slope = (/** @type {number} */ k) => {
 				if (k <= 0) return (tab[1] - tab[0]) / (A[1] - A[0]);
 				if (k >= N - 1) return (tab[N - 1] - tab[N - 2]) / (A[N - 1] - A[N - 2]);
@@ -2207,26 +2249,43 @@ export default class ROYSPACalculator extends SPACalculator {
 				+ (-2 * t3 + 3 * t2) * tab[i + 1] + (t3 - t2) * h * slope(i + 1);
 			return scale * (Number.isFinite(v) ? v : atm.refraction(ho, a, R, floorM, near));
 		};
-		// with setEarlySunImages: the lowest true altitude a ray at or above each table node reaches
-		/** @type {Float64Array | null} */
-		let lowestAbove = null;
+		const azimuthDeg = order.map(azOf);
+		/** @type {(k: number) => number} */
+		let thrAt;
+		let lowerBound;
 		if (this._earlySunImages) {
-			lowestAbove = new Float64Array(N + 1).fill(Infinity);
+			// the lowest true altitude a ray at or above each table node reaches: it needs the table as high as the
+			// highest point, so every point is traced first, as before
+			for (let k = 0; k < n; k++) appAt(k);
+			const maxApp = Math.max(...apps);
+			table = this._refractionTable(atm, ho, R, seaAlt, maxApp, floorM, near);
+			tableTop = maxApp;
+			const A = table.a, tab = table.refr, N = tab.length;
+			const lowestAbove = new Float64Array(N + 1).fill(Infinity);
 			for (let k = N - 1; k >= 0; k--)
 				lowestAbove[k] = Math.min(lowestAbove[k + 1], Number.isFinite(tab[k]) ? A[k] - scale * tab[k] : Infinity);
+			const thr = azimuthDeg.map((_, k) => {
+				const app = appAt(k), t = app - refrAt(app);
+				let j = 0;
+				while (j < N && A[j] <= app) j++;
+				return Math.min(t, lowestAbove[j]);
+			});
+			thrAt = k => thr[k];
+			lowerBound = Math.min(...thr);
+		} else {
+			const thr = new Float64Array(n).fill(NaN);
+			thrAt = k => {
+				if (Number.isNaN(thr[k])) { const app = appAt(k); thr[k] = app - refrAt(app); }
+				return thr[k];
+			};
+			// every point is at or above the sea horizon over the lowest floor (seaAlt), so its threshold is at or above
+			// that horizon's (the true altitude climbs with the apparent one)
+			lowerBound = seaAlt - refrAt(seaAlt);
 		}
-		/** @param {number} app */
-		const threshold = app => {
-			const t = app - refrAt(app);
-			if (!lowestAbove) return t;
-			let k = 0;
-			while (k < N && A[k] <= app) k++;
-			return Math.min(t, lowestAbove[k]);
-		};
 		return {
-			azimuthDeg: pts.map(p => p.az),
-			apparentDeg: pts.map(p => p.app),
-			thresholdDeg: pts.map(p => threshold(p.app)),
+			azimuthDeg, appAt, thrAt, lowerBound,
+			get apparentDeg() { return azimuthDeg.map((_, k) => appAt(k)); },
+			get thresholdDeg() { return azimuthDeg.map((_, k) => thrAt(k)); },
 		};
 	}
 
@@ -2303,7 +2362,7 @@ export default class ROYSPACalculator extends SPACalculator {
 	/**
 	 * @param {Temporal.PlainDate} date @param {GeoLocation} geo @param {HorizonPoint[]} profile
 	 * @param {'sunrise'|'sunset'} event @param {VisibleOptions} options
-	 * @param {{ heightM?: number, groundM?: number }} [observer] see getHorizonThresholds
+	 * @param {{ heightM?: number, groundM?: number, nearM?: number }} [observer] see getHorizonThresholds
 	 */
 	_visibleEvent(date, geo, profile, event, options, observer = { heightM: options.observerHeightM }) {
 		const th = this._horizonThresholds(date, geo, profile, event, observer);
@@ -2314,7 +2373,7 @@ export default class ROYSPACalculator extends SPACalculator {
 		const nLimb = single != null ? 1 : options.limbPoints ?? 24;
 		const all = limb === 'full';
 		const fine = (options.stepSeconds ?? 10) / 86400;
-		const az = th.azimuthDeg, thr = th.thresholdDeg, n = az.length;
+		const az = th.azimuthDeg, n = az.length;
 
 		const maxGap = options.maxGapDeg ?? 10;
 		/** threshold at an azimuth (circular interpolation); NaN inside a gap wider than maxGap @param {number} a */
@@ -2328,10 +2387,11 @@ export default class ROYSPACalculator extends SPACalculator {
 				while (hi - lo > 1) { const m = (lo + hi) >> 1; if (az[m] <= a) lo = m; else hi = m; }
 			}
 			const gap = ((az[hi] - az[lo]) % 360 + 360) % 360;
-			if (gap === 0) return Math.max(thr[lo], thr[hi]);
+			if (gap === 0) return Math.max(th.thrAt(lo), th.thrAt(hi));
 			if (gap > maxGap) return NaN;
 			const off = ((a - az[lo]) % 360 + 360) % 360;
-			return thr[lo] + (thr[hi] - thr[lo]) * off / gap;
+			const tLo = th.thrAt(lo), tHi = th.thrAt(hi);
+			return tLo + (tHi - tLo) * off / gap;
 		};
 		let outside = false;
 		/** @param {number} jd @returns {boolean} */
@@ -2358,7 +2418,7 @@ export default class ROYSPACalculator extends SPACalculator {
 		for (const k of [-1, 1]) if (Math.abs(jd0 + nh + k - approx) < Math.abs(jdNoon - approx)) jdNoon = jd0 + nh + k;
 
 		const dir = event === 'sunrise' ? 1 : -1;
-		const minThr = Math.min(...thr);
+		const minThr = th.lowerBound;
 		const coarse = 5 / 1440, margin = 1.5;            // the Sun moves < 1.25 deg in 5 min
 		let jd = jdNoon - dir * 0.5;
 		if (visible(jd)) return NaN;                     // never sets that night / day
@@ -2417,7 +2477,7 @@ export default class ROYSPACalculator extends SPACalculator {
 	/**
 	 * Keller & Hall's inversion criteria: night longer than 13 h, and the horizon where the Sun rises
 	 * within 0.01 deg of horizontal.
-	 * @param {Temporal.PlainDate} date @param {GeoLocation} geo @param {{ azimuthDeg: number[], apparentDeg: number[] }} th
+	 * @param {Temporal.PlainDate} date @param {GeoLocation} geo @param {HorizonThresholds} th
 	 * @param {number} jd Julian day of the visible sunrise
 	 */
 	_inversionLikely(date, geo, th, jd) {
@@ -2428,7 +2488,7 @@ export default class ROYSPACalculator extends SPACalculator {
 
 	/**
 	 * The ramped form of the inversion rule (setInversionRamp): the weight in [0, 1] of the full correction.
-	 * @param {Temporal.PlainDate} date @param {GeoLocation} geo @param {{ azimuthDeg: number[], apparentDeg: number[] }} th
+	 * @param {Temporal.PlainDate} date @param {GeoLocation} geo @param {HorizonThresholds} th
 	 * @param {number} jd Julian day of the visible sunrise
 	 */
 	_inversionWeight(date, geo, th, jd) {
@@ -2444,14 +2504,14 @@ export default class ROYSPACalculator extends SPACalculator {
 		return ((rise - set) % 24 + 24) % 24;
 	}
 
-	/** Apparent altitude (deg) of the horizon profile at the azimuth of the Sun at `jd`. @param {GeoLocation} geo @param {{ azimuthDeg: number[], apparentDeg: number[] }} th @param {number} jd */
+	/** Apparent altitude (deg) of the horizon profile at the azimuth of the Sun at `jd`. @param {GeoLocation} geo @param {HorizonThresholds} th @param {number} jd */
 	_horizonAtSun(geo, th, jd) {
 		const az = this._sunTrue(jd, geo)[1];
 		let k = 0;
 		for (let i = 1; i < th.azimuthDeg.length; i++) {
 			if (Math.abs(th.azimuthDeg[i] - az) < Math.abs(th.azimuthDeg[k] - az)) k = i;
 		}
-		return th.apparentDeg[k];
+		return th.appAt(k);
 	}
 }
 
