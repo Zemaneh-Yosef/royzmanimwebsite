@@ -542,8 +542,9 @@ export function terrestrialRefraction(atm, h1, h2, pathM) {
  * @param {(z: number, d: number, out: Float64Array) => void} field writes N (= n - 1), dN/dz and dN/dd at
  *   height z and ground distance d into out[0..2]
  * @param {number} ho @param {number} aDeg @param {number} R @param {number} distM @param {number} [floorM]
+ * @param {NearFloor | null} [near] the surface near the eye, where it differs (see NearFloor)
  */
-function rayHeightAt(field, ho, aDeg, R, distM, floorM = 0) {
+function rayHeightAt(field, ho, aDeg, R, distM, floorM = 0, near = null) {
 	const F = new Float64Array(3), D = new Float64Array(3);
 	const deriv = (/** @type {number} */ r, /** @type {number} */ th, /** @type {number} */ b) => {
 		field(r - R, R * th, F);
@@ -566,7 +567,7 @@ function rayHeightAt(field, ho, aDeg, R, distM, floorM = 0) {
 		b += s / 6 * (b1 + 2 * b2 + 2 * b3 + D[2]);
 		// the last step overshoots the target's distance: linear in th within a step (mm over 250 m)
 		if (th >= thEnd) return r0 + (r - r0) * (thEnd - th0) / (th - th0) - R;
-		if (r - R < floor) return -Infinity;
+		if (r - R < (near && R * th < near.m ? near.floorM : floor)) return -Infinity;
 	}
 	return -Infinity;
 }
@@ -597,15 +598,15 @@ function rayHeightAt(field, ho, aDeg, R, distM, floorM = 0) {
  * path media, which can hold inversions and change along the path, are traced.
  * @param {Atmosphere | Medium} atm @param {number} ho observer height @param {number} targetM
  * @param {number} distM @param {number} R @param {number} [floorM]
- * @param {'auto'|'scan'|'off'} [images]
+ * @param {'auto'|'scan'|'off'} [images] @param {NearFloor | null} [near] the surface near the eye (see NearFloor)
  */
-export function terrainElevation(atm, ho, targetM, distM, R, floorM = 0, images = 'off') {
+export function terrainElevation(atm, ho, targetM, distM, R, floorM = 0, images = 'off', near = null) {
 	const geo = geometricElevation(ho, targetM, distM, R);
 	const chord = Math.hypot(distM, (R + targetM) * Math.cos(distM / R) - (R + ho));
 	const est = geo + terrestrialRefraction(atm, ho, targetM, chord);
 	const heightAt = 'heightAt' in atm ? atm.heightAt : undefined;
 	if (!heightAt) return est;
-	const f = (/** @type {number} */ a) => heightAt(ho, a, R, distM, floorM) - targetM;
+	const f = (/** @type {number} */ a) => heightAt(ho, a, R, distM, floorM, near) - targetM;
 	const slope = distM * DEG;                                 // metres of height per degree, near enough
 	if (images === 'scan') {
 		// a duct (rays bending more sharply than the Earth curves, the ITU-R P.453 criterion) anywhere in the
@@ -750,13 +751,18 @@ export function geometricElevation(observerM, targetM, distM, R) {
  *   td / rh: dew point (C) or relative humidity (%) at the level; used only with humidity on (header, item 10)
  * @typedef {{ distanceKm: number, water?: boolean, skinC?: number | null, levels: ProfileLevel[] }} PathProfile
  * @typedef {{ key: string, nm1: (h:number)=>number, dndh: (h:number)=>number,
- *             refraction: (ho:number, aDeg:number, R:number, floorM?:number)=>number,
- *             seaHorizon: (ho:number, R:number, floorM?:number)=>number,
- *             heightAt?: (ho:number, aDeg:number, R:number, distM:number, floorM?:number)=>number,
+ *             refraction: (ho:number, aDeg:number, R:number, floorM?:number, near?:NearFloor|null)=>number,
+ *             seaHorizon: (ho:number, R:number, floorM?:number, near?:NearFloor|null)=>number,
+ *             heightAt?: (ho:number, aDeg:number, R:number, distM:number, floorM?:number, near?:NearFloor|null)=>number,
  *             maxCurvature?: (zLo:number, zHi:number)=>number,
  *             trapLimit?: (ho:number, aDeg:number, R:number)=>number|null }} Medium
  *   heightAt: the height at ground distance distM of the ray leaving ho at apparent altitude aDeg (rayHeightAt);
  *   path media only (see terrainElevation)
+ * @typedef {{ m: number, floorM: number }} NearFloor
+ *   The surface rays come down to near the eye, where it differs from floorM: within m metres (ground distance)
+ *   of the eye rays come down no lower than near.floorM, and floorM holds only from there out. The server's
+ *   floorM (DemHorizonPoint) describes the terrain from its min_km out only, and from a hill that can all be
+ *   higher than the eye; from the eye it would put every ray underground.
  */
 
 const SURFACE_Z0H = 1e-4;
@@ -1029,8 +1035,9 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 	 * increases (the integration steps add only non-negative db and positive dr there). It then returns 0
 	 * instead of the refraction. Whether the result is NaN is exactly what the full trace would give.
 	 * @param {number} ho @param {number} aDeg @param {number} R @param {number} floorM @param {boolean} probe
+	 * @param {NearFloor | null} [near] the surface near the eye, where it differs (see NearFloor)
 	 */
-	const run = (ho, aDeg, R, floorM, probe) => {
+	const run = (ho, aDeg, R, floorM, probe, near = null) => {
 		const zSafe = probe ? safeHeight(R) : Infinity;
 		// state: r (radius), th (central angle travelled), b (ray elevation above the local horizontal)
 		let r = R + ho, th = 0, b = aDeg * DEG;
@@ -1045,7 +1052,8 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 			b += s / 6 * (b1 + 2 * b2 + 2 * b3 + D[2]);
 			// blocked below the surface: the basin floor, else the wave crests over water (0 when no column
 			// is over water, so the nearest-column search is skipped then)
-			if (r - R < (floorM < 0 ? floorM : floorM + (anyWater ? clearance(R * th) : 0))) return NaN;
+			const fl = near && R * th < near.m ? near.floorM : floorM;
+			if (r - R < (fl < 0 ? fl : fl + (anyWater ? clearance(R * th) : 0))) return NaN;
 			if (b > 0 && b < 1 && r - R >= zSafe && R * th >= dLast) return 0;
 		}
 		return aDeg - (b - th) / DEG;
@@ -1053,9 +1061,9 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 	/**
 	 * Trace a ray from height ho with apparent altitude aDeg. Returns the refraction (degrees), or NaN
 	 * if the ray comes down to the surface (sea level, or floorM in a basin below sea level).
-	 * @param {number} ho @param {number} aDeg @param {number} R @param {number} [floorM]
+	 * @param {number} ho @param {number} aDeg @param {number} R @param {number} [floorM] @param {NearFloor | null} [near]
 	 */
-	const trace = (ho, aDeg, R, floorM = 0) => run(ho, aDeg, R, floorM, false);
+	const trace = (ho, aDeg, R, floorM = 0, near = null) => run(ho, aDeg, R, floorM, false, near);
 
 	// without the surface layer the sea is a smooth surface at sea level: no wave crests, no mirage
 	const water = sorted.map(p => surfaceLayer && !!p.water);
@@ -1098,16 +1106,16 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 		const k = Math.min(gridIndex(g, h), g.z.length - 2);
 		return m[k] + (m[k + 1] - m[k]) * (h - g.z[k]) / (g.z[k + 1] - g.z[k]);
 	};
-	const near = cols[0];
+	const nearCol = cols[0];
 	return {
 		key: (key ?? 'path|' + hashString(JSON.stringify(sorted))) + (surfaceLayer ? '|sl' : '') + (moist ? '|h' : '')
 			+ (Number.isFinite(latitudeDeg) ? '|lat' + latitudeDeg.toFixed(2) : ''),
-		nm1: z => near(z)[0],
-		dndh: z => near(z)[1],
+		nm1: z => nearCol(z)[0],
+		dndh: z => nearCol(z)[1],
 		refraction: trace,
-		heightAt: (ho, aDeg, R, distM, floorM = 0) => rayHeightAt((z, d, out) => {
+		heightAt: (ho, aDeg, R, distM, floorM = 0, near = null) => rayHeightAt((z, d, out) => {
 			fieldAt(z, d); out[0] = F[0]; out[1] = F[1]; out[2] = F[2];
-		}, ho, aDeg, R, distM, floorM),
+		}, ho, aDeg, R, distM, floorM, near),
 		// the sharpest bending of a level ray (-dN/dz / (1 + N), per metre) anywhere in [zLo, zHi], every 2 m,
 		// in every column: rays curve more than the Earth (and a ridge can show more than one image) only where
 		// it exceeds 1 / R
@@ -1157,23 +1165,28 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 		// sea horizon (the ray grazing the water). Over water warmer than the air, rays aimed just above
 		// the water curve back up (inferior mirage); the Sun then vanishes where it meets its mirror image,
 		// at the apparent altitude whose ray reaches the lowest true altitude (the "vanishing line").
-		seaHorizon(ho, R, floorM = 0) {
-			if (ho <= floorM) return 0;
+		// With `near` (see NearFloor) the surface beyond near.m can be above the eye: the lowest ray is then the one
+		// that climbs over it at near.m.
+		seaHorizon(ho, R, floorM = 0, near = null) {
+			if (ho <= floorM && !near) return 0;
 			// Only whether each ray reaches the surface (NaN) matters here, so the rays are probes (see run),
 			// and a direction already traced isn't traced again (the bracket loops end on one)
 			/** @type {Map<number, number>} */
 			const seen = new Map();
 			const tr = (/** @type {number} */ a) => {
 				let v = seen.get(a);
-				if (v === undefined) { v = run(ho, a, R, floorM, true); seen.set(a, v); }
+				if (v === undefined) { v = run(ho, a, R, floorM, true, near); seen.set(a, v); }
 				return v;
 			};
 			// bracket around the estimate for an atmosphere like the observer's column, widening if needed
-			const n0 = 1 + near(floorM)[0], no = 1 + near(ho)[0];
-			const est = -Math.acos(Math.min(1, n0 * (R + floorM) / (no * (R + ho)))) / DEG;
-			const geo = Math.acos((R + floorM) / (R + ho)) / DEG;
+			// (over a surface above the eye: the geometric angle to it at near.m)
+			const n0 = 1 + nearCol(floorM)[0], no = 1 + nearCol(ho)[0];
+			const above = ho <= floorM;
+			const est = above ? geometricElevation(ho, floorM, /** @type {NearFloor} */ (near).m, R)
+				: -Math.acos(Math.min(1, n0 * (R + floorM) / (no * (R + ho)))) / DEG;
+			const geo = above ? 0 : Math.acos((R + floorM) / (R + ho)) / DEG;
 			let lo = est - 0.005, hi = est + 0.005;
-			while (Number.isNaN(tr(hi)) && hi < 0.5) { lo = hi; hi += 0.1; }
+			while (Number.isNaN(tr(hi)) && hi < Math.max(0.5, est + 1)) { lo = hi; hi += 0.1; }
 			while (!Number.isNaN(tr(lo)) && lo > -2 * geo - 1) { hi = lo; lo -= 0.1; }
 			if (!Number.isNaN(tr(lo))) return lo;                             // nothing reaches the surface
 			// bisect to 1e-5 deg (0.04") - far below anything visible
@@ -1209,8 +1222,17 @@ function mediumOf(atm) {
 	if ('refraction' in atm) return atm;
 	return {
 		key: atm.key, nm1: atm.nm1, dndh: atm.dndh,
-		refraction: (ho, a, R, floorM = 0) => rayRefraction(atm, ho, a, R, 600, floorM),
-		seaHorizon: (ho, R, floorM = 0) => seaHorizonAltitude(atm, ho, R, floorM),
+		// A surface above the eye from near.m out (NearFloor): no ray aimed down clears it, and the lowest that does
+		// is the one-curvature estimate of the climb to it at near.m (as this air's terrain points are, see
+		// terrainElevation). One below the eye: its own tangent ray (beyond near.m but for an eye within ~0.1 m of it).
+		refraction: (ho, a, R, floorM = 0, near = null) => near && ho <= floorM
+			? (a < 0 ? NaN : rayRefraction(atm, ho, a, R, 600, near.floorM))
+			: rayRefraction(atm, ho, a, R, 600, floorM),
+		seaHorizon: (ho, R, floorM = 0, near = null) => {
+			if (!near || ho > floorM) return seaHorizonAltitude(atm, ho, R, floorM);
+			const chord = Math.hypot(near.m, (R + floorM) * Math.cos(near.m / R) - (R + ho));
+			return geometricElevation(ho, floorM, near.m, R) + terrestrialRefraction(atm, ho, floorM, chord);
+		},
 	};
 }
 
@@ -1862,7 +1884,7 @@ export default class ROYSPACalculator extends SPACalculator {
 			let ms = NaN;
 			try {
 				ms = this._visibleEvent(date, pointGeo(p), /** @type {HorizonPoint[]} */ (p[event]), event, opts,
-					{ heightM: p.height, groundM: p.ground });
+					{ heightM: p.height, groundM: p.ground, nearM: (set.params?.minKm ?? 1) * 1000 });
 			} catch (e) {
 				console.error('Visible ' + event + ' failed for vantage point', p.lat, p.lon, e);
 			}
@@ -1876,8 +1898,9 @@ export default class ROYSPACalculator extends SPACalculator {
 	 * The profile reduced to the true (unrefracted) altitude the Sun must reach at each azimuth.
 	 * Exposed for inspection / plotting.
 	 * @param {Temporal.PlainDate} date @param {GeoLocation} geoLocation @param {HorizonPoint[]} profile @param {'sunrise'|'sunset'} event
-	 * @param {{ heightM?: number, groundM?: number }} [observer] the eye's real height above sea level (and the
-	 *   ground's) when the GeoLocation cannot hold it, i.e. below sea level
+	 * @param {{ heightM?: number, groundM?: number, nearM?: number }} [observer] the eye's real height above sea level
+	 *   (and the ground's) when the GeoLocation cannot hold it, i.e. below sea level; nearM: the distance (m) from
+	 *   which the profile's floorM hold (the server's min_km; 1 km, its default, when not given)
 	 * @returns {{ azimuthDeg: number[], apparentDeg: number[], thresholdDeg: number[] }}
 	 */
 	getHorizonThresholds(date, geoLocation, profile, event, observer = {}) {
@@ -2060,8 +2083,13 @@ export default class ROYSPACalculator extends SPACalculator {
 		}
 		// with each direction's own floor from the server (DemHorizonPoint.floorM), the lowest of them: the
 		// refraction table and the measured points' sea horizon start there
+		// Those floors hold from the server's min_km out (it leaves out the terrain nearer, and from a hill what lies
+		// beyond can all be above the eye); nearer the eye, rays come down to the surface they would without them
+		// (sea level, or the basin floor)
 		const floors = profile.map(p => 'floorM' in p ? p.floorM : undefined).filter(Number.isFinite);
+		const base = floorM;
 		if (floors.length === profile.length) floorM = Math.min(ho < 0 ? floorM : Infinity, .../** @type {number[]} */ (floors));
+		const nearM = floors.length ? (Number.isFinite(observer.nearM) ? /** @type {number} */ (observer.nearM) : 1000) : 0;
 		const R = this.getEarthRadius() * 1000;
 		const provided = this._atmosphereFor(date, event, geoLocation, ho);
 		const atm = provided ?? atmosphereFromSpec(ho, null);
@@ -2075,22 +2103,26 @@ export default class ROYSPACalculator extends SPACalculator {
 			byProfile = new Cache(64);
 			this._thresholdCache.set(profile, byProfile);
 		}
-		return byProfile.get([atm.key, scale, ho, floorM, R, this._terrainRays, this._terrainImages, this._earlySunImages].join('|'),
-			() => this._computeThresholds(profile, atm, ho, floorM, R, scale));
+		return byProfile.get([atm.key, scale, ho, floorM, base, nearM, R, this._terrainRays, this._terrainImages, this._earlySunImages].join('|'),
+			() => this._computeThresholds(profile, atm, ho, floorM, R, scale, base, nearM));
 	}
 
 	/**
 	 * @param {HorizonPoint[]} profile @param {Medium} atm @param {number} ho @param {number} floorM
 	 * @param {number} R @param {number} scale see _horizonThresholds
+	 * @param {number} [base] the surface rays come down to within nearM of the eye @param {number} [nearM]
 	 */
-	_computeThresholds(profile, atm, ho, floorM, R, scale) {
-		const seaAlt = atm.seaHorizon(ho, R, floorM);
+	_computeThresholds(profile, atm, ho, floorM, R, scale, base = floorM, nearM = 0) {
+		/** a floor's NearFloor: the base surface within nearM, where the floor is higher @param {number} fl @returns {NearFloor | null} */
+		const nearFor = fl => nearM > 0 && fl > base ? { m: nearM, floorM: base } : null;
+		const near = nearFor(floorM);
+		const seaAlt = atm.seaHorizon(ho, R, floorM, near);
 		/** the water (or level ground) horizon over a floor, per floor height @type {Map<number, number>} */
 		const seaAlts = new Map([[floorM, seaAlt]]);
 		/** @param {number} fl */
 		const seaAltOver = fl => {
 			let v = seaAlts.get(fl);
-			if (v === undefined) { v = atm.seaHorizon(ho, R, fl); seaAlts.set(fl, v); }
+			if (v === undefined) { v = atm.seaHorizon(ho, R, fl, nearFor(fl)); seaAlts.set(fl, v); }
 			return v;
 		};
 		const pts = profile.map(p => {
@@ -2106,7 +2138,7 @@ export default class ROYSPACalculator extends SPACalculator {
 				// picks each azimuth's highest point under standard refraction; where other air could make a
 				// farther (or nearer) point the higher one it sends those too (alternates), and the highest wins
 				const elevation = (/** @type {number} */ hm, /** @type {number} */ dm) => this._terrainRays
-					? terrainElevation(atm, ho, hm, dm, R, fl, this._terrainImages)
+					? terrainElevation(atm, ho, hm, dm, R, fl, this._terrainImages, nearFor(fl))
 					: geometricElevation(ho, hm, dm, R) + terrestrialRefraction(atm, ho, hm,
 						Math.hypot(dm, (R + hm) * Math.cos(dm / R) - (R + ho)));
 				app = elevation(q.heightM, q.distanceKm * 1000);
@@ -2118,7 +2150,7 @@ export default class ROYSPACalculator extends SPACalculator {
 		if (pts.length < 2) throw new Error('Horizon profile needs at least two points');
 
 		const maxApp = Math.max(...pts.map(p => p.app));
-		const table = this._refractionTable(atm, ho, R, seaAlt, maxApp, floorM);
+		const table = this._refractionTable(atm, ho, R, seaAlt, maxApp, floorM, near);
 		const A = table.a, tab = table.refr, N = tab.length;
 		/** cubic Hermite interpolation on the table's (uneven) nodes; a direct trace where a node is a blocked ray @param {number} a */
 		const refrAt = a => {
@@ -2127,7 +2159,7 @@ export default class ROYSPACalculator extends SPACalculator {
 			else if (a >= A[N - 1]) i = N - 2;
 			else { while (j - i > 1) { const k = (i + j) >> 1; if (A[k] <= a) i = k; else j = k; } }
 			i = Math.min(i, N - 2);
-			if (table.rough[i]) return scale * atm.refraction(ho, a, R, floorM);
+			if (table.rough[i]) return scale * atm.refraction(ho, a, R, floorM, near);
 			const slope = (/** @type {number} */ k) => {
 				if (k <= 0) return (tab[1] - tab[0]) / (A[1] - A[0]);
 				if (k >= N - 1) return (tab[N - 1] - tab[N - 2]) / (A[N - 1] - A[N - 2]);
@@ -2137,7 +2169,7 @@ export default class ROYSPACalculator extends SPACalculator {
 			const h = A[i + 1] - A[i], t = (a - A[i]) / h, t2 = t * t, t3 = t2 * t;
 			const v = (2 * t3 - 3 * t2 + 1) * tab[i] + (t3 - 2 * t2 + t) * h * slope(i)
 				+ (-2 * t3 + 3 * t2) * tab[i + 1] + (t3 - t2) * h * slope(i + 1);
-			return scale * (Number.isFinite(v) ? v : atm.refraction(ho, a, R, floorM));
+			return scale * (Number.isFinite(v) ? v : atm.refraction(ho, a, R, floorM, near));
 		};
 		// with setEarlySunImages: the lowest true altitude a ray at or above each table node reaches
 		/** @type {Float64Array | null} */
@@ -2171,19 +2203,20 @@ export default class ROYSPACalculator extends SPACalculator {
 	 * the depth are choices.
 	 * @param {Medium} atm @param {number} ho @param {number} R @param {number} seaAlt @param {number} maxApp
 	 * @param {number} [floorM] lowest surface the rays can reach (see getHorizonThresholds)
+	 * @param {NearFloor | null} [near] the surface near the eye, where it differs (see NearFloor)
 	 */
-	_refractionTable(atm, ho, R, seaAlt, maxApp, floorM = 0) {
+	_refractionTable(atm, ho, R, seaAlt, maxApp, floorM = 0, near = null) {
 		const step = 0.1;
 		const top = Math.max(maxApp, seaAlt) + 0.5;
 		const n = Math.ceil((top - seaAlt) / step) + 1;
-		const key = [atm.key, ho, R, n, floorM].join('|');
+		const key = [atm.key, ho, R, n, floorM, near?.m, near?.floorM].join('|');
 		return this._refrTableCache.get(key, () => {
 			// the grazing ray itself: nudge up by 1e-7 deg so the perigee solve stays inside the atmosphere
-			const at = (/** @type {number} */ a) => atm.refraction(ho, a, R, floorM);
+			const at = (/** @type {number} */ a) => atm.refraction(ho, a, R, floorM, near);
 			/** @type {[number, number][]} */
 			const nodes = [];
 			for (let i = 0; i < n; i++) {
-				const a = i === 0 && ho > floorM ? seaAlt + 1e-7 : seaAlt + i * step;
+				const a = i === 0 && (ho > floorM || near) ? seaAlt + 1e-7 : seaAlt + i * step;
 				nodes.push([a, at(a)]);
 			}
 			/** @type {[number, number][]} */
