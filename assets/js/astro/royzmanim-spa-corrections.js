@@ -599,11 +599,16 @@ function rayHeightAt(field, ho, aDeg, R, distM, floorM = 0, near = null) {
  * @param {Atmosphere | Medium} atm @param {number} ho observer height @param {number} targetM
  * @param {number} distM @param {number} R @param {number} [floorM]
  * @param {'auto'|'scan'|'off'} [images] @param {NearFloor | null} [near] the surface near the eye (see NearFloor)
+ * @param {{corr: number | null} | null} [hint] the previous ridge's correction to the one-curvature estimate
+ *   (traced minus estimate, degrees). Where it is within 0.05 deg (a choice: neighbouring azimuths see much the
+ *   same air, and a bigger one may be another image) the search starts there, which often lands within the
+ *   1 cm the secant stops at on the first ray; this ridge's correction is written back.
  */
-export function terrainElevation(atm, ho, targetM, distM, R, floorM = 0, images = 'off', near = null) {
+export function terrainElevation(atm, ho, targetM, distM, R, floorM = 0, images = 'off', near = null, hint = null) {
 	const geo = geometricElevation(ho, targetM, distM, R);
 	const chord = Math.hypot(distM, (R + targetM) * Math.cos(distM / R) - (R + ho));
-	const est = geo + terrestrialRefraction(atm, ho, targetM, chord);
+	const est0 = geo + terrestrialRefraction(atm, ho, targetM, chord);
+	const est = hint && hint.corr !== null && Math.abs(hint.corr) <= 0.05 ? est0 + hint.corr : est0;
 	const heightAt = 'heightAt' in atm ? atm.heightAt : undefined;
 	if (!heightAt) return est;
 	const f = (/** @type {number} */ a) => heightAt(ho, a, R, distM, floorM, near) - targetM;
@@ -622,6 +627,7 @@ export function terrainElevation(atm, ho, targetM, distM, R, floorM = 0, images 
 		}
 	}
 	const first = firstSolution(f, est, slope);
+	if (hint) hint.corr = first - est0;
 	if (images !== 'auto' || !('trapLimit' in atm) || !atm.trapLimit) return first;
 	const top = atm.trapLimit(ho, first, R);
 	if (top === null) return first;
@@ -673,6 +679,7 @@ function secantElevation(f, est, slope) {
 	// a ray that came down before the target: aim higher until one gets there
 	for (let i = 0; i < 20 && f0 === -Infinity; i++) { a0 += 0.05; f0 = f(a0); }
 	if (f0 === -Infinity) return null;
+	if (Math.abs(f0) <= 0.01) return a0;                     // the start already meets it to 1 cm
 	let a1 = a0 - f0 / slope, f1 = f(a1);
 	for (let i = 0; i < 8 && Math.abs(f1) > 0.01; i++) {
 		const d = f1 - f0;
@@ -2150,7 +2157,11 @@ export default class ROYSPACalculator extends SPACalculator {
 			if (v === undefined) { v = atm.seaHorizon(ho, R, fl, nearFor(fl)); seaAlts.set(fl, v); }
 			return v;
 		};
-		const pts = profile.map(p => {
+		// each ridge's search starts from its neighbour's correction (terrainElevation), within fixed runs of 16
+		// azimuths so that a calculator splitting the profile across cores gets the same rays
+		const hint = { corr: /** @type {number | null} */ (null) };
+		const pts = profile.map((p, i) => {
+			if (i % 16 === 0) hint.corr = null;
 			let app, sea = seaAlt;
 			if ('elevationDeg' in p && p.elevationDeg != null) {
 				app = p.elevationDeg;
@@ -2162,11 +2173,11 @@ export default class ROYSPACalculator extends SPACalculator {
 				// the ray to the terrain traced through the same air as the Sun's (terrainElevation). The server
 				// picks each azimuth's highest point under standard refraction; where other air could make a
 				// farther (or nearer) point the higher one it sends those too (alternates), and the highest wins
-				const elevation = (/** @type {number} */ hm, /** @type {number} */ dm) => this._terrainRays
-					? terrainElevation(atm, ho, hm, dm, R, fl, this._terrainImages, nearFor(fl))
+				const elevation = (/** @type {number} */ hm, /** @type {number} */ dm, main = false) => this._terrainRays
+					? terrainElevation(atm, ho, hm, dm, R, fl, this._terrainImages, nearFor(fl), main ? hint : null)
 					: geometricElevation(ho, hm, dm, R) + terrestrialRefraction(atm, ho, hm,
 						Math.hypot(dm, (R + hm) * Math.cos(dm / R) - (R + ho)));
-				app = elevation(q.heightM, q.distanceKm * 1000);
+				app = elevation(q.heightM, q.distanceKm * 1000, true);
 				for (const [dk, hm] of q.alternates ?? [])
 					app = Math.max(app, elevation(hm, dk * 1000));
 			}
