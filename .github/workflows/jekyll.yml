@@ -59,6 +59,14 @@ jobs:
           if [ ! -f _data/designLocationList.yml ]; then
             grep -rl 'site.data.designLocationList' pages | xargs -r rm --
           fi
+      # Encoding the WebP copies is the slowest part of the build. Each cached file is named by its content
+      # (scripts/images/build.mjs), so an older cache is always safe to start from.
+      - name: Restore image copies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .jekyll-cache/images
+          key: images-${{ hashFiles('_data/images.yml', 'scripts/images/build.mjs', 'pnpm-lock.yaml', 'assets/images/logo.png', 'assets/images/icon-*.png') }}
+          restore-keys: images-
       - name: Build with Jekyll
         # Outputs to the './_site' directory by default
         run: bundle exec jekyll build --baseurl "$BASE_PATH"
