@@ -31,3 +31,6 @@ exclude:
   # Type declarations for the editor (jsconfig.json); browsers never load them
   - "*.d.ts"
   - "*.d.mts"
+  # Design source files (Photoshop, Paint.NET): kept in the repository, not published
+  - "*.psd"
+  - "*.pdn"
