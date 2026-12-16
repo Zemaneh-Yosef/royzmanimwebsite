@@ -12,8 +12,12 @@ so install the Node packages once before building:
 
 ```sh
 pnpm install
+bundle install
 bundle exec jekyll serve
 ```
+
+`Gemfile.lock` is committed, so GitHub builds with the same gem versions as you do. To upgrade them, run
+`bundle update`, check the build, and commit the new lock file.
 
 Write JavaScript and CSS as usual; the build takes care of newer syntax, top-level `await`, module workers
 and fallbacks for `dvh`-style viewport units. PDF.js is left as shipped (modern browsers only).
