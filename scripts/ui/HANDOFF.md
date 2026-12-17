@@ -204,8 +204,9 @@ dark, phone and desktop, before going on; ask before every push.
     pixel-identical, but `weekly-json-multi`'s hiloulot pages, which are chosen at random (with a fixed seed
     `weekly-url-params` came out identical, so the layout is the same). Not checked: walls on a device set to dark,
     walls in Hebrew right to left, real TVs, printing from a real browser dialog.
-  - Seen, not ours: `ohel-michael-adj` throws (`insertAdjacentHTML` of null) and `ohel-michael-schedule` fails a
-    fetch, on the old build as well.
+  - Not errors: `ohel-michael-adj` and `ohel-michael-schedule` logged errors in the test only because their schedules
+    (a TOML file on zemaneh-yosef.github.io, `malka-minyanim.royzmanim.com`) can't be reached here; the schedule is
+    what creates the elements the page's script fills (the user, 2026-12-17).
 - [ ] **Left: the user's review** of the simpler pages, Handasi and Hazon Yosef, then the merge into `main` (the user's
   decision; the live site changes then).
 
