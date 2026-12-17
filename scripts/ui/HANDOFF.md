@@ -271,6 +271,16 @@ dark, phone and desktop, before going on; ask before every push.
     long explanation (opening every fold printed 11 sheets). The calendar prints on two Letter sheets: its actions,
     tabs and date button hidden, the day's arrows keep their room, today's earlier times all printed (the fold is
     `@media screen` only). Home: no bar, the logo once in the hero, no "Get Started". A dark device prints light.
+  - **The calendar's print** (calendar and Handasi; the user's design, 2026-12-17, from mockup A, `calendar.css` print
+    block): a letterhead (the printouts' black logo, `assets/images/print/ZY-bw-banner-700w.webp`, made from
+    `ZY-b&w-banner.png`; at its right the place, under it "Thursday, December 17th, 2026 - ז' טבת, תשפ"ז", from
+    `_renderPrintHead()` in `calendar.js`), the times in two columns, the parasha and moon side by side, the day's
+    notes, a footer; Spectral (as the printouts, self-hosted in `assets/fonts/spectral/`, Latin and Latin Extended,
+    OFL) and black ink only; square corners, hairlines; one Letter sheet. The user chose that the logo and the font
+    load only once the page prints (`data-print-src`, and fonts load on use): a first print may come out in the
+    system's serif (`font-display: swap`: `block` printed blank text), the next in Spectral. Library: `.print-only`
+    (hidden on screens), `img[data-print-src]`. Checked: first and second print of both pages, nothing fetched
+    before printing, the letterhead hidden on screen.
   - `data-fixed-look` on `<html>` (layouts `nothing`, `nothing_forceHB`, `flyer`: the walls, the printouts, the flyers
     and Hazon Yosef) turns the contrast boost, the print sheet and print-light off: they keep the look they were made
     with (checked: a wall's tokens are the same with more contrast).
@@ -457,7 +467,7 @@ Watch for:
 Yosef only; the rest of the site uses the glass buttons. Markup examples are in `pages/ui-sample.html`
 and in the comments of `css/` and `js/`. Behaviour comes from attributes: `data-dialog="#id"`, `data-close`,
 `data-static`, `data-tab="#pane"`, `data-menu="#id"`, `data-popover="#id"`, `data-tip`, `data-collapse="#id"`, `data-go`, `data-reveal`,
-`data-no-reveal`, `data-print-open` (on `<details>`), and the class `.no-print`. `data-fixed-look` on the root: a page with a look of its own (no contrast boost or print sheet). `ui.js` exports `openDialog, closeDialog, closeMenu, Suggest, toast, watchSections, setUpTabs, showTab`.
+`data-no-reveal`, `data-print-open` (on `<details>`), `data-print-src` (on `<img>`), and the classes `.no-print` and `.print-only`. `data-fixed-look` on the root: a page with a look of its own (no contrast boost or print sheet). `ui.js` exports `openDialog, closeDialog, closeMenu, Suggest, toast, watchSections, setUpTabs, showTab`.
 `data-theme="light|dark"` on the root overrides the device.
 
 Preview: `bundle exec jekyll serve --incremental --safe --port 4000` (`jekyll-serve` in `.claude/launch.json`, which

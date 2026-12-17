@@ -313,8 +313,70 @@ span.levanaStruck, s.levanaStruck { text-decoration: line-through; }
 .zy-datepicker .btn { min-height: calc(.8 * var(--tap)); }
 .zy-datepicker .zy-dp-head .btn { width: calc(.8 * var(--tap)); padding: 0; }
 
-/* ─── Printing (the library's print sheet does the frame): what only works on a screen stays off the paper ─── */
+/* ─── Printing: a sheet like the printouts' (the user's choice, 2026-12-17, mockup A). Spectral and black ink only; a
+   letterhead (the black logo; the place and the day, filled by calendar.js); the times in two columns across the
+   sheet; the parasha and the moon side by side under them, the day's notes below; a footer. Square corners and
+   hairlines. One Letter sheet. The library's print sheet does the frame (no sidebar, white). The font comes from
+   the site, fetched only once the page prints (Latin and Latin Extended, for ḥ and the like; Hebrew falls to the
+   system's serif). font-display: swap, so a first print, made while it still downloads, is in the system's serif
+   rather than blank. SIL Open Font License: assets/fonts/spectral/OFL.txt ─── */
+@font-face { font-family: "Spectral"; font-weight: 400; font-display: swap; src: url(/assets/fonts/spectral/spectral-400-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Spectral"; font-weight: 400; font-display: swap; src: url(/assets/fonts/spectral/spectral-400-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Spectral"; font-weight: 600; font-display: swap; src: url(/assets/fonts/spectral/spectral-600-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Spectral"; font-weight: 600; font-display: swap; src: url(/assets/fonts/spectral/spectral-600-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Spectral"; font-weight: 700; font-display: swap; src: url(/assets/fonts/spectral/spectral-700-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Spectral"; font-weight: 700; font-display: swap; src: url(/assets/fonts/spectral/spectral-700-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
 @media print {
-	.zemanimActions, #inDateBoxCalBtn, .tabs, .seasonalName > .bi { display: none !important; }
-	.date-step { visibility: hidden; } /* their room kept, so the day stays centred */
+	@page { size: letter; margin: .45in .5in; }
+	:root {
+		--font: "Spectral", "Times New Roman", serif; --text: #000; --muted: #333; --border: #000; --primary-text: #000;
+		--accent: #000; --head-bg: transparent;
+	}
+	body { font-family: var(--font); color: #000; }
+	.shell-main > main { max-width: none; padding: 0; }
+	a { color: inherit; text-decoration: none; }
+
+	#wideGrid {
+		display: grid; gap: var(--sp-4) var(--sp-5); grid-template-columns: 1fr 1fr;
+		grid-template-areas: "head head" "zmanim zmanim" "shabbat levana" "extra extra" "foot foot";
+	}
+	.print-head {
+		grid-area: head; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5);
+		padding-bottom: var(--sp-2); border-bottom: calc(2 * var(--line)) solid #000;
+	}
+	.print-logo { width: auto; height: 3.4em; }
+	.print-place { text-align: end; }
+	.print-location { font-size: var(--fs-2xl); font-weight: 700; line-height: 1.15; }
+	.print-date { font-size: var(--fs-m); }
+	.print-foot {
+		grid-area: foot; margin: 0; padding-top: var(--sp-1); border-top: var(--line) solid #000;
+		font-size: var(--fs-xs); text-align: center;
+	}
+	#generic { display: none; } /* the letterhead has the place and the day */
+	#zmanim { grid-area: zmanim; }
+	#shabbat { grid-area: shabbat; }
+	#levana { grid-area: levana; }
+	#special { grid-area: extra; }
+
+	#wideGrid .card { border: var(--line) solid #000; border-radius: 0; background: none; box-shadow: none; }
+	#wideGrid .card:has(> .foldingPast)::after { content: none; }
+	#wideGrid .card-head { border-bottom-color: #000; background: none; font-variant: small-caps; letter-spacing: .03em; }
+	#wideGrid .list > * { border-color: #000; }
+
+	/* the times: ruled top and bottom only, in two columns with a rule between them */
+	#zemanim-tab-pane > .card { padding: 0 0 var(--sp-1); border-width: 0 0 calc(2 * var(--line)); } /* the letterhead's rule is its top */
+	#zemanim-tab-pane > .card > .list { columns: 2; column-gap: var(--sp-6); column-rule: var(--line) solid #000; }
+	#zemanim-tab-pane > .card > .list > * { break-inside: avoid; border-color: #aaa; }
+	#zemanim-tab-pane > .card > .list > :last-child { border-bottom: 0; }
+	.list-times summary { padding-block: .3em; }
+	.list-times .timeDisplay, .list-times .time-part { font-variant-numeric: tabular-nums; }
+	.list-times .leftBorderForShita { border-color: #aaa; }
+	.seasonalHours { margin-top: var(--sp-1); font-size: var(--fs-s); }
+
+	/* nothing that only means something on a screen, nor colour */
+	.zemanimActions, .tabs, .upNextText, .pastLabel, #wideGrid summary::before, #wideGrid .bi, #wideGrid .handleSvg svg { display: none !important; }
+	#wideGrid img, #wideGrid svg, #wideGrid canvas { filter: grayscale(1); }
+	.print-logo { filter: none; }
+	#levana .levanaTitle h3 { font-size: var(--fs-l); }
 }

@@ -13,7 +13,17 @@ upNextText, subShita, data-subZmanId, the ids) are the old page's: ui/zmanim-lis
 	<p>However, you are free to look at descriptions</p>
 </noscript>
 
+{%- comment -%} Printing only: the letterhead, as the printouts have (the black logo; the place and the day), and a footer.
+	The logo is fetched once the page is printed (data-print-src, the UI library's print.js); calendar.js fills the rest. {%- endcomment %}
 <div id="wideGrid">
+	<header class="print-only print-head">
+		<img class="print-logo" data-print-src="/assets/images/print/ZY-bw-banner-700w.webp" width="700" height="167" alt="Zemaneh Yosef - Rabbi Ovadiah Yosef Calendar">
+		<div class="print-place">
+			<div class="print-location" data-zfReplace="PrintLocation"></div>
+			<div class="print-date" data-zfReplace="PrintDate"></div>
+		</div>
+	</header>
+	<p class="print-only print-foot">Zemaneh Yosef · Halachic times according to Maran Rabbi Ovadia Yosef zt"l · royzmanim.com</p>
 	<div id="shabbat" data-zfFind="Parasha">
 		<div class="card card-flush">
 			<div class="card-head">

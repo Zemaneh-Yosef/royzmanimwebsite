@@ -28,7 +28,9 @@
 }
 
 /* Printing a page of the site (Ctrl+P): on white, without what only works on a screen, nothing folded away, a card
-   not split between two sheets. Elements only for the screen take .no-print; folds marked data-print-open open for it (js/print.js). */
+   not split between two sheets. Elements only for the screen take .no-print, those only for paper .print-only; folds
+   marked data-print-open open for it, and <img data-print-src> loads then (js/print.js). */
+@media screen { .print-only { display: none !important; } }
 @media print {
 	:root:not([data-fixed-look]) {
 		--bg: #fff; --panel: #fff; --panel-2: #fff; --field: #fff; --head-bg: transparent;

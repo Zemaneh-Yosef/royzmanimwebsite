@@ -751,8 +751,21 @@ export default class zmanimListUpdater extends ZmanimList {
 		this._renderDafYomi();
 		this._renderSeasonalPrayers();
 		this._renderShaotZmaniyot();
+		this._renderPrintHead();
 
 		this.renderHiloulot();
+	}
+
+	/** The letterhead a print of the page has (hidden on screen): the place, then the day in English and in Hebrew,
+	 * as "Thursday, December 17th, 2026 - ז' טבת, תשפ"ז" */
+	_renderPrintHead() {
+		const place = this.geoLocation.getLocationName() || "";
+		const day = `${this.jCal.formatFancyDate({ monthLength: 'long', dayLength: 'long', ordinal: true }).en}, ${this.jCal.getDate().year}`
+			+ ` - <bdi lang="he">${this.jCal.formatJewishFullDate().hebrew}</bdi>`;
+		if (this.lastData.printHead === place + day) return;
+		this.lastData.printHead = place + day;
+		for (const elem of queryAllElements('[data-zfReplace="PrintLocation"]')) elem.textContent = place;
+		for (const elem of queryAllElements('[data-zfReplace="PrintDate"]')) elem.innerHTML = day;
 	}
 
 	// ─── Render: Tefilah-rule sub-renders ─────────────────────────────────────
