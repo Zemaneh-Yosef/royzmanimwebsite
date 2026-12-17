@@ -1,4 +1,4 @@
-{% comment %} The calendar's notifications dialog, on the UI library (the old page's is modals/notifications.html) {% endcomment %}
+{% comment %} The calendar's notifications dialog (pages/calendar.html; script: features/notificationsModal.js) {% endcomment %}
 <div class="dialog" id="notificationsModal" role="dialog" aria-modal="true" aria-labelledby="notificationsModalLabel" hidden>
 <div class="dialog-box dialog-l">
 <div class="dialog-head">
@@ -71,20 +71,20 @@
                 <span class="lang lang-en">Updating the notification server…</span>
             </span>
             <span class="d-none" data-push-state="synced">
-                <i class="bi bi-check-circle text-success" aria-hidden="true"></i>
+                <i class="bi bi-check-circle notif-ok" aria-hidden="true"></i>
                 <span class="lang lang-he">מעודכן בשרת ההתראות.</span>
                 <span class="lang lang-he-Latn">Up to date on the notification server.</span>
                 <span class="lang lang-en">Up to date on the notification server.</span>
             </span>
             <span class="d-none" data-push-state="error">
-                <i class="bi bi-exclamation-triangle text-warning" aria-hidden="true"></i>
+                <i class="bi bi-exclamation-triangle notif-warn" aria-hidden="true"></i>
                 <span class="lang lang-he">לא ניתן היה לעדכן את שרת ההתראות (ההתראות עדיין יישלחו כשהלוח פתוח):</span>
                 <span class="lang lang-he-Latn">Couldn't update the notification server (notifications are still sent while the calendar is open):</span>
                 <span class="lang lang-en">Couldn't update the notification server (notifications are still sent while the calendar is open):</span>
                 <span data-push-error dir="ltr"></span>
             </span>
             <span class="d-none" data-push-state="full">
-                <i class="bi bi-exclamation-triangle text-warning" aria-hidden="true"></i>
+                <i class="bi bi-exclamation-triangle notif-warn" aria-hidden="true"></i>
                 <span class="lang lang-he">אפשר לקבל התראות לעד 10 מקומות. כבו התראות של מקום אחר קודם.</span>
                 <span class="lang lang-he-Latn">You can get notifications for up to 10 places. Turn off another one first.</span>
                 <span class="lang lang-en">You can get notifications for up to 10 places. Turn off another one first.</span>

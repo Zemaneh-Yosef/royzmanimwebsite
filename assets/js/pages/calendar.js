@@ -451,7 +451,7 @@ export default class zmanimListUpdater extends ZmanimList {
 		makamElems.details.classList.add("smallContent");
 
 		if (!makamElems.details.lastElementChild.classList.contains("accordianContent")) {
-			makamElems.details.appendChild(document.createElement("dl")).classList.add("accordianContent");
+			makamElems.details.appendChild(document.createElement("dl")).classList.add("accordianContent", "fold-body");
 		}
 
 		makamElems.details.lastElementChild.innerHTML = Object.entries(KosherZmanim.Makam.getMakamData(this.jCal.shabbat()))

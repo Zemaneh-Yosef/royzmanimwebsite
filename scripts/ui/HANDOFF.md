@@ -34,43 +34,42 @@ without a push the other instance won't see it.
     console errors. Not checked: real old browsers, the not-supported dialog in one.
   - `landing.html` is not touched: it moves with the home page.
   - Moving a page onto it: `layout: site`, and the library's markup for the page itself. Delete `pages/layout-preview.html` at the clean-up.
-- [x] Calendar, part 1 of 2 (the page): built at `/calendar-preview`, approved by the user 2026-12-16
-  - `pages/calendar-preview.html` (a converted copy of `calendar.html`, made by a script, every hook kept) and
-    `assets/css/calendar.css`. `calendar.html`, `calendar.js` and `zmanim-list.js` are untouched.
+- [x] Calendar: approved by the user 2026-12-16 (the page, then the four dialogs), and swapped in: `/calendar` is
+  on the library. `pages/calendar.html` (layout `site`) and `assets/css/calendar.css`.
+  - The page was converted by a script from the old one, every hook kept, so `calendar.js` and `zmanim-list.js`
+    (shared with Hazon Yosef) work on it.
   - Layout: one column in the markup's order; from a 54rem-wide page (a container query: `--day` + `--times` and the
     gap) the day and its cards on one side, centred, and the tabs on the other, as `#wideGrid` did. Browsers without
     container queries get the one column.
   - Times: `.timeDisplay` of a single time is `display: contents`, so "Up next" (now `badge badge-gold`) sits beside
     the name; in a pair it sits over its own time. `leftBorderForShita` draws the line between a pair.
   - Added `calendar2-event-fill` to `icons.json`: the date buttons write it as a character (`&#xF1FD;`).
-  - Checked: desktop and phone, light and dark, Hebrew, a Friday (Shabbat card), the date picker, a description
-    opening, no console errors; every existing built page byte-identical. Not checked: a fast day or Yom Tov.
-- [ ] Calendar, part 2 of 2 (the four dialogs): **built, waiting for the user's review** (2026-12-16)
-  - The calendar's own copies, on the library: `_includes/dialogs/calendar-{location,export,notifications,seasonal-hour}.html`,
-    converted by a script from `_includes/modals/*` (ids, names and `data-*` hooks kept). The old ones stay: the old
-    `calendar.html` uses all four until it is replaced, and `handasi-hazeman.html` uses `modals/location.html`.
-  - Scripts (none reached by Hazon Yosef: traced its 64 modules): `export.js`, `notificationsModal.js`,
-    `shaah-zmanit-modal.js`, `location-modal.js`, `pages/calendar.js` listen to the library's `ui:*` events beside
-    Bootstrap's (checking `event.target`, as the events bubble from tabs inside); "is it open" reads `hidden` on a
-    `.dialog`. `solar-icons.js` adds `data-dialog` to its "More details" link. `places.js`' `calendarLocation()` also
-    accepts `/calendar-preview` (delete that with the preview).
-  - The scripts still write a few Bootstrap names (`text-body-secondary`, `alert-success`, `table`, `spinner-border`,
-    `bg-success`...): `calendar.css` gives them the library's look inside `.dialog`. Rename them in the scripts once
-    `calendar.html` is gone, and drop those rules.
+  - Dialogs: `_includes/dialogs/calendar-{location,export,notifications,seasonal-hour}.html`, converted from
+    `_includes/modals/*` (ids, names and `data-*` hooks kept). `modals/{export,notifications,shaahZmanit}.html` are
+    deleted (nothing else used them); `modals/location.html` stays for `handasi-hazeman.html`.
+  - **`handasi-hazeman.html` (still on Bootstrap) runs `pages/calendar.js`, and with it `ui/location-modal.js` and
+    `ui/solar-icons.js`.** Those three keep listening to Bootstrap's events beside the library's (`ui:*`, checking
+    `event.target`, as they bubble from tabs inside), and keep writing Bootstrap names (`text-body-secondary`, `mb-0`,
+    `d-block`, `h5`...), which `calendar.css` gives the library's look. Drop both when Handasi moves to the library.
+    The scripts only the calendar uses (`export.js`, `notificationsModal.js`, `shaah-zmanit-modal.js`) are on the
+    library alone now: MDB's input refresh and the Bootstrap events are gone, and they write the page's own classes.
   - The date picker (`misc/date-picker.js`) styles itself with `--bs-*` variables: `calendar.css` sets them on
-    `.zy-datepicker` to the library's tokens; the seasonal-hour graphic's `--bs-primary` likewise.
+    `.zy-datepicker` to the library's tokens (Handasi uses the picker with Bootstrap).
   - Tabs in the dialogs, on phones (under 36em): circles, all one size, icon over label. The user found the wrapped
     tabs uneven, chose icon over label, then asked (2026-12-16) that a shape be a circle or a pill, never "almost a
     circle": measure width against height and pick. Measured: the location and export tabs were 0.97 to 1.6 wide per
     tall across phone widths, so circles; from 600px up they are 3.2 and over, so pills. The page's own pills
-    (Times/Learning, the action buttons) are 2.8 to 3.6, pills. Apply the same test to new rounded things. The export dialog's third pane had the wrong
-    `aria-labelledby`; the library's tabs set it now.
-  - Checked: all four open and fill in with their scripts, desktop and phone, light and dark, Hebrew (location),
-    the date picker inside export, switching location tabs doesn't redraw the map; the old `/calendar` still opens its
-    Bootstrap dialogs; every existing built page byte-identical. Not checked: a real export download, turning a
-    notification on (the browser pane blocks notifications).
-  - Once the user approves: the preview's content replaces `pages/calendar.html` (permalink `/calendar`), its old
-    dialog includes go if nothing else uses them, and the Bootstrap-event listeners can go from the calendar-only scripts.
+    (Times/Learning, the action buttons) are 2.8 to 3.6, pills; the circle rule is only for tabs inside a dialog.
+    Apply the same test to new rounded things.
+  - At the swap, three things the old `accordian.css` gave and the new page lacked: the sunrise/sunset icons and note
+    (`solarIcons`, `solarNote`), and the Makam list in the Shabbat card (two columns, in a small scrolling box).
+    The three Omer headings opened `<h4>` and closed `</h5>`; fixed.
+  - Checked: desktop and phone, light and dark, Hebrew, a Friday (Shabbat card), a fast day (10 Tevet), the four
+    dialogs opening and filling in, the date picker, no console errors; Handasi's Bootstrap location dialog still
+    opens, draws its map and fills its tabs; every other built page byte-identical. Not checked: Yom Tov, a real
+    export download, turning a notification on (the browser pane blocks notifications).
+  - Seen, not ours: Handasi for Brooklyn logs errors from its sunrise (`ROYZmanim.js` `getNetz`), files this branch
+    hasn't touched.
 - [ ] Home page
 - [ ] Simpler pages
 - [ ] Clean-up, and comparison of Hazon Yosef, flyers, shul-walls and printouts with `main`
@@ -85,7 +84,7 @@ without a push the other instance won't see it.
 ## Where things stand
 
 - The library is built (`scripts/ui/`, outputs in `assets/libraries/ui/`) and every component is on `/ui-sample`.
-- **No page of the site uses it yet.** The new layout `site.html` is ready for them; only `/layout-preview` uses it.
+- **Pages on the new layout:** `/calendar`, and `/layout-preview` (delete at the clean-up).
 - `/applecal` was deleted at the user's request, with no redirect.
 
 ## The goal
@@ -146,8 +145,8 @@ everywhere; themes are variables, never a branch on the theme's name.
   them once the fade ends); off with reduced motion.
 - **Calendar, in two checkpoints (2026-12-16):** first the page (date card, tabs, times list, Shabbat, Levana and
   special-day cards, Tekufa dialog, date picker), then its four big dialogs (location, export, notifications, seasonal
-  hour). It is built as an unlinked copy, `pages/calendar-preview.html` (`/calendar-preview`), which replaces
-  `calendar.html` once both are approved; until then `/calendar` stays on the old layout.
+  hour). It was built as an unlinked copy, `/calendar-preview`, which replaced
+  `calendar.html` once both were approved (done 2026-12-16).
 - **Calendar's "Select a date": keep both as today**: the full-width button (Hebrew always, English on phones) and the
   icon-only one in the date box (English, from tablet width up).
 - **Calendar's one primary button** is "Select a date"; those four are secondary.
@@ -177,7 +176,7 @@ everywhere; themes are variables, never a branch on the theme's name.
 ## Next steps
 
 1. Shared layout and dialogs: done (`_layouts/site.html`).
-2. Calendar: part 2 waiting for the user's review; then swap the preview in for `pages/calendar.html` (see Progress).
+2. Calendar: done (`/calendar` on the library).
 3. Home: `pages/index.html`, `assets/css/landing.css`, `assets/js/pages/{home,landing}.js`.
 4. The simpler pages; good work for a cheaper model.
 5. Remove Bootstrap/MDB/Material from migrated pages only; update the credits dialog; compare Hazon Yosef, the flyers,
@@ -187,8 +186,8 @@ Watch for:
 
 - `assets/js/settings/docLoadBlock.js` and `handler.js` swap right-to-left stylesheets by link ids `bs`, `mdb`, `bsr`.
 - Bootstrap events become `ui:show`, `ui:shown`, `ui:hide`, `ui:hidden` (they bubble). `show.bs.modal` and the like are
-  used in `assets/js/features/{export,notificationsModal}.js`, `assets/js/ui/{location,location-modal,shaah-zmanit-modal}.js`,
-  the page scripts and `pages/handasi-hazeman.html`.
+  still used in `assets/js/ui/{location,location-modal}.js`, `pages/calendar.js` (for Handasi), the other page scripts
+  and `pages/handasi-hazeman.html`.
 - `zmanim-list.js` finds rows by class and data attribute (`timeDisplay`, `accordianText`, `data-subZmanId`) and is
   shared with Hazon Yosef.
 - Text is in three languages (`.lang-he`, `.lang-he-Latn`, `.lang-en`), with `body[dir=rtl]` for Hebrew.

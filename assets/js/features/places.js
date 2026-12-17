@@ -104,8 +104,7 @@ export const placeName = (place) => place.location.name || `${place.location.lat
 
 /** The calendar's place when this page is one (from its address) @returns {PlaceLocation | null} */
 export function calendarLocation() {
-	// "/calendar-preview": the calendar on the new layout, until it replaces calendar.html (scripts/ui/HANDOFF.md); delete with it
-	if (!["/calendar", "/calendar-preview"].includes(window.location.pathname.replace(/\.html$/, ""))) return null;
+	if (window.location.pathname.replace(/\.html$/, "") !== "/calendar") return null;
 	const p = new URLSearchParams(window.location.search);
 	const lat = parseFloat(p.get("lat") ?? ""), lon = parseFloat(p.get("long") ?? "");
 	const timeZone = p.get("timeZone");

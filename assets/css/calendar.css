@@ -29,6 +29,15 @@ main.container { container-type: inline-size; }
 /* an empty card holder takes no gap */
 #levana:not(:has(> .card:not([style*="none"]))) { display: none; }
 
+/* ─── Sunrise and sunset: which one it is and the air behind it (ui/solar-icons.js) ─── */
+.solarIcons { display: inline-flex; gap: var(--sp-1); margin-inline-end: var(--sp-1); font-size: .8em; opacity: .75; vertical-align: baseline; }
+.solarNote { line-height: 1.6; }
+.list-times .accordianContent hr:last-child { display: none; }
+/* the Makam's details (pages/calendar.js builds them) */
+dl.accordianContent { display: grid; grid-template-columns: 1fr auto; grid-gap: var(--sp-1) var(--sp-3); gap: var(--sp-1) var(--sp-3); margin: 0; }
+dl.accordianContent dd { margin: 0; text-align: end; }
+.smallContent > dl.accordianContent { max-height: 12.5vh; overflow-y: auto; } /* the long Makam list scrolls in a small box, as today */
+
 /* ─── Shabbat ─── */
 .shabbat-wide { align-items: center; justify-content: space-between; gap: var(--sp-2); }
 .shabbat-narrow ul { margin: var(--sp-1) 0 0; }
@@ -143,33 +152,32 @@ span.levanaStruck, s.levanaStruck { text-decoration: line-through; }
 	.dialog .tabs > [role="tab"] .bi { margin: 0; }
 }
 
-/* The scripts still write a few Bootstrap names (the old calendar.html shares them until it is replaced):
-   here they get the library's look. Rename them in the scripts once calendar.html is gone. */
-.dialog .text-body-secondary { color: var(--muted); }
-.dialog .text-success { color: var(--ok-text); }
-.dialog .text-warning { color: var(--warn-text); }
-.dialog .fst-italic { font-style: italic; }
-.dialog .text-end { text-align: end; }
+/* Bootstrap names that scripts shared with handasi-hazeman.html (still on Bootstrap) write: ui/location-modal.js and
+   ui/solar-icons.js. Here they get the library's look; rename them in those scripts when Handasi moves to the library. */
+.text-body-secondary { color: var(--muted); }
 .dialog .d-block { display: block; }
 .dialog .mb-0 { margin-bottom: 0; }
-.dialog .mb-1 { margin-bottom: var(--sp-1); }
 .dialog .mb-2 { margin-bottom: var(--sp-2); }
 .dialog .mt-3 { margin-top: var(--sp-3); }
 .dialog .ps-3 { padding-inline-start: var(--sp-4); }
-.dialog .pe-3 { padding-inline-end: var(--sp-3); }
-.dialog .alert-success { border-color: var(--ok); background: linear-gradient(rgba(var(--ok-rgb), .1), rgba(var(--ok-rgb), .1)), var(--panel); }
-.dialog .alert-warning { border-color: var(--warn-text); background: linear-gradient(rgba(var(--gold-rgb), .14), rgba(var(--gold-rgb), .14)), var(--panel); }
-.dialog .progress-bar.bg-success { background: var(--ok); }
-.dialog .progress-bar-striped { background-image: linear-gradient(45deg, rgba(255, 255, 255, .2) 25%, transparent 25%, transparent 50%, rgba(255, 255, 255, .2) 50%, rgba(255, 255, 255, .2) 75%, transparent 75%, transparent); background-size: 1rem 1rem; }
-.dialog .progress-bar-animated { animation: cal-stripes 1s linear infinite; }
-@keyframes cal-stripes { from { background-position: 1rem 0; } }
-.dialog .spinner-border { display: inline-block; width: 1em; height: 1em; border: .125rem solid currentColor; border-right-color: transparent; border-radius: 50%; animation: ui-spin .8s linear infinite; }
-.dialog .me-1 { margin-inline-end: var(--sp-1); }
-.dialog table.table { width: 100%; border-collapse: collapse; }
-.dialog table.table th, .dialog table.table td { padding: var(--sp-1) 0; border-bottom: var(--line) solid var(--border); vertical-align: baseline; }
-.dialog table.table tr:last-child > * { border-bottom: 0; }
-.dialog .badge.text-bg-primary { border-color: transparent; background: var(--primary); color: #fff; }
-#shaahZmanitModal { --bs-primary: var(--primary); } /* the graphic draws the calendar's method in it */
+.notif-ok { color: var(--ok-text); }
+.notif-warn { color: var(--warn-text); }
+/* What the calendar's own dialog scripts write */
+.dialog .progress-bar.is-done { background: var(--ok); }
+.dialog .progress-bar.is-busy {
+	background-image: linear-gradient(45deg, rgba(255, 255, 255, .2) 25%, transparent 25%, transparent 50%, rgba(255, 255, 255, .2) 50%, rgba(255, 255, 255, .2) 75%, transparent 75%, transparent);
+	background-size: var(--sp-4) var(--sp-4); animation: cal-stripes 1s linear infinite;
+}
+@keyframes cal-stripes { from { background-position: var(--sp-4) 0; } }
+.sz-figure { margin: 0; }
+.sz-key { margin: 0; }
+.sz-none { margin: 0; color: var(--muted); font-style: italic; }
+.sz-in-use { margin-bottom: var(--sp-1); border-color: transparent; background: var(--primary); color: #fff; }
+.sz-table { width: 100%; border-collapse: collapse; }
+.sz-table th, .sz-table td { padding: var(--sp-1) 0; border-bottom: var(--line) solid var(--border); vertical-align: baseline; }
+.sz-table tr:last-child > * { border-bottom: 0; }
+.sz-label { padding-inline-end: var(--sp-3); font-weight: 400; text-align: start; }
+.sz-value { text-align: end; white-space: nowrap; }
 
 /* ─── Seasonal hour ─── */
 .sz-block { margin-bottom: var(--sp-4); }

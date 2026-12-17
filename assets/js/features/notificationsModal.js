@@ -53,8 +53,8 @@ function setup() {
 	const render = () => {
 		const permission = permissionState();
 		all(status, "[data-notif-state]").forEach((elem) => elem.classList.toggle("d-none", elem.getAttribute("data-notif-state") !== permission));
-		status.classList.remove("alert-info", "alert-success", "alert-warning", "alert-secondary");
-		status.classList.add({ granted: "alert-success", denied: "alert-warning", unsupported: "alert-secondary" }[permission] || "alert-info");
+		status.classList.toggle("alert-ok", permission === "granted");
+		status.classList.toggle("alert-warn", permission === "denied");
 		allowButton.classList.toggle("d-none", permission !== "default");
 		testButton.classList.toggle("d-none", permission !== "granted");
 
@@ -148,7 +148,6 @@ function setup() {
 	window.addEventListener(PUSH_EVENT, render);
 	window.addEventListener("storage", (event) => { if (event.key === PLACES_KEY) render(); });
 	// permission can be changed in the browser's site settings while the page is open
-	modal.addEventListener("show.bs.modal", () => { note = null; render(); });
 	modal.addEventListener("ui:show", (event) => { if (event.target === modal) { note = null; render(); } });
 	render();
 }
