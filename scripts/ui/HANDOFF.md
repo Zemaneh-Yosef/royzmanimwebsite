@@ -59,7 +59,8 @@ without a push the other instance won't see it.
     `calendar.html` is gone, and drop those rules.
   - The date picker (`misc/date-picker.js`) styles itself with `--bs-*` variables: `calendar.css` sets them on
     `.zy-datepicker` to the library's tokens; the seasonal-hour graphic's `--bs-primary` likewise.
-  - Tab labels in the dialogs wrap on phones, as today. The export dialog's third pane had the wrong
+  - Tab labels in the dialogs wrap on phones, as today. The location dialog's tabs put the icon over the label on
+    phones, all three alike (the user found them uneven, and chose this, 2026-12-16). The export dialog's third pane had the wrong
     `aria-labelledby`; the library's tabs set it now.
   - Checked: all four open and fill in with their scripts, desktop and phone, light and dark, Hebrew (location),
     the date picker inside export, switching location tabs doesn't redraw the map; the old `/calendar` still opens its
