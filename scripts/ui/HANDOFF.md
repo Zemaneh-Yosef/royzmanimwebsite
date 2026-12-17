@@ -341,6 +341,11 @@ everywhere; themes are variables, never a branch on the theme's name.
   and the instructions move below; no text is removed. **It keeps its own bar across the top** (2026-12-17), not the
   sidebar; approved and swapped in 2026-12-17.
 - **Rounded shapes (2026-12-16):** a circle or a clear pill, never "almost a circle": measure width against height.
+- **Calendar review (2026-12-17, judged in dark mode first; light mode to follow):** closer to the old
+  calendar's density ("in between": the spacing steps without their wide-screen growth, rows `.5em` top and
+  bottom); the left cards spread over the height of the times as on the old page (four rows sharing it); Haftara
+  and Makam names start-aligned. In `assets/css/calendar.css`, so Handasi has them too. Open: the contrast between
+  the times and the sidebar (point 3) and the card headers' background (point 5).
 - **Concentric corners (2026-12-17, the user's choice: Material's scale plus Liquid Glass's concentric rule):** a
   container (`.card`, `.card-ticket`, `.alert`, `.menu`, `.dialog-body`) gives what is inside it `--r-in`, its own
   radius less its padding, never below `--r-xs`; box-shaped things inside (`.btn-box`, `.btn-flat`, `.field` and its

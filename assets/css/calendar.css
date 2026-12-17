@@ -6,7 +6,10 @@
 /* ─── The page: one column, in the order of the markup (Shabbat, the day, the tabs, the moon, the rest); where the
    day and the times fit side by side, the day and its cards on one side, centred, and the tabs on the other ─── */
 main.container { container-type: inline-size; }
-#wideGrid { display: flex; flex-direction: column; gap: var(--sp-4); }
+/* closer to the old calendar's density (the user, 2026-12-17: "in between"): the spacing steps without their
+   growth on wide screens, and rows a little shorter than the library's */
+#wideGrid { --sp-4: .75rem; --sp-5: 1rem; display: flex; flex-direction: column; gap: var(--sp-4); }
+#wideGrid .fold > summary, #wideGrid .list > :not(.fold) { padding-block: .5em; }
 #wideGrid > * { min-width: 0; }
 .shabbat-wide { display: none; }
 
@@ -15,14 +18,17 @@ main.container { container-type: inline-size; }
 	#wideGrid {
 		display: grid; grid-gap: var(--sp-4) var(--sp-5); gap: var(--sp-4) var(--sp-5);
 		grid-template-columns: minmax(var(--day), 45fr) minmax(var(--times), 55fr);
-		grid-template-rows: 1fr auto auto auto auto 1fr;
-		grid-template-areas: ". zmanim" "crucial zmanim" "shabbat zmanim" "levana zmanim" "extra zmanim" ". zmanim";
+		/* the left cards spread over the height of the times, as on the old calendar: four rows sharing it, each
+		   card in the middle of its own, the place and date at the foot of the first, the extras at the top of the last */
+		grid-template-rows: repeat(4, 1fr);
+		grid-template-areas: "crucial zmanim" "shabbat zmanim" "levana zmanim" "extra zmanim";
+		align-items: center;
 	}
-	#generic { grid-area: crucial; }
+	#generic { grid-area: crucial; align-self: end; }
 	#shabbat { grid-area: shabbat; }
 	#levana { grid-area: levana; }
-	#special { grid-area: extra; }
-	#zmanim { grid-area: zmanim; align-self: start; }
+	#special { grid-area: extra; align-self: start; }
+	#zmanim { grid-area: zmanim; align-self: stretch; }
 	.shabbat-wide { display: flex; }
 	.shabbat-narrow { display: none; }
 }
@@ -44,6 +50,8 @@ dl.accordianContent dd { margin: 0; text-align: end; }
 .handleSvg svg { width: 1em; height: 1em; fill: currentColor; }
 .noContent > summary::before { visibility: hidden; }
 .shabbat-learning summary { justify-content: space-between; }
+/* the name at the start of the row, as on the old calendar */
+.shabbat-learning summary > .accordianText { flex: 1 1 auto; text-align: start; }
 
 /* ─── The place and the day ─── */
 .location-name { margin: 0; font-size: var(--fs-xl); }
