@@ -164,11 +164,10 @@ dark, phone and desktop, before going on; ask before every push.
     dialog, suggestions (GeoNames mocked: blocked here), picking one saves and selects it, switching places, week
     arrows and days, the ripple. Not checked: real GPS, the share button (hidden without `navigator.share`), old
     browsers. The GPS buttons aren't green, though the help text calls the icon green (on home too).
-- [ ] Ask the user whether to delete `_layouts/default.html`: no page uses it any more (the flyers have `flyer.html`).
+- [x] `_layouts/default.html` deleted at the user's request (2026-12-17); `_config.yml`'s default layout for `pages/`
+  is now `site` (the flyers keep `flyer.html`). Built site identical before and after.
 - [ ] Clean-up, and comparison of Hazon Yosef, flyers, shul-walls and printouts with `main`: delete
-  `pages/layout-preview.html` and `_includes/toasts/fail-toast-ui.html` if still unused; once no page uses
-  `_layouts/default.html`, ask the user whether to delete it (the flyers have their frozen `flyer.html`; print and
-  shul-wall use `nothing`); update the credits dialog (Bootstrap/MDB/Material credits for pages that no longer use
+  `pages/layout-preview.html` and `_includes/toasts/fail-toast-ui.html` if still unused; update the credits dialog (Bootstrap/MDB/Material credits for pages that no longer use
   them); a full build and a before/after comparison with `main`.
 
 ## Waiting for the user
@@ -182,7 +181,7 @@ dark, phone and desktop, before going on; ask before every push.
 
 - The library is built (`scripts/ui/`, outputs in `assets/libraries/ui/`) and every component is on `/ui-sample`.
 - **Pages on the new layout:** `/` (its own layout, `home.html`), `/calendar`, `/parasha-kiddush`, `/404`, `/offline`,
-  `/shaul-niyazov`, `/FAQ`, `/sunrise-test`, `/horizon-3d`, `/handasi-hazeman` (awaiting review). No page is left on `default.html`, and `/layout-preview` (delete at the clean-up).
+  `/shaul-niyazov`, `/FAQ`, `/sunrise-test`, `/horizon-3d`, `/handasi-hazeman` (awaiting review). `default.html` is deleted, and `/layout-preview` (delete at the clean-up).
 - `/applecal` was deleted at the user's request, with no redirect.
 
 ## The goal

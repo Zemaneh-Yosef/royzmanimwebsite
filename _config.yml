@@ -12,7 +12,7 @@ defaults:
       type: pages
     values:
       permalink: /:basename:output_ext
-      layout: "default"
+      layout: "site"
   # The flyers keep the look they were made with: a frozen copy of the old default layout
   - scope:
       path: "pages/flyers"
