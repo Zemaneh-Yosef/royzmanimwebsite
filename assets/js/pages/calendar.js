@@ -69,13 +69,16 @@ export default class zmanimListUpdater extends ZmanimList {
 			this._pastOpenedOn = this.jCal.getDate().withCalendar('iso8601').toString();
 			this.foldPastTimes();
 		});
-		// the narrow and the wide rows differ (a row per opinion, or side by side): fold again when the list switches
+		// the narrow and the wide rows differ (a row per opinion, or side by side): fold again when the list's width
+		// changes (by its width: the rows themselves may be the folded ones)
 		if ('ResizeObserver' in window) {
-			let wide = new Map();
+			const widths = new WeakMap();
 			const observer = new ResizeObserver((entries) => {
 				for (const entry of entries) {
-					const now = entry.target.querySelector('.only-wide')?.getBoundingClientRect().height > 0;
-					if (wide.get(entry.target) !== now) { wide.set(entry.target, now); if (this.zmanCalc) this.foldPastTimes(); }
+					const width = Math.round(entry.contentRect.width);
+					if (widths.get(entry.target) === width) continue;
+					widths.set(entry.target, width);
+					if (this.zmanCalc) this.foldPastTimes();
 				}
 			});
 			queryAllElements('[data-zfFind="calendarFormatter"]').forEach((list) => observer.observe(list));

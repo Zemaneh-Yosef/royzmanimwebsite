@@ -371,7 +371,7 @@ everywhere; themes are variables, never a branch on the theme's name.
     later times show though passed. Needs two rows to fold. While folded the card's top has no edge or corners and
     its outline fades in. A visitor setting, "Today's earlier times: Fold / Show" (`foldPastTimes`, on by default),
     since the user wants to be able to turn it off. Narrow and wide rows are folded apart (a ResizeObserver folds
-    again when the list switches).
+    again when the list's width changes; by width, since the rows it would look at may be the folded ones).
 - **Concentric corners (2026-12-17, the user's choice: Material's scale plus Liquid Glass's concentric rule):** a
   container (`.card`, `.card-ticket`, `.alert`, `.menu`, `.dialog-body`) gives what is inside it `--r-in`, its own
   radius less its padding, never below `--r-xs`; box-shaped things inside (`.btn-box`, `.btn-flat`, `.field` and its
