@@ -15,7 +15,7 @@ Start by pulling the branch and reading this file. Before stopping, commit, and 
 without a push the other instance won't see it.
 
 **To carry on:** `git checkout ui-library && git pull`, read this file and `GUIDELINES.md`, then take the first
-unticked step under "Progress" (now: the review of four simpler pages, then the other three). Show the user each checkpoint with screenshots in light and
+unticked step under "Progress" (now: the review of the simpler pages, then Handasi). Show the user each checkpoint with screenshots in light and
 dark, phone and desktop, before going on; ask before every push.
 
 ## Progress
@@ -93,16 +93,32 @@ dark, phone and desktop, before going on; ask before every push.
     coordinates show the map and 419 time zones; too-short warning; a failed search's toast; `?modalShow=tekufa`; the
     phone menu; the section links; the carousel; the approbations; no console errors; Bootstrap isn't loaded. Not
     checked: "Use my device location" (needs a real device permission), Hebrew.
-- [ ] Simpler pages (next). Moved to `layout: site` on 2026-12-17, **waiting for the user's review** (screenshots
-  shown): `pages/parasha-kiddush.html` (the year is a library `field`), `pages/404.md` (layout only; "Go back" got
-  `href="#"`), `pages/offline.html` (library buttons, sizes from tokens, the heading is now an `h1`),
-  `pages/shaul-niyazov.md` (the library's carousel, photos whole at one height; it no longer turns by itself, as
-  Bootstrap's `data-bs-ride` did). Build diff: only those four pages changed. Checked: desktop and phone, light and
-  dark, no new console errors. Not checked: Hebrew, the offline page served by the service worker.
+- [ ] Simpler pages: all seven on `layout: site`, **waiting for the user's review**. The user saw the first four
+  (screenshots) and said to push and go on (2026-12-17); the other three are new.
+  - `pages/parasha-kiddush.html` (the year is a library `field`), `pages/404.md` (layout only; "Go back" got
+    `href="#"`), `pages/offline.html` (library buttons, sizes from tokens, the heading is now an `h1`),
+    `pages/shaul-niyazov.md` (the library's carousel, photos whole at one height; it no longer turns by itself, as
+    Bootstrap's `data-bs-ride` did).
+  - `pages/faq.html`: the 15 questions are `<details class="fold">` in one `card card-flush list`, two columns wide,
+    centred; the heading is an `h1` (it was a bold `h3`). `accordian.css` is no longer loaded for it.
+  - `pages/sunrise-test.html` (by a Sonnet subagent): fields with floating labels (the place ones English only, as
+    their old placeholders), Options a `.fold`, the two views `.tabs` driven by the page's own script (not
+    `data-tab`; tab labels wrap on phones instead of scrolling), the tables restyled in the page's `<style>` with
+    tokens; cells that differ are gold at 28% (`rgba(var(--gold-rgb), .28)`), the subagent's pick. The script is
+    unchanged (it uses `d-none`, which the library has).
+  - `pages/horizon-3d.html` (by a Sonnet subagent): still full screen (`#sidebar`, `.site-head` hidden, `main` without
+    padding or width limit); the panel and popup are `.floating` glass (a `.panel-scroll` inside, so the glass doesn't
+    scroll away); date, time, zman, imagery and spot are floating fields (date and time now have visible labels in
+    three languages); sunrise/sunset and eye/above are `.pick` button groups looking like `.segmented` (they stay
+    buttons with `aria-pressed`, which the scripts set); "Face the sun" is the one primary; the phone sheet from
+    under `37.5em`; the turn arrows are chevron icons; ▶/⏸ and ±10′ stay text, as the script writes them. The zman
+    and spot fields hide with their select via `:has` (without it, an empty gap). Scripts unchanged.
+  - Build diff: only these seven pages changed. Checked: desktop and phone, light and dark, no console errors but
+    blocked map tiles (`tiles.maps.eox.at`) and the logos missing under `--safe`. Sunrise-test also in Hebrew. Not
+    checked: Hebrew on the others, the offline page served by the service worker, Horizon's reduced transparency,
+    real touch devices, contrast on Sunrise-test's gold cells.
   - Seen, not ours: `/parasha-kiddush` lists nothing, on `main` too: `parasha-kiddush.js` calls
     `jCal.getParshaYearType`, which no longer exists. Told the user; not fixed unasked.
-  - Still on `_layouts/default.html`, next: `pages/sunrise-test.html`, `pages/horizon-3d.html`, `pages/faq.html` (610).
-    Check each one's scripts for Bootstrap/MDB use first (`grep -n "bootstrap\|mdb\|bs\." `).
 - [ ] Handasi (`pages/handasi-hazeman.html`, 1178 lines): the biggest left. It runs `pages/calendar.js`,
   `ui/location-modal.js`, `ui/solar-icons.js` and `modals/location.html` on Bootstrap (see the calendar's notes).
   When it moves: give it `_includes/dialogs/calendar-location.html`, then drop the Bootstrap listeners and names from
@@ -125,7 +141,7 @@ dark, phone and desktop, before going on; ask before every push.
 
 - The library is built (`scripts/ui/`, outputs in `assets/libraries/ui/`) and every component is on `/ui-sample`.
 - **Pages on the new layout:** `/` (its own layout, `home.html`), `/calendar`, `/parasha-kiddush`, `/404`, `/offline`,
-  `/shaul-niyazov` (these four awaiting review), and `/layout-preview` (delete at the clean-up).
+  `/shaul-niyazov`, `/FAQ`, `/sunrise-test`, `/horizon-3d` (awaiting review), and `/layout-preview` (delete at the clean-up).
 - `/applecal` was deleted at the user's request, with no redirect.
 
 ## The goal
@@ -221,8 +237,8 @@ everywhere; themes are variables, never a branch on the theme's name.
 1. Shared layout and dialogs: done (`_layouts/site.html`).
 2. Calendar: done (`/calendar` on the library).
 3. Home: done (`/` on the library, `_layouts/home.html`).
-4. The simpler pages (listed under Progress); good work for a cheaper model, with this file and the calendar as the
-   example. Then Handasi.
+4. The simpler pages: done, awaiting review. Then Handasi, the last page on `default.html` (besides the flyers, which
+   have `flyer.html`).
 5. Remove Bootstrap/MDB/Material from migrated pages only; update the credits dialog; compare Hazon Yosef, the flyers,
    shul-walls and printouts before and after; full build.
 

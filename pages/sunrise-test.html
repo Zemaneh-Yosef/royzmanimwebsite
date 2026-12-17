@@ -1,5 +1,6 @@
 ---
 permalink: /sunrise-test
+layout: site
 ---
 
 <noscript>
@@ -7,134 +8,149 @@ permalink: /sunrise-test
 </noscript>
 
 <style>
-	#sunriseTest { max-width: 1100px; margin: 0 auto; padding: .5rem; }
-	#sunriseTest .stControls { display: grid; gap: .5rem; grid-template-columns: auto 1fr auto; align-items: center; }
-	#sunriseTest .stCustom { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
-	#sunriseTest .stDate { display: grid; gap: .5rem; grid-template-columns: auto 1fr auto; align-items: center; text-align: center; }
-	#sunriseTest table { font-variant-numeric: tabular-nums; }
+	/* the page, on the site's UI library: sizes and colours are its tokens */
+	#sunriseTest > * + * { margin-top: var(--sp-3); }
+	#sunriseTest > h2 { margin-bottom: 0; }
+	#sunriseTest > p { margin-bottom: 0; }
+	#sunriseTest .stControls, #sunriseTest .stDate { display: grid; gap: var(--sp-2); grid-template-columns: auto 1fr auto; align-items: center; }
+	#sunriseTest .stDate { text-align: center; }
+	#sunriseTest .stDate h5 { margin-bottom: var(--sp-1); }
+	#sunriseTest .stControls .field, #sunriseTest .stDate .field { margin-top: 0; }
+	#sunriseTest .stCustom { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fit, minmax(calc(.4 * var(--column)), 1fr)); align-items: end; margin-top: var(--sp-3); }
+	#sunriseTest .stCustom .field { margin-top: 0; }
+	#sunriseTest .stPick { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+	#sunriseTest .stPick .field { flex: 0 1 calc(.5 * var(--column)); }
+	#sunriseTest .stPick .field.stYearBox { flex-basis: calc(.36 * var(--column)); }
+	/* a date or a number box always shows its value, so its label stays up */
+	#sunriseTest .field > input[type="date"] ~ .field-label { top: 0; font-size: var(--fs-xs); background: linear-gradient(transparent calc(50% - .125rem), var(--field) calc(50% - .125rem)); }
+	#sunriseTest .stOpt { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); align-items: center; margin-top: var(--sp-2); }
+	#sunriseTest .stOpt .field { flex: 1 1 calc(.64 * var(--column)); }
+	#sunriseTest .stOpt .check { padding: 0; }
+	#sunriseTest details.fold > summary { padding-inline: 0; }
+	#sunriseTest details.fold .fold-body { padding-inline: 0; }
+	#sunriseTest .stTableWrap { overflow-x: auto; border: var(--line) solid var(--border); border-radius: var(--r-s); background: var(--panel); }
+	#sunriseTest table { width: 100%; font-variant-numeric: tabular-nums; }
+	#sunriseTest th, #sunriseTest td { padding: var(--sp-1) var(--sp-2); border: var(--line) solid var(--border); text-align: start; }
+	#sunriseTest table tr > :first-child { border-inline-start: 0; }
+	#sunriseTest table tr > :last-child { border-inline-end: 0; }
 	#sunriseTest th.stCol, #sunriseTest td.stTime { text-align: center; white-space: nowrap; }
 	#sunriseTest td.stTime .stDiff { display: block; font-size: .75em; }
-	#sunriseTest td.stTime.stChanged { background: var(--bs-warning-bg-subtle); }
-	#sunriseTest tr.stSection th { background: var(--bs-secondary-bg); font-weight: 600; }
-	#sunriseTest th.stRef { box-shadow: inset 0 -3px 0 var(--bs-primary); }
-	#sunriseTest .stColNote { display: block; font-weight: normal; font-size: .75em; color: var(--bs-secondary-color); white-space: normal; }
-	#sunriseTest thead th { position: sticky; top: 0; background: var(--bs-body-bg); z-index: 1; }
+	#sunriseTest td.stTime.stChanged { background: rgba(var(--gold-rgb), .28); }
+	#sunriseTest tr.stSection th { background: var(--panel-2); font-weight: 600; }
+	#sunriseTest th.stRef { box-shadow: inset 0 calc(-1 * var(--ring)) 0 var(--primary); }
+	#sunriseTest .stColNote { display: block; font-weight: normal; font-size: .75em; color: var(--muted); white-space: normal; }
+	#sunriseTest thead th { position: sticky; top: 0; background: var(--panel); z-index: 1; }
 	#sunriseTest a.stDay { white-space: nowrap; }
-	#sunriseTest .nav-tabs .nav-link { cursor: pointer; }
+	#sunriseTest h5.stHead { margin-top: var(--sp-4); }
+	#sunriseTest .tabs { display: flex; }
+	#sunriseTest .tabs > [role="tab"] { flex: 1 1 auto; min-width: 0; white-space: normal; line-height: 1.3; }
 </style>
 
 <div id="sunriseTest">
-	<h2 class="text-center mt-2">
+	<h2 class="text-center">
 		<span class="lang lang-en">Sunrise test: three ways side by side</span>
 		<span class="lang lang-he-Latn">Sunrise test: three ways side by side</span>
 		<span class="lang lang-he">בדיקת הנץ: שלוש שיטות זו לצד זו</span>
 	</h2>
-	<p class="text-center small mb-2">
+	<p class="text-center small">
 		<span class="lang lang-en lang-he-Latn">The calendar's zemanim for one place, with your settings, computed three ways: for one day, or through a whole year. The new way is now the calendar's default. Cells that differ from the calendar before horizons are highlighted, with the difference (later +, earlier −): "elevation on" in Israel and "elevation off" abroad, its default for the place shown (your own elevation setting isn't used here); its column is marked.</span>
 		<span class="lang lang-he">זמני הלוח למקום אחד, לפי ההגדרות שלך, בשלוש דרכים: ליום אחד, או לאורך שנה שלמה. השיטה החדשה היא עכשיו ברירת המחדל של הלוח. תאים השונים מהלוח שלפני נתוני האופק מודגשים, עם ההפרש (מאוחר +, מוקדם −): "גובה מופעל" בארץ ו"גובה כבוי" בחו"ל, ברירת המחדל שלו למקום המוצג (הגדרת הגובה שלך לא משמשת כאן); העמודה שלו מסומנת.</span>
 	</p>
 
 	<!-- the place: above the three columns -->
-	<div class="card mb-2">
-		<div class="card-body">
+	<div class="card">
+		<div>
 			<div class="stControls">
-				<button type="button" class="btn btn-outline-primary" id="stPrevPlace" title="Previous place">
-					<i class="bi bi-chevron-left"></i>
+				<button type="button" class="btn btn-icon" id="stPrevPlace" title="Previous place" aria-label="Previous place">
+					<i class="bi bi-chevron-left" aria-hidden="true"></i>
 				</button>
-				<select id="stPlace" class="form-select" aria-label="Place"></select>
-				<button type="button" class="btn btn-outline-primary" id="stNextPlace" title="Next place">
-					<i class="bi bi-chevron-right"></i>
+				<label class="field"><select id="stPlace"></select><span class="field-label">Place</span></label>
+				<button type="button" class="btn btn-icon" id="stNextPlace" title="Next place" aria-label="Next place">
+					<i class="bi bi-chevron-right" aria-hidden="true"></i>
 				</button>
 			</div>
-			<div class="stCustom mt-2 d-none" id="stCustom">
-				<input class="form-control" id="stName" placeholder="Name" aria-label="Name">
-				<input class="form-control" id="stLat" type="number" step="any" placeholder="Latitude" aria-label="Latitude">
-				<input class="form-control" id="stLon" type="number" step="any" placeholder="Longitude" aria-label="Longitude">
-				<input class="form-control" id="stElev" type="number" step="any" min="0" placeholder="Elevation (m)" aria-label="Elevation (m)">
-				<input class="form-control" id="stTz" list="stTzList" placeholder="Time zone" aria-label="Time zone">
+			<div class="stCustom d-none" id="stCustom">
+				<label class="field"><input id="stName" placeholder=" "><span class="field-label">Name</span></label>
+				<label class="field"><input id="stLat" type="number" step="any" placeholder=" "><span class="field-label">Latitude</span></label>
+				<label class="field"><input id="stLon" type="number" step="any" placeholder=" "><span class="field-label">Longitude</span></label>
+				<label class="field"><input id="stElev" type="number" step="any" min="0" placeholder=" "><span class="field-label">Elevation (m)</span></label>
+				<label class="field"><input id="stTz" list="stTzList" placeholder=" "><span class="field-label">Time zone</span></label>
 				<datalist id="stTzList"></datalist>
 				<button type="button" class="btn btn-primary" id="stApply">
 					<span class="lang lang-en lang-he-Latn">Show</span><span class="lang lang-he">הצג</span>
 				</button>
 			</div>
-			<p class="small mb-0 mt-2" id="stPlaceInfo"></p>
+			<p class="small" id="stPlaceInfo" style="margin: var(--sp-2) 0 0;"></p>
 		</div>
 	</div>
 
-	<details class="mb-2 small">
+	<details class="fold small">
 		<summary>
 			<span class="lang lang-en lang-he-Latn">Options</span><span class="lang lang-he">אפשרויות</span>
 		</summary>
-		<div class="d-flex flex-wrap gap-3 align-items-center mt-2">
-			<label class="form-check">
-				<input class="form-check-input" type="checkbox" id="stSeconds" checked>
-				<span class="lang lang-en lang-he-Latn">Show seconds</span><span class="lang lang-he">הצג שניות</span>
+		<div class="fold-body">
+		<div class="stOpt">
+			<label class="check">
+				<input type="checkbox" id="stSeconds" checked>
+				<span><span class="lang lang-en lang-he-Latn">Show seconds</span><span class="lang lang-he">הצג שניות</span></span>
 			</label>
-			<label class="d-flex gap-2 align-items-center flex-fill">
-				<span class="lang lang-en lang-he-Latn">Server</span><span class="lang lang-he">שרת</span>
-				<input class="form-control form-control-sm" id="stServer" aria-label="Server">
-			</label>
+			<label class="field"><input id="stServer" placeholder=" "><span class="field-label"><span class="lang lang-en lang-he-Latn">Server</span><span class="lang lang-he">שרת</span></span></label>
 		</div>
-		<div class="d-flex flex-wrap gap-3 align-items-center mt-2">
-			<label class="form-check mb-0">
-				<input class="form-check-input" type="checkbox" id="stUseHorizon" checked>
-				<span class="lang lang-en lang-he-Latn">Use the horizon (terrain)</span><span class="lang lang-he">השתמש באופק (פני השטח)</span>
+		<div class="stOpt">
+			<label class="check">
+				<input type="checkbox" id="stUseHorizon" checked>
+				<span><span class="lang lang-en lang-he-Latn">Use the horizon (terrain)</span><span class="lang lang-he">השתמש באופק (פני השטח)</span></span>
 			</label>
-			<button type="button" class="btn btn-sm btn-outline-secondary" id="stReloadHorizon">
+			<button type="button" class="btn btn-sm" id="stReloadHorizon">
 				<span class="lang lang-en lang-he-Latn">Download the horizon again</span><span class="lang lang-he">הורד שוב את האופק</span>
 			</button>
 		</div>
-		<div class="d-flex flex-wrap gap-3 align-items-center mt-2">
-			<label class="form-check mb-0">
-				<input class="form-check-input" type="checkbox" id="stUseWeather">
-				<span class="lang lang-en lang-he-Latn">Use the weather (downloaded only while this is ticked)</span><span class="lang lang-he">השתמש במזג האוויר (נטען רק כשזה מסומן)</span>
+		<div class="stOpt">
+			<label class="check">
+				<input type="checkbox" id="stUseWeather">
+				<span><span class="lang lang-en lang-he-Latn">Use the weather (downloaded only while this is ticked)</span><span class="lang lang-he">השתמש במזג האוויר (נטען רק כשזה מסומן)</span></span>
 			</label>
-			<button type="button" class="btn btn-sm btn-outline-secondary" id="stReloadWeather">
+			<button type="button" class="btn btn-sm" id="stReloadWeather">
 				<span class="lang lang-en lang-he-Latn">Download the weather again</span><span class="lang lang-he">הורד שוב את מזג האוויר</span>
 			</button>
 		</div>
-		<p class="mt-2 mb-0">
+		<p style="margin: var(--sp-2) 0 0;">
 			<span class="lang lang-en lang-he-Latn">The new way needs a horizon with base candidates, which only a server running the base-level change (zemaneh-shamayim PR #18) sends. Without them it falls back to the site's default for the place (elevation on in Israel, off abroad), and says so above its column.</span>
 			<span class="lang lang-he">השיטה החדשה צריכה אופק עם נקודות בסיס, שרק שרת עם שינוי הבסיס (zemaneh-shamayim PR #18) שולח. בלעדיהן היא חוזרת לברירת המחדל של היום (גובה מופעל בארץ, כבוי בחו"ל), וכותבת זאת מעל העמודה שלה.</span>
 		</p>
+		</div>
 	</details>
 
-	<div class="small mb-2" id="stStatus"></div>
+	<div class="small" id="stStatus"></div>
 
-	<ul class="nav nav-tabs mb-2" role="tablist">
-		<li class="nav-item" role="presentation">
-			<button type="button" class="nav-link active" role="tab" data-st-tab="day" aria-selected="true">
-				<span class="lang lang-en lang-he-Latn">One day</span><span class="lang lang-he">יום אחד</span>
-			</button>
-		</li>
-		<li class="nav-item" role="presentation">
-			<button type="button" class="nav-link" role="tab" data-st-tab="year" aria-selected="false">
-				<span class="lang lang-en lang-he-Latn">Through the year: equinoxes, solstices, extremes</span><span class="lang lang-he">לאורך השנה: תקופות וקצוות</span>
-			</button>
-		</li>
-	</ul>
+	<div class="tabs" role="tablist">
+		<button type="button" role="tab" data-st-tab="day" aria-selected="true">
+			<span class="lang lang-en lang-he-Latn">One day</span><span class="lang lang-he">יום אחד</span>
+		</button>
+		<button type="button" role="tab" data-st-tab="year" aria-selected="false">
+			<span class="lang lang-en lang-he-Latn">Through the year: equinoxes, solstices, extremes</span><span class="lang lang-he">לאורך השנה: תקופות וקצוות</span>
+		</button>
+	</div>
 
 	<div data-st-pane="day">
 		<!-- the date -->
-		<div class="card mb-2">
-			<div class="card-body stDate">
-				<button type="button" class="btn btn-outline-primary" data-days="-1" title="Previous day"><i class="bi bi-arrow-left"></i></button>
-				<div>
-					<h5 class="mb-1" id="stPrimaryDate"></h5>
-					<div class="small" id="stSecondaryDate"></div>
-					<div class="d-flex justify-content-center gap-2 mt-1">
-						<input type="date" class="form-control form-control-sm" id="stDate" style="max-width: 11rem;" aria-label="Date">
-						<button type="button" class="btn btn-sm btn-outline-secondary" id="stToday">
-							<span class="lang lang-en lang-he-Latn">Today</span><span class="lang lang-he">היום</span>
-						</button>
-					</div>
+		<div class="card stDate">
+			<button type="button" class="btn btn-icon" data-days="-1" title="Previous day" aria-label="Previous day"><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
+			<div>
+				<h5 id="stPrimaryDate"></h5>
+				<div class="small" id="stSecondaryDate"></div>
+				<div class="stPick">
+					<label class="field"><input type="date" id="stDate"><span class="field-label"><span class="lang lang-en lang-he-Latn">Date</span><span class="lang lang-he">תאריך</span></span></label>
+					<button type="button" class="btn btn-sm" id="stToday">
+						<span class="lang lang-en lang-he-Latn">Today</span><span class="lang lang-he">היום</span>
+					</button>
 				</div>
-				<button type="button" class="btn btn-outline-primary" data-days="1" title="Next day"><i class="bi bi-arrow-right"></i></button>
 			</div>
+			<button type="button" class="btn btn-icon" data-days="1" title="Next day" aria-label="Next day"><i class="bi bi-arrow-right" aria-hidden="true"></i></button>
 		</div>
 
-		<div class="table-responsive">
-			<table class="table table-sm table-bordered align-middle w-100">
+		<div class="stTableWrap" style="margin-top: var(--sp-3);">
+			<table>
 				<thead>
 					<tr>
 						<th scope="col"></th>
@@ -161,27 +177,24 @@ permalink: /sunrise-test
 	</div>
 
 	<div data-st-pane="year" class="d-none">
-		<div class="card mb-2">
-			<div class="card-body stDate">
-				<button type="button" class="btn btn-outline-primary" data-years="-1" title="Previous year"><i class="bi bi-arrow-left"></i></button>
-				<div class="d-flex justify-content-center align-items-center gap-2">
-					<label for="stYear" class="mb-0"><span class="lang lang-en lang-he-Latn">Year</span><span class="lang lang-he">שנה</span></label>
-					<input type="number" class="form-control form-control-sm" id="stYear" style="max-width: 7rem;" min="1900" max="2200">
-				</div>
-				<button type="button" class="btn btn-outline-primary" data-years="1" title="Next year"><i class="bi bi-arrow-right"></i></button>
+		<div class="card stDate">
+			<button type="button" class="btn btn-icon" data-years="-1" title="Previous year" aria-label="Previous year"><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
+			<div class="stPick" style="margin-top: 0;">
+				<label class="field stYearBox"><input type="number" id="stYear" min="1900" max="2200" placeholder=" "><span class="field-label"><span class="lang lang-en lang-he-Latn">Year</span><span class="lang lang-he">שנה</span></span></label>
 			</div>
+			<button type="button" class="btn btn-icon" data-years="1" title="Next year" aria-label="Next year"><i class="bi bi-arrow-right" aria-hidden="true"></i></button>
 		</div>
-		<p class="small text-center mb-2" id="stYearStatus"></p>
+		<p class="small text-center" id="stYearStatus" style="margin: var(--sp-3) 0 0;"></p>
 
-		<h5 class="mt-3">
+		<h5 class="stHead">
 			<span class="lang lang-en lang-he-Latn">The equinoxes and solstices</span><span class="lang lang-he">התקופות: שוויון היום והלילה, היום הארוך והקצר</span>
 		</h5>
-		<p class="small mb-1">
+		<p class="small" style="margin: 0;">
 			<span class="lang lang-en lang-he-Latn">The listed sunrise and sunset and the seasonal hour on each. Click a day to see all its zemanim.</span>
 			<span class="lang lang-he">הנץ והשקיעה המוצגים והשעה הזמנית בכל אחד מהם. לחיצה על יום מציגה את כל זמניו.</span>
 		</p>
-		<div class="table-responsive">
-			<table class="table table-sm table-bordered align-middle w-100">
+		<div class="stTableWrap" style="margin-top: var(--sp-3);">
+			<table>
 				<thead>
 					<tr>
 						<th scope="col"></th>
@@ -206,15 +219,15 @@ permalink: /sunrise-test
 			</table>
 		</div>
 
-		<h5 class="mt-3">
+		<h5 class="stHead">
 			<span class="lang lang-en lang-he-Latn">The biggest differences over the year</span><span class="lang lang-he">ההפרשים הגדולים ביותר במשך השנה</span>
 		</h5>
-		<p class="small mb-1">
+		<p class="small" style="margin: 0;">
 			<span class="lang lang-en lang-he-Latn">For every day of the year, how far apart two of the ways put the listed sunrise and sunset (later +, earlier −): the smallest and largest difference, with their days, and the average. Click a day to see it.</span>
 			<span class="lang lang-he">לכל יום בשנה, כמה רחוקות שתי שיטות זו מזו בהנץ ובשקיעה המוצגים (מאוחר +, מוקדם −): ההפרש הקטן והגדול ביותר, עם ימיהם, והממוצע. לחיצה על יום מציגה אותו.</span>
 		</p>
-		<div class="table-responsive">
-			<table class="table table-sm table-bordered align-middle w-100">
+		<div class="stTableWrap" style="margin-top: var(--sp-3);">
+			<table>
 				<thead>
 					<tr>
 						<th scope="col"></th>
