@@ -1,6 +1,5 @@
 // @ts-check
-// The home page's bar and logo (pages/home-preview.html, assets/css/home.css), on the site's UI library: what
-// landing.js does for the old home page with Bootstrap. The logo shrinks as the page scrolls; the bar turns solid
+// The home page's bar and logo (pages/index.html, assets/css/home.css), on the site's UI library. The logo shrinks as the page scrolls; the bar turns solid
 // once the page has scrolled; the menu (phones) closes when one of its links is used; the link of the section in
 // view is marked; the big logo steps aside while a dialog is open.
 

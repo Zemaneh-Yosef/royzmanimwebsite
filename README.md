@@ -56,7 +56,7 @@ again. Put one on a page with `{% include image.html name="logo" sizes="208px" a
 | `core/` | The calculation: `ROYZmanim.js` (the zemanim), `WebsiteCalendar.js` / `WebsiteLimudCalendar.js` (the Jewish calendar, learning cycles), tekufot, the Shabbat / Yom Tov / fast cards (`day-cards.js`), the calendar's settings model. No DOM and no settings: workers and the notification server use it. |
 | `astro/` | Our astronomy, weather and horizon data (below), and the visible-sunrise worker. |
 | `ui/` | What several pages share: the live zemanim list (`zmanim-list.js`), the location search and modal, the map. |
-| `pages/` | One page each: `calendar.js` (/calendar, /handasi-hazeman), `home.js`, `landing.js`, `parasha-kiddush.js`. |
+| `pages/` | One page each: `calendar.js` (/calendar, /handasi-hazeman), `home.js`, `home-bar.js`, `parasha-kiddush.js`. |
 | `hazon-yosef/`, `horizon-3d/`, `shul-wall/`, `flyers/` | Those pages and their parts. |
 | `print/` | The printouts: `monthly/`, `weekly/`, and what both use. |
 | `features/` | The calendar's extras: export (ICS, Excel), Birkat Halevana, notifications, saved places. |

@@ -1,6 +1,6 @@
 # Handoff: moving the site to its own UI library
 
-State on 2026-12-16, branch `ui-library` (from `main`, pushed to `origin`). Delete this file when the branch is merged.
+State on 2026-12-17, branch `ui-library` (from `main`, pushed to `origin`; everything below is pushed). Delete this file when the branch is merged.
 
 ## Keep this file current (the user asked for this)
 
@@ -14,17 +14,21 @@ on the branch updates it **in the same commit as the work**, and at the latest b
 Start by pulling the branch and reading this file. Before stopping, commit, and ask the user whether to push:
 without a push the other instance won't see it.
 
+**To carry on:** `git checkout ui-library && git pull`, read this file and `GUIDELINES.md`, then take the first
+unticked step under "Progress" (now: the simpler pages). Show the user each checkpoint with screenshots in light and
+dark, phone and desktop, before going on; ask before every push.
+
 ## Progress
 
 - [x] Library and sample page, **approved by the user on 2026-12-16**
-- [ ] Shared layout and dialogs: built and **reviewed by the user on 2026-12-16**, who asked to go on with the calendar;
+- [x] Shared layout and dialogs: built and **reviewed by the user on 2026-12-16**, who asked to go on with the calendar;
   dialogs now fade in and out, and the header and sidebar follow the theme.
   - New layout `_layouts/site.html` (sidebar, narrow header with its menu, About menu, the shared dialogs), its
     styles in the library (`scripts/ui/css/shell.css`, tokens `--rail`, `--rail-wide`, `--with-sidebar`), its script
     `assets/js/settings/siteLoad.js` (language, sidebar, `settingsDialog.js`).
   - New includes: `_includes/dialogs/{text,settings,mobile,places,haskamot,not-supported}.html`,
-    `_includes/ui/places-list.html`, `_includes/toasts/fail-toast-ui.html` (shown by removing `hidden`; location.js
-    still shows the old one with `bootstrap.Toast`: change that with the home page).
+    `_includes/ui/places-list.html`, `_includes/toasts/fail-toast-ui.html` (shown by removing `hidden`; only
+    `layout-preview.html` uses it: the home page shows its search errors with the library's `toast()`).
   - `_layouts/flyer.html` (frozen copy) and its `_config.yml` rule are in.
   - `docLoadBlock.js`: opens the new not-supported dialog too; the old path is unchanged.
   - Checked: every built HTML page is byte-identical to before (Hazon Yosef, flyers, printouts, shul-walls and the
@@ -32,7 +36,6 @@ without a push the other instance won't see it.
     load `docLoadBlock.js`, whose change only acts on the new dialog, which they don't have. In the browser: wide and
     slim sidebar, About menu, every dialog, Hebrew right to left, light and dark, phone width with the menu, no
     console errors. Not checked: real old browsers, the not-supported dialog in one.
-  - `landing.html` is not touched: it moves with the home page.
   - Moving a page onto it: `layout: site`, and the library's markup for the page itself. Delete `pages/layout-preview.html` at the clean-up.
 - [x] Calendar: approved by the user 2026-12-16 (the page, then the four dialogs), and swapped in: `/calendar` is
   on the library. `pages/calendar.html` (layout `site`) and `assets/css/calendar.css`.
@@ -70,34 +73,41 @@ without a push the other instance won't see it.
     export download, turning a notification on (the browser pane blocks notifications).
   - Seen, not ours: Handasi for Brooklyn logs errors from its sunrise (`ROYZmanim.js` `getNetz`), files this branch
     hasn't touched.
-- [ ] Home page: **built at `/home-preview`, waiting for the user's review** (2026-12-17)
+- [x] Home page: approved by the user 2026-12-17 and swapped in: `/` is on the library.
   - It keeps its own bar across the top (the user's choice, 2026-12-17), so it has its own layout,
     `_layouts/home.html` (the library, the credits and settings dialogs, as `landing.html` had), with
-    `pages/home-preview.html`, `assets/css/home.css` and `assets/js/pages/home-bar.js` (what `landing.js` does:
-    the logo shrinking into the bar, the bar turning solid once scrolled, the phone menu, the link of the section in
-    view, the logo stepping aside for a dialog). Wide (links in the bar, GPS button beside the search) from 60em, as
-    the sidebar elsewhere; today it was 992px.
-  - Order as today, but in the search card saved places and the search come first, the instructions below (decided
-    earlier). The subtitle is in the system font (it was Polin): "system fonts only" was decided. Badges use the
-    library's `.app-badges`; the flyers' carousel is the library's; the approbations strip is kept as it was.
-  - **`ui/location.js` is shared with Hazon Yosef.** It now also works without Material Web and Bootstrap: the page
-    may give `configureLocationSearch()` its own `suggestions` (the library's `Suggest`) and `showError` (the
-    library's toast); the icons are found in `[data-search-icons]` or `.input-group-text`; a plain `<select>` gets
-    `<option>`s. Hazon Yosef passes neither, so it keeps the md-menu, md-select-option, Bootstrap toast and the
-    padding as before: compared before and after in the browser (the same suggestions menu, icons and padding);
-    its built pages are byte-identical.
-  - `pages/home.js` serves both home pages until the swap: the library's parts load only when the page has
-    `[data-search-icons]`.
+    `pages/index.html`, `assets/css/home.css` and `assets/js/pages/home-bar.js` (the logo shrinking into the bar,
+    the bar turning solid once scrolled, the phone menu, the link of the section in view, the logo stepping aside for
+    a dialog). Wide (links in the bar, GPS button beside the search) from 60em, as the sidebar elsewhere; it was 992px.
+  - Deleted with the swap (nothing else used them): `_layouts/landing.html`, `assets/css/landing.css`,
+    `assets/js/pages/landing.js`, `_includes/toasts/failToast.html`.
+  - Order as today, but in the search card saved places and the search come first, the instructions below. The
+    subtitle is in the system font (it was Polin), as "system fonts only" was decided. Badges use the library's
+    `.app-badges`; the flyers' carousel is the library's; the approbations strip is kept as it was.
+  - **`ui/location.js` is shared with Hazon Yosef.** It also works without Material Web and Bootstrap: the home page
+    gives `configureLocationSearch()` its own `suggestions` (the library's `Suggest`) and `showError` (the library's
+    toast); the icons are found in `[data-search-icons]` or `.input-group-text`; a plain `<select>` gets `<option>`s.
+    Hazon Yosef passes neither, so it keeps the md-menu, md-select-option, Bootstrap toast and padding: compared
+    before and after in the browser (same suggestions menu, icons and padding); its built pages are byte-identical.
   - Checked: desktop and phone, light and dark; suggestions (GeoNames) and picking one opens the calendar; typed
-    coordinates show the map and the 419 time zones; too-short warning; a failed search's toast; `?modalShow=tekufa`;
-    the phone menu; the section links; the carousel; the approbations widening; no console errors. The old `/` still
-    works (its tekufa dialog and Material suggestions). Not checked: "Use my device location" (needs a real device
-    permission), Hebrew.
-  - Once approved: the preview replaces `pages/index.html` (permalink `/`), then `_layouts/landing.html`,
-    `assets/css/landing.css` and `assets/js/pages/landing.js` go (nothing else uses them), and `home.js` loses its
-    old path.
+    coordinates show the map and 419 time zones; too-short warning; a failed search's toast; `?modalShow=tekufa`; the
+    phone menu; the section links; the carousel; the approbations; no console errors; Bootstrap isn't loaded. Not
+    checked: "Use my device location" (needs a real device permission), Hebrew.
+- [ ] Simpler pages (next). Still on the old `_layouts/default.html`, smallest first: `pages/parasha-kiddush.html`
+  (8 lines), `pages/404.md`, `pages/offline.html`, `pages/shaul-niyazov.md`, `pages/sunrise-test.html`,
+  `pages/horizon-3d.html`, `pages/faq.html` (610). Each moves to `layout: site` with the library's markup, as the
+  calendar did. Check each one's scripts for Bootstrap/MDB use first (`grep -n "bootstrap\|mdb\|bs\." `).
+- [ ] Handasi (`pages/handasi-hazeman.html`, 1178 lines): the biggest left. It runs `pages/calendar.js`,
+  `ui/location-modal.js`, `ui/solar-icons.js` and `modals/location.html` on Bootstrap (see the calendar's notes).
+  When it moves: give it `_includes/dialogs/calendar-location.html`, then drop the Bootstrap listeners and names from
+  those three scripts and the aliases in `calendar.css`, and delete `modals/location.html`. It logs errors for
+  Brooklyn from `ROYZmanim.js` `getNetz`, which this branch didn't cause: mention them to the user, don't fix unasked.
 - [ ] Simpler pages
-- [ ] Clean-up, and comparison of Hazon Yosef, flyers, shul-walls and printouts with `main`
+- [ ] Clean-up, and comparison of Hazon Yosef, flyers, shul-walls and printouts with `main`: delete
+  `pages/layout-preview.html` and `_includes/toasts/fail-toast-ui.html` if still unused; once no page uses
+  `_layouts/default.html`, ask the user whether to delete it (the flyers have their frozen `flyer.html`; print and
+  shul-wall use `nothing`); update the credits dialog (Bootstrap/MDB/Material credits for pages that no longer use
+  them); a full build and a before/after comparison with `main`.
 
 ## Waiting for the user
 
@@ -109,7 +119,7 @@ without a push the other instance won't see it.
 ## Where things stand
 
 - The library is built (`scripts/ui/`, outputs in `assets/libraries/ui/`) and every component is on `/ui-sample`.
-- **Pages on the new layout:** `/calendar`, and `/layout-preview` (delete at the clean-up).
+- **Pages on the new layout:** `/` (its own layout, `home.html`), `/calendar`, and `/layout-preview` (delete at the clean-up).
 - `/applecal` was deleted at the user's request, with no redirect.
 
 ## The goal
@@ -176,7 +186,9 @@ everywhere; themes are variables, never a branch on the theme's name.
   icon-only one in the date box (English, from tablet width up).
 - **Calendar's one primary button** is "Select a date"; those four are secondary.
 - **Home page:** keep the hero photo, gold logo and subtitle. In the location box, saved places and search come first
-  and the instructions move below; no text is removed.
+  and the instructions move below; no text is removed. **It keeps its own bar across the top** (2026-12-17), not the
+  sidebar; approved and swapped in 2026-12-17.
+- **Rounded shapes (2026-12-16):** a circle or a clear pill, never "almost a circle": measure width against height.
 - **Themes:** both, following the device. Dark is navy and gold. Light takes its *colors* from parchment: nothing
   drawn (no scrolls, books, ornaments), no background patterns, and little contrast between cards and page.
 - **Text:** system fonts only; light text is Bootstrap's `#212529`.
@@ -202,8 +214,9 @@ everywhere; themes are variables, never a branch on the theme's name.
 
 1. Shared layout and dialogs: done (`_layouts/site.html`).
 2. Calendar: done (`/calendar` on the library).
-3. Home: built at `/home-preview`, waiting for the user's review; then swap it in (see Progress).
-4. The simpler pages; good work for a cheaper model.
+3. Home: done (`/` on the library, `_layouts/home.html`).
+4. The simpler pages (listed under Progress); good work for a cheaper model, with this file and the calendar as the
+   example. Then Handasi.
 5. Remove Bootstrap/MDB/Material from migrated pages only; update the credits dialog; compare Hazon Yosef, the flyers,
    shul-walls and printouts before and after; full build.
 
@@ -211,8 +224,11 @@ Watch for:
 
 - `assets/js/settings/docLoadBlock.js` and `handler.js` swap right-to-left stylesheets by link ids `bs`, `mdb`, `bsr`.
 - Bootstrap events become `ui:show`, `ui:shown`, `ui:hide`, `ui:hidden` (they bubble). `show.bs.modal` and the like are
-  still used in `assets/js/ui/{location,location-modal}.js`, `pages/calendar.js` (for Handasi), the other page scripts
+  still used in `assets/js/ui/location-modal.js`, `pages/calendar.js` (both for Handasi), the other page scripts
   and `pages/handasi-hazeman.html`.
+- Making a page on the library: start from a page already moved (`pages/calendar.html` with `layout: site`, or
+  `pages/index.html`); dialogs follow `_includes/dialogs/text.html`; check the build diff (only that page's HTML may
+  change) and Hazon Yosef's pages stay byte-identical.
 - `zmanim-list.js` finds rows by class and data attribute (`timeDisplay`, `accordianText`, `data-subZmanId`) and is
   shared with Hazon Yosef.
 - Text is in three languages (`.lang-he`, `.lang-he-Latn`, `.lang-en`), with `body[dir=rtl]` for Hebrew.
