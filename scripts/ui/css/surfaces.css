@@ -65,6 +65,13 @@
 .dialog-body > :last-child { margin-bottom: 0; }
 .dialog-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); padding: .75rem .5rem .25rem; }
 @keyframes ui-rise { from { opacity: 0; transform: translateY(.5rem); } }
+/* the dim fades in and the box rises; closing, both fade out (dialog.js waits for it before hiding) */
+.dialog { animation: ui-fade .18s ease-out; }
+.dialog.is-closing { animation: ui-fade-out .14s ease-in forwards; pointer-events: none; }
+.dialog.is-closing > .dialog-box { animation: ui-sink .14s ease-in forwards; }
+@keyframes ui-fade { from { opacity: 0; } }
+@keyframes ui-fade-out { to { opacity: 0; } }
+@keyframes ui-sink { to { opacity: 0; transform: translateY(.5rem); } }
 html.has-dialog { overflow: hidden; }
 
 /* ─── Tooltip, toast ─── */

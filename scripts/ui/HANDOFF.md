@@ -17,7 +17,8 @@ without a push the other instance won't see it.
 ## Progress
 
 - [x] Library and sample page, **approved by the user on 2026-12-16**
-- [ ] Shared layout and dialogs: **built, waiting for the user's review** at `/layout-preview` (2026-12-16)
+- [ ] Shared layout and dialogs: built and **reviewed by the user on 2026-12-16**, who asked to go on with the calendar;
+  one open question (header colours, below). Dialogs now fade in and out.
   - New layout `_layouts/site.html` (sidebar, narrow header with its menu, About menu, the shared dialogs), its
     styles in the library (`scripts/ui/css/shell.css`, tokens `--rail`, `--rail-wide`, `--with-sidebar`), its script
     `assets/js/settings/siteLoad.js` (language, sidebar, `settingsDialog.js`).
@@ -40,9 +41,12 @@ without a push the other instance won't see it.
 
 ## Waiting for the user
 
-- Review of the layout and dialogs at `/layout-preview`. Choices made there that follow the approved design but
-  that the user hasn't seen yet: the sidebar and header in navy with a gold edge in both themes (as `--cover` in
-  `tokens.css` says), the sidebar's rows box-shaped without the lines between them, the About menu as a glass menu,
+- **Header and sidebar colours in the light theme.** The user asked why they stay navy (they borrow the dark theme
+  through `data-theme="dark"`) and whether they could have their own colours. Two options are drawn side by side in
+  the Claude design "Header and sidebar colours, side by side" (https://claude.ai/artifact/WJxmtGZe62ezNoJq9eCeWs):
+  A, a parchment set of their own that follows the theme (deeper parchment `#d8c49a`→`#cbb382`, text `#2b2418`,
+  muted `#4a4030`, edge `#b8892e`; navy in dark); B, navy in both themes with tokens of its own. Waiting for the pick.
+- Other choices in the layout the user has seen but not commented on: the sidebar's rows box-shaped without the lines between them, the About menu as a glass menu,
   the settings' choices as segmented switches, and the dialogs' section headings one size larger (h3 under the
   dialog's h2). Also added to the library: a `.d-none` helper (placesList.js and pwa.js use it), the `list` icon, and
   `data-theme="dark"` now works on any element, not only the root.
@@ -102,6 +106,8 @@ everywhere; themes are variables, never a branch on the theme's name.
 - **Checkpoint page:** a temporary unlinked page with only the new layout and its dialogs, deleted at clean-up.
 - **Sidebar or header:** the sidebar shows from `--with-sidebar` (60rem), where the slim sidebar and the calendar's two
   sides fit; below it, the header with its menu button. Today this was 992px.
+- **Dialogs fade:** the dim and the box fade in on opening and out on closing (`.is-closing`, `dialog.js` hides
+  them once the fade ends); off with reduced motion.
 - **Calendar's one primary button** is "Select a date"; those four are secondary.
 - **Home page:** keep the hero photo, gold logo and subtitle. In the location box, saved places and search come first
   and the instructions move below; no text is removed.
