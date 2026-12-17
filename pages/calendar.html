@@ -104,24 +104,31 @@ upNextText, subShita, data-subZmanId, the ids) are the old page's: ui/zmanim-lis
 		</div>
 		<div id="myTabContent">
 			<div id="zemanim-tab-pane" role="tabpanel" aria-labelledby="zemanim-tab" tabindex="0">
+				<!-- a row of circles, each with its name under it -->
 				<div class="zemanimActions">
-					<button type="button" class="btn" data-dialog="#notificationsModal">
-						<i class="bi bi-bell" aria-hidden="true"></i>
-						<span class="lang lang-en">Notifications</span>
-						<span class="lang lang-he-Latn">Notifications</span>
+					<button type="button" class="zemanimAction" data-dialog="#notificationsModal">
+						<span class="btn btn-icon" aria-hidden="true"><i class="bi bi-bell"></i></span>
 						<span class="lang lang-he">התראות</span>
+						<span class="lang lang-he-Latn">Notifications</span>
+						<span class="lang lang-en">Notifications</span>
 					</button>
-					<button type="button" class="btn" data-dialog="#exportModal">
-						Export (Digital)
+					<button type="button" class="zemanimAction" data-dialog="#exportModal">
+						<span class="btn btn-icon" aria-hidden="true"><i class="bi bi-download"></i></span>
+						<span class="lang lang-he">ייצוא</span>
+						<span class="lang lang-he-Latn">Export</span>
+						<span class="lang lang-en">Export</span>
 					</button>
-					<button type="button" class="btn" id="clipboardDownload">
-						<i class="bi bi-clipboard" aria-hidden="true"></i>
-						<span class="lang lang-en">Copy to clipboard</span>
-						<span class="lang lang-he-Latn">Copy to clipboard</span>
-						<span class="lang lang-he">העתק ללוח</span>
+					<button type="button" class="zemanimAction" id="clipboardDownload">
+						<span class="btn btn-icon" aria-hidden="true"><i class="bi bi-clipboard"></i></span>
+						<span class="lang lang-he">העתקה</span>
+						<span class="lang lang-he-Latn">Copy</span>
+						<span class="lang lang-en">Copy</span>
 					</button>
-					<button type="button" class="btn" disabled>
-						Print (Coming Soon)
+					<button type="button" class="zemanimAction" disabled>
+						<span class="btn btn-icon" aria-hidden="true"><i class="bi bi-printer"></i></span>
+						<span class="lang lang-he">הדפסה (בקרוב)</span>
+						<span class="lang lang-he-Latn">Print (soon)</span>
+						<span class="lang lang-en">Print (soon)</span>
 					</button>
 				</div>
 				<div class="card card-flush">

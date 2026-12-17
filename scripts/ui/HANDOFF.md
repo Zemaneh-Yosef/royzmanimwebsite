@@ -336,7 +336,8 @@ everywhere; themes are variables, never a branch on the theme's name.
   `calendar.html` once both were approved (done 2026-12-16).
 - **Calendar's "Select a date": keep both as today**: the full-width button (Hebrew always, English on phones) and the
   icon-only one in the date box (English, from tablet width up).
-- **Calendar's one primary button** is "Select a date"; those four are secondary.
+- **Calendar's one primary button** is "Select a date"; those four are secondary: since 2026-12-17 a row of glass circles (bell, download, clipboard, printer),
+  each with a short name under it, the whole of each the button (`.zemanimAction`); Print stays dimmed until it exists.
 - **Home page:** keep the hero photo, gold logo and subtitle. In the location box, saved places and search come first
   and the instructions move below; no text is removed. **It keeps its own bar across the top** (2026-12-17), not the
   sidebar; approved and swapped in 2026-12-17.

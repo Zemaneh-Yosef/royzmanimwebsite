@@ -77,8 +77,16 @@ dl.accordianContent dd { margin: 0; text-align: end; }
 #myTab > [role="tab"] { flex: 1 1 0%; }
 #myTabContent > [role="tabpanel"]:not([hidden]) { display: flex; flex-direction: column; gap: var(--sp-4); }
 #myTabContent > [role="tabpanel"]:focus { outline: none; }
-.zemanimActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-gap: var(--sp-2); gap: var(--sp-2); }
-.zemanimActions > .btn { justify-content: center; }
+/* the actions: a row of glass circles, each with its name under it; the whole of each is the button */
+.zemanimActions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-gap: var(--sp-2); gap: var(--sp-2); }
+.zemanimAction {
+	display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); min-width: 0; padding: 0;
+	border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-s); line-height: 1.2; cursor: pointer;
+}
+.zemanimAction > .btn { width: calc(1.15 * var(--tap)); min-height: calc(1.15 * var(--tap)); font-size: var(--fs-l); cursor: inherit; }
+.zemanimAction:hover > .btn { filter: brightness(1.15); }
+.zemanimAction:disabled { color: var(--muted); cursor: not-allowed; }
+.zemanimAction:disabled > .btn { opacity: .5; filter: none; }
 
 /* ─── The times: one time in its column, "Up next" beside the name; a pair side by side, each with its opinion ─── */
 .list-times .timeDisplay:not(.times) { display: contents; }
