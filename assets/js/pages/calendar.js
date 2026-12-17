@@ -232,8 +232,6 @@ export default class zmanimListUpdater extends ZmanimList {
 	_teardownLocationModal() {
 		const locationModal = document.getElementById('locationModal');
 		if (locationModal) {
-			locationModal.removeEventListener('shown.bs.modal', this._boundOpenLocationModal);
-			locationModal.removeEventListener('hidden.bs.modal', this._boundCloseLocationModal);
 			locationModal.removeEventListener('ui:shown', this._boundOpenLocationModal);
 			locationModal.removeEventListener('ui:hidden', this._boundCloseLocationModal);
 		}
@@ -246,8 +244,6 @@ export default class zmanimListUpdater extends ZmanimList {
 	_attachLocationModal() {
 		const locationModal = document.getElementById('locationModal');
 		if (locationModal) {
-			locationModal.addEventListener('shown.bs.modal', this._boundOpenLocationModal);
-			locationModal.addEventListener('hidden.bs.modal', this._boundCloseLocationModal);
 			locationModal.addEventListener('ui:shown', this._boundOpenLocationModal);
 			locationModal.addEventListener('ui:hidden', this._boundCloseLocationModal);
 		}

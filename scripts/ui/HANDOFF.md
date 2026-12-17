@@ -15,7 +15,7 @@ Start by pulling the branch and reading this file. Before stopping, commit, and 
 without a push the other instance won't see it.
 
 **To carry on:** `git checkout ui-library && git pull`, read this file and `GUIDELINES.md`, then take the first
-unticked step under "Progress" (now: the review of the simpler pages, then Handasi). Show the user each checkpoint with screenshots in light and
+unticked step under "Progress" (now: the review of the simpler pages and Handasi, then the clean-up). Show the user each checkpoint with screenshots in light and
 dark, phone and desktop, before going on; ask before every push.
 
 ## Progress
@@ -119,11 +119,28 @@ dark, phone and desktop, before going on; ask before every push.
     real touch devices, contrast on Sunrise-test's gold cells.
   - Seen, not ours: `/parasha-kiddush` lists nothing, on `main` too: `parasha-kiddush.js` calls
     `jCal.getParshaYearType`, which no longer exists. Told the user; not fixed unasked.
-- [ ] Handasi (`pages/handasi-hazeman.html`, 1178 lines): the biggest left. It runs `pages/calendar.js`,
-  `ui/location-modal.js`, `ui/solar-icons.js` and `modals/location.html` on Bootstrap (see the calendar's notes).
-  When it moves: give it `_includes/dialogs/calendar-location.html`, then drop the Bootstrap listeners and names from
-  those three scripts and the aliases in `calendar.css`, and delete `modals/location.html`. It logs errors for
-  Brooklyn from `ROYZmanim.js` `getNetz`, which this branch didn't cause: mention them to the user, don't fix unasked.
+- [ ] Handasi: on the library 2026-12-17, **waiting for the user's review**. As the user asked, `pages/handasi-hazeman.html`
+  is now a copy of `pages/calendar.html` with Handasi's own parts put back: the debugging warning (`alert alert-warn`,
+  hidden by `handasiHazeman.owner` in localStorage), no Rabbenu Tam on Shabbat, only "Copy to clipboard" (no
+  notifications, export, print), the haze notice (`twilightNotice`), `_data/handasi-hazeman` zemanim, the MG"A seasonal
+  hour "(16.04°)" without the seasonal-hour dialog, and its module script (the rulings, `window.zemanClass`)
+  unchanged but for the elevation switch it adds to the location dialog: now the library's `.check`/`.switch` after
+  the form's `h3`, set on the dialog's `ui:show`. The page's comment says to keep it in step with the calendar.
+  Dropped with the copy: `?modernAccordian` and a commented-out TV layout. Its Levana card is now the calendar's
+  markup (the old page had empty containers).
+  - Then, as planned: `ui/location-modal.js`, `pages/calendar.js` and `ui/solar-icons.js` no longer listen to
+    Bootstrap's events or write Bootstrap names (`text-muted` from the library; `loc-facts`, `loc-note`,
+    `loc-note-gap`, `loc-3d`, `loc-notes` in `calendar.css`); the aliases are gone from `calendar.css`;
+    `_includes/modals/location.html` is deleted. The map and technical tabs now refresh on the library's `ui:shown`
+    (before, only on Bootstrap's `shown.bs.tab`, so not at all on the calendar).
+  - Checked: build diff (only Handasi's page and those four files; Hazon Yosef byte-identical); the calendar's location
+    dialog pixel-identical before and after (direction and technical tabs), its sunrise note the same colour; Handasi
+    desktop and phone, light and dark, its elevation switch in the dialog. **Handasi shows no times here, before and
+    after alike**: `ROYZmanim.js` `getNetz` throws (`ZonedDateTime argument must be object or string`, from
+    `later()`), and the Levana card fails (`levanaWeb.js` `monthContext`). Not this branch's; told the user, not
+    fixed unasked. So Handasi's times list, haze notice and copy button are unchecked.
+  - Seen: `calendar.js` toggles `mb-0` on the Omer text, which nothing styles on the library (calendar too).
+- [ ] Ask the user whether to delete `_layouts/default.html`: no page uses it any more (the flyers have `flyer.html`).
 - [ ] Clean-up, and comparison of Hazon Yosef, flyers, shul-walls and printouts with `main`: delete
   `pages/layout-preview.html` and `_includes/toasts/fail-toast-ui.html` if still unused; once no page uses
   `_layouts/default.html`, ask the user whether to delete it (the flyers have their frozen `flyer.html`; print and
@@ -141,7 +158,7 @@ dark, phone and desktop, before going on; ask before every push.
 
 - The library is built (`scripts/ui/`, outputs in `assets/libraries/ui/`) and every component is on `/ui-sample`.
 - **Pages on the new layout:** `/` (its own layout, `home.html`), `/calendar`, `/parasha-kiddush`, `/404`, `/offline`,
-  `/shaul-niyazov`, `/FAQ`, `/sunrise-test`, `/horizon-3d` (awaiting review), and `/layout-preview` (delete at the clean-up).
+  `/shaul-niyazov`, `/FAQ`, `/sunrise-test`, `/horizon-3d`, `/handasi-hazeman` (awaiting review). No page is left on `default.html`, and `/layout-preview` (delete at the clean-up).
 - `/applecal` was deleted at the user's request, with no redirect.
 
 ## The goal
@@ -237,8 +254,7 @@ everywhere; themes are variables, never a branch on the theme's name.
 1. Shared layout and dialogs: done (`_layouts/site.html`).
 2. Calendar: done (`/calendar` on the library).
 3. Home: done (`/` on the library, `_layouts/home.html`).
-4. The simpler pages: done, awaiting review. Then Handasi, the last page on `default.html` (besides the flyers, which
-   have `flyer.html`).
+4. The simpler pages and Handasi: done, awaiting review.
 5. Remove Bootstrap/MDB/Material from migrated pages only; update the credits dialog; compare Hazon Yosef, the flyers,
    shul-walls and printouts before and after; full build.
 

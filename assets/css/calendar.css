@@ -152,14 +152,6 @@ span.levanaStruck, s.levanaStruck { text-decoration: line-through; }
 	.dialog .tabs > [role="tab"] .bi { margin: 0; }
 }
 
-/* Bootstrap names that scripts shared with handasi-hazeman.html (still on Bootstrap) write: ui/location-modal.js and
-   ui/solar-icons.js. Here they get the library's look; rename them in those scripts when Handasi moves to the library. */
-.text-body-secondary { color: var(--muted); }
-.dialog .d-block { display: block; }
-.dialog .mb-0 { margin-bottom: 0; }
-.dialog .mb-2 { margin-bottom: var(--sp-2); }
-.dialog .mt-3 { margin-top: var(--sp-3); }
-.dialog .ps-3 { padding-inline-start: var(--sp-4); }
 .notif-ok { color: var(--ok-text); }
 .notif-warn { color: var(--warn-text); }
 /* What the calendar's own dialog scripts write */
@@ -198,6 +190,12 @@ span.levanaStruck, s.levanaStruck { text-decoration: line-through; }
 .zf-fields { display: grid; grid-template-columns: 1fr 1fr; grid-gap: var(--sp-3); gap: var(--sp-3); }
 .zf-fields .zf-wide { grid-column: 1 / -1; }
 .loc-label { display: block; margin-bottom: var(--sp-1); font-size: var(--fs-s); }
+/* What ui/location-modal.js writes */
+.loc-facts { margin-top: var(--sp-3); }
+.loc-note { margin-bottom: 0; }
+.loc-note-gap { margin-top: var(--sp-3); }
+.loc-3d { display: block; }
+.loc-notes { margin-bottom: 0; padding-inline-start: var(--sp-4); }
 .loc-elevation > .input { flex: 1 1 auto; }
 .loc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); }
 .loc-error { color: var(--danger-text); }
