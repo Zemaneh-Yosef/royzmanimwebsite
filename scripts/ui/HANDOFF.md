@@ -35,8 +35,8 @@ Nothing at the moment.
 
 ## The goal
 
-Apply the user's "Blended UI" design guidelines (Claude Doc, read it with the Claude Docs connector:
-https://claude.ai/artifact/H8y5qD3A7DWfLBByYgAhqP) over the current design, replacing Bootstrap, MDBootstrap and
+Apply the user's "Blended UI" design guidelines (full copy in [GUIDELINES.md](GUIDELINES.md); no Claude account is
+needed) over the current design, replacing Bootstrap, MDBootstrap and
 Material Web on the interactive pages with one library import, while keeping the Zemaneh Yosef brand.
 
 The guidelines in short: Material base; glass only for what is pressed or floats, never glass on glass, content always
