@@ -68,6 +68,8 @@
 	/* ─── The header and sidebar, colours of their own: a deeper parchment than the page here, navy and gold in dark ─── */
 	--cover: #d8c49a; --cover-2: #cbb382; --on-cover: #2b2418; --cover-muted: #4a4030; --cover-link: #1c3d78;
 	--cover-edge: #b8892e; --cover-line: rgba(92, 66, 20, .25); --cover-hover: rgba(92, 66, 20, .1);
+	--rail-bg: linear-gradient(180deg, var(--cover), var(--cover-2)); /* the sidebar's own background */
+	--head-bg: transparent; /* a card's title row (.card-head) */
 
 	--font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 	color-scheme: light;

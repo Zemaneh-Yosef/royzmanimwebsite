@@ -17,7 +17,7 @@
 	position: sticky; top: 0; z-index: 2; display: none; flex: none; flex-direction: column;
 	width: var(--rail); height: 100vh; height: 100dvh;
 	border-inline-end: calc(2 * var(--line)) solid var(--cover-edge); box-shadow: var(--shadow-2);
-	transition: width .15s ease;
+	background: var(--rail-bg); transition: width .15s ease;
 }
 html.sidebar-wide .sidebar { width: var(--rail-wide); }
 html:not(.sidebar-wide) .sidebar .sidebar-wide-only,

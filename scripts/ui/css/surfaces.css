@@ -13,7 +13,7 @@
 	background: var(--panel); box-shadow: var(--shadow-1);
 }
 .card-flush { padding: 0; overflow: hidden; }
-.card-head { font-size: var(--fs-l); padding: var(--sp-3) var(--pad); border-bottom: var(--line) solid var(--border); font-weight: 600; }
+.card-head { font-size: var(--fs-l); padding: var(--sp-3) var(--pad); border-bottom: var(--line) solid var(--border); background-color: var(--head-bg); font-weight: 600; }
 /* the one prominent call to action of a page */
 .card-ticket { border-radius: var(--r-xl); padding: var(--sp-5); box-shadow: var(--shadow-2); }
 
