@@ -353,14 +353,15 @@ everywhere; themes are variables, never a branch on the theme's name.
     holding text and a link; a link or button in it closes it as it does its own work; it moves to `<body>` when it
     opens, since `main.container` is a container (`container-type`) and would hold a fixed element in place.
   - *Seasonal hours*: the card is gone; under the times, "Seasonal Hour: 00:46" and, smaller, "Extended Seasonal
-    Hours: 00:56" (Hebrew שעה זמנית / שעה זמנית מורחבת; transliterated Sha'ah Zmanith / Extended Sha'ah Zmanith),
+    Hours: 00:56", both centred (Hebrew שעה זמנית / שעה זמנית מורחבת; transliterated Sha'ah Zmanith / Extended Sha'ah Zmanith),
     each name opening a popover (sunrise to sunset as per the GR"A; dawn to nightfall as per the Maghen Avraham,
     Handasi adding 16.04°) with "Learn more" to the seasonal-hour dialog on the calendar (Handasi has none). The
     luach indicator (Amudeh Horaah / Ohr Hachaim) is no longer shown there.
   - *Birkat Halevana*: the moon spans the card; the title is a fold's summary and the end rows its body
     (`levanaFold`). `levanaWeb.js renderFold` opens it from the last night before the strict end (or the early end,
     when that is first): open when that end is before the next day's sunset, so an end after midnight or after dawn
-    opens the night before. A visitor's own toggle stays until another night is shown. Folded, the title stands in
+    opens the night before. A visitor's own toggle stays until another night is shown. The strict and Rema labels
+    sit on one line with the colon inside each, so the hidden one leaves no space before it. Folded, the title stands in
     the middle of the moon's height without its band.
   - *Today's earlier times* (`calendar.js foldPastTimes`, a `listChanged` hook in `zmanim-list.js`, empty for Hazon
     Yosef): on today's date, the leading rows whose times have all passed and are at or before midday fold away;

@@ -110,8 +110,8 @@ dl.accordianContent dd { margin: 0; text-align: end; }
 }
 
 /* ─── The seasonal hours: a line under the times (the panel's gap brought down to a small one), the extended one
-   smaller below it; each name opens a popover that explains it ─── */
-.seasonalHours { margin-top: calc(var(--sp-2) - var(--sp-4)); padding-inline: var(--pad); }
+   smaller below it, both centred; each name opens a popover that explains it ─── */
+.seasonalHours { margin-top: calc(var(--sp-2) - var(--sp-4)); padding-inline: var(--pad); text-align: center; }
 .seasonalHour { margin: 0; font-weight: 600; }
 .seasonalExtended { color: var(--muted); font-size: var(--fs-s); }
 .seasonalName { display: inline; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
