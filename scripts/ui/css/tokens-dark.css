@@ -7,6 +7,7 @@
 	--hover: rgba(255, 255, 255, .07);
 	--cover: #1a1d2a; --cover-2: #2b3150; --on-cover: #f4ead0; --cover-muted: #a9b1c9; --cover-link: #a3c1f5;
 	--cover-edge: #f2c95b; --cover-line: #4b5478; --cover-hover: rgba(255, 255, 255, .07);
+	--logo-bar: transparent; /* the navy header already sets the gold logo off */
 	--rail-bg: var(--panel-2); /* lighter than the page and its cards, as the old site's was */
 	--head-bg: color-mix(in srgb, var(--panel) 50%, var(--panel-2)); /* a step between a card and the sidebar */
 	--glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .02));

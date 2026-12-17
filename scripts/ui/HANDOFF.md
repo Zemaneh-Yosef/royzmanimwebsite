@@ -390,6 +390,10 @@ everywhere; themes are variables, never a branch on the theme's name.
   than the taller side). In `assets/css/calendar.css`, so Handasi has them too. The Haftara row doesn't open
   (2026-12-17, the user: it opened with nothing in it): a `div.shabbat-row` laid out as a fold's summary, a spacer
   where the arrow would be; only the Makam is a `<details>` (the Liquid loop in both pages).
+- **Light-mode calendar review (2026-12-17, begun):** the narrow header's logo bar is deep brown in light
+  (`--logo-bar`, #8f7243 to #7a5f33, the user's pick of three; `transparent` in dark), so the logo's small line reads;
+  the menu that opens under it stays tan, its dark text readable. The page's bottom padding is `--sp-2`, as the top
+  (was `--sp-6`: it made a page that fits scroll; every page, `shell.css`).
 - **An open time's explanation** (2026-12-17, the user chose "at most"): as tall as its text, up to 35vh, the rest
   scrolls inside (`.list-times > .fold > .fold-body`, `calendar.css`; the old calendar opened each to exactly 35vh).
   The Makam keeps its 12.5vh box. Printing lifts the limit.

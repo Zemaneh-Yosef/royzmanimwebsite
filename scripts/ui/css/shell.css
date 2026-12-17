@@ -6,7 +6,7 @@
    settings/siteLoad.js switches it and remembers the choice. ─── */
 .shell { display: flex; min-height: 100vh; }
 .shell-main { flex: 1 1 auto; min-width: 0; }
-.shell-main > main { padding-top: var(--sp-2); padding-bottom: var(--sp-6); }
+.shell-main > main { padding-top: var(--sp-2); padding-bottom: var(--sp-2); } /* as much below as above: off the window's edge, no scrolling a page that fits */
 
 .sidebar, .site-head {
 	--text: var(--on-cover); --muted: var(--cover-muted); --border: var(--cover-line); --hover: var(--cover-hover);
@@ -56,7 +56,7 @@ html.sidebar-wide [dir="rtl"] .sidebar-toggle-icon { transform: none; }
 
 /* ─── The header, on screens too narrow for the sidebar ─── */
 .site-head { margin-bottom: var(--sp-1); border-bottom: calc(2 * var(--line)) solid var(--cover-edge); box-shadow: var(--shadow-2); }
-.site-head-bar { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-5); }
+.site-head-bar { background: var(--logo-bar); display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-5); }
 .site-head-bar img { height: calc(1.25 * var(--tap)); width: auto; }
 .site-head-bar .btn { margin-inline-start: auto; }
 .site-nav { padding: 0 var(--sp-5) var(--sp-2); }

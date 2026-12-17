@@ -69,6 +69,7 @@
 	--cover: #d8c49a; --cover-2: #cbb382; --on-cover: #2b2418; --cover-muted: #4a4030; --cover-link: #1c3d78;
 	--cover-edge: #b8892e; --cover-line: rgba(92, 66, 20, .25); --cover-hover: rgba(92, 66, 20, .1);
 	--rail-bg: linear-gradient(180deg, var(--cover), var(--cover-2)); /* the sidebar's own background */
+	--logo-bar: linear-gradient(180deg, #8f7243, #7a5f33); /* behind the gold logo in the narrow header: deep enough that its small line reads */
 	--head-bg: transparent; /* a card's title row (.card-head) */
 
 	--font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
