@@ -389,7 +389,15 @@ everywhere; themes are variables, never a branch on the theme's name.
   and Makam names start-aligned (the four rows `auto`, each only as tall as its card, so the grid is never taller
   than the taller side). In `assets/css/calendar.css`, so Handasi has them too. The Haftara row doesn't open
   (2026-12-17, the user: it opened with nothing in it): a `div.shabbat-row` laid out as a fold's summary, a spacer
-  where the arrow would be; only the Makam is a `<details>` (the Liquid loop in both pages). Points 3 and 5, in the
+  where the arrow would be; only the Makam is a `<details>` (the Liquid loop in both pages).
+- **An open time's explanation** (2026-12-17, the user chose "at most"): as tall as its text, up to 35vh, the rest
+  scrolls inside (`.list-times > .fold > .fold-body`, `calendar.css`; the old calendar opened each to exactly 35vh).
+  The Makam keeps its 12.5vh box. Printing lifts the limit.
+- **Tabs move** (2026-12-17, the user's choice: pill slides, content fades; library, so every tab bar): the chosen
+  tab's pill is the bar's `::before` (`controls.css`), put by `js/tabs.js` (`placePill`, `data-pill`, `--pill-x/y/w/h`,
+  measured again by a ResizeObserver, so a bar in a dialog, hidden at load, is right once shown); the new view fades
+  in (`.tab-in`). Each tab's own fill stays the fallback and in forced colours; reduced motion: no movement. The
+  segmented switch (radios) doesn't slide. Points 3 and 5, in the
   library and in dark only: the sidebar is solid `--panel-2` (`--rail-bg`), lighter than the page and the cards as
   the old site's was; every `.card-head` has `--head-bg`, a step between `--panel` and `--panel-2` (light keeps
   both as they were). The walls keep their own heads (`plain.css` sets `--card-cap`).

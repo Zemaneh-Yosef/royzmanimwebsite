@@ -101,6 +101,9 @@ dl.accordianContent dd { margin: 0; text-align: end; }
 .times > .time-part + .time-part { border-inline-start: 0; }
 .times > .time-part.leftBorderForShita { border-inline-start: var(--line) solid var(--border); }
 .list-times .fold-body hr { margin: var(--sp-3) 0; }
+/* an open time's explanation: as tall as it is, up to about a third of the screen, the rest scrolls inside (the old
+   calendar opened each to 35vh; the user chose "at most") */
+.list-times > .fold > .fold-body { max-height: 35vh; overflow-y: auto; }
 
 /* ─── Today's earlier times (calendar.js foldPastTimes): the morning times already past fold away under the last
    of them, which fades into the page itself, its text dimmed, "Earlier times (n)" on it; a tap opens them. While
@@ -377,6 +380,7 @@ span.levanaStruck, s.levanaStruck { text-decoration: line-through; }
 	   single time one time wide at the row's end, in line with a pair's second time: the names have the room */
 	#zemanim-tab-pane .time, #zemanim-tab-pane .times { --part: 5em; }
 	#zemanim-tab-pane .time { width: var(--part); }
+	.list-times > .fold > .fold-body { max-height: none; overflow: visible; }
 	.solarIcons { display: none; } /* its icons don't print; their room went before the name */
 	.shabbat-row::before { content: none; } /* the Makam's arrow doesn't print either */
 	.list-times summary { padding-block: .3em; }

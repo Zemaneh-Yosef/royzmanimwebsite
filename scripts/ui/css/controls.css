@@ -122,3 +122,20 @@ input[type="range"] { width: 100%; accent-color: var(--primary); }
 .tabs { overflow-x: auto; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
 .tabs > [role="tab"]:focus { outline-offset: calc(-1 * var(--ring)); }
+/* The chosen tab's pill slides to the tab picked (js/tabs.js puts it, data-pill once it has), and the new view fades
+   in. Where the system picks the colours, each tab keeps its own fill (media.css). */
+@media (forced-colors: none) {
+	.tabs[data-pill] { position: relative; isolation: isolate; }
+	.tabs[data-pill]::before {
+		content: ""; position: absolute; z-index: -1; top: 0; left: 0; width: var(--pill-w); height: var(--pill-h);
+		border-radius: var(--r-full); background: var(--primary); transform: translate(var(--pill-x), var(--pill-y));
+		transition: transform var(--slide), width var(--slide), height var(--slide);
+	}
+	.tabs[data-pill] > [role="tab"][aria-selected="true"] { background: transparent; }
+	.tabs[data-pill] > [role="tab"] { transition: color var(--slide); }
+}
+.tab-in { animation: ui-fade .2s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+	.tabs[data-pill]::before, .tabs[data-pill] > [role="tab"] { transition: none; }
+	.tab-in { animation: none; }
+}
