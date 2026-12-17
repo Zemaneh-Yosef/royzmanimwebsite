@@ -65,8 +65,9 @@
 	--shadow-2: 0 .125rem .25rem rgba(66, 45, 10, .14), 0 .375rem 1rem rgba(66, 45, 10, .16);
 	--shadow-3: 0 .25rem .5rem rgba(66, 45, 10, .16), 0 1rem 2.5rem rgba(66, 45, 10, .28);
 
-	/* ─── The header and sidebar: the same navy and gold in both themes ─── */
-	--cover: #1a1d2a; --cover-2: #2b3150; --on-cover: #f4ead0;
+	/* ─── The header and sidebar, colours of their own: a deeper parchment than the page here, navy and gold in dark ─── */
+	--cover: #d8c49a; --cover-2: #cbb382; --on-cover: #2b2418; --cover-muted: #4a4030; --cover-link: #1c3d78;
+	--cover-edge: #b8892e; --cover-line: rgba(92, 66, 20, .25); --cover-hover: rgba(92, 66, 20, .1);
 
 	--font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 	color-scheme: light;

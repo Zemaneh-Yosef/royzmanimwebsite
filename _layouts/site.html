@@ -23,7 +23,7 @@
 		{% include dialogs/not-supported.html %}
 		<script src="/assets/libraries/supValuesOf.js"></script>
 		<script src="/assets/js/settings/docLoadBlock.js"></script>
-		<nav class="sidebar" id="sidebar" data-theme="dark" aria-label="Zemaneh Yosef">
+		<nav class="sidebar" id="sidebar" aria-label="Zemaneh Yosef">
 			<a href="/" class="sidebar-logo" data-tip="Zemaneh Yosef - Rabbi Ovadiah Yosef Calendar" data-tip-side="end">
 				{% include image.html name="icon-text" sizes="72px" class="sidebar-slim-only" alt="Zemaneh Yosef Icon" %}
 				{% include image.html name="logo" sizes="235px" class="sidebar-wide-only" alt="Zemaneh Yosef - Rabbi Ovadiah Yosef Calendar" %}
@@ -77,7 +77,6 @@
 				</button>
 			</div>
 		</nav>
-		{% comment %} outside the sidebar, so that it takes the page's theme {% endcomment %}
 		<div class="menu" id="aboutMenu" hidden>
 			<button type="button" class="menu-item" data-dialog="#aboutModal">
 				<span class="lang lang-he">על אודות</span>
@@ -98,7 +97,7 @@
 			<a class="menu-item" href="https://github.com/Zemaneh-Yosef/royzmanimwebsite">Source Code</a>
 		</div>
 		<div class="shell-main">
-			<header class="site-head" data-theme="dark">
+			<header class="site-head">
 				<div class="site-head-bar">
 					<a href="/">
 						{% include image.html name="logo" sizes="208px" id="logoNavbar" alt="Link to the Home Page" %}

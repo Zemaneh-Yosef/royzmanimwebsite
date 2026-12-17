@@ -5,6 +5,8 @@
 	--danger: #ef4444; --danger-text: #fca5a5; --ok: #22c55e; --ok-text: #86efac; --warn-text: #f2c95b;
 	--ok-rgb: 34, 197, 94; --danger-rgb: 239, 68, 68;
 	--hover: rgba(255, 255, 255, .07);
+	--cover: #1a1d2a; --cover-2: #2b3150; --on-cover: #f4ead0; --cover-muted: #a9b1c9; --cover-link: #a3c1f5;
+	--cover-edge: #f2c95b; --cover-line: #4b5478; --cover-hover: rgba(255, 255, 255, .07);
 	--glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .02));
 	--glass-edge: inset 0 var(--line) 0 rgba(255, 255, 255, .18);
 	--glass-border: rgba(255, 255, 255, .1);

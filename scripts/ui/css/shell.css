@@ -1,17 +1,22 @@
 /* ─── The site's frame (_layouts/site.html): a sidebar beside the page from --with-sidebar, a header with a menu
-   button below that. Both are navy and gold in either theme (data-theme="dark" on them).
-   <body class="shell"><nav class="sidebar" data-theme="dark">…</nav><div class="shell-main"><header class="site-head" data-theme="dark">…
+   button below that. Their colours are their own (--cover… in tokens.css): a deeper parchment than the page in the
+   light theme, navy and gold in the dark one.
+   <body class="shell"><nav class="sidebar">…</nav><div class="shell-main"><header class="site-head">…
    The sidebar is slim (icons, with tips) or wide (html.sidebar-wide: the logo, the saved places, the labels);
    settings/siteLoad.js switches it and remembers the choice. ─── */
 .shell { display: flex; min-height: 100vh; }
 .shell-main { flex: 1 1 auto; min-width: 0; }
 .shell-main > main { padding-top: var(--sp-2); padding-bottom: var(--sp-6); }
 
-.sidebar, .site-head { background: linear-gradient(180deg, var(--cover), var(--cover-2)); color: var(--on-cover); }
+.sidebar, .site-head {
+	--text: var(--on-cover); --muted: var(--cover-muted); --border: var(--cover-line); --hover: var(--cover-hover);
+	--primary-text: var(--cover-link);
+	background: linear-gradient(180deg, var(--cover), var(--cover-2)); color: var(--on-cover);
+}
 .sidebar {
 	position: sticky; top: 0; z-index: 2; display: none; flex: none; flex-direction: column;
 	width: var(--rail); height: 100vh; height: 100dvh;
-	border-inline-end: calc(2 * var(--line)) solid var(--gold); box-shadow: var(--shadow-2);
+	border-inline-end: calc(2 * var(--line)) solid var(--cover-edge); box-shadow: var(--shadow-2);
 	transition: width .15s ease;
 }
 html.sidebar-wide .sidebar { width: var(--rail-wide); }
@@ -50,7 +55,7 @@ html.sidebar-wide [dir="rtl"] .sidebar-toggle-icon { transform: none; }
 .sidebar-heading { margin: var(--sp-1) var(--sp-2) var(--sp-2); color: var(--muted); font-size: var(--fs-xs); letter-spacing: .05em; text-transform: uppercase; }
 
 /* ─── The header, on screens too narrow for the sidebar ─── */
-.site-head { margin-bottom: var(--sp-1); border-bottom: calc(2 * var(--line)) solid var(--gold); box-shadow: var(--shadow-2); }
+.site-head { margin-bottom: var(--sp-1); border-bottom: calc(2 * var(--line)) solid var(--cover-edge); box-shadow: var(--shadow-2); }
 .site-head-bar { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-5); }
 .site-head-bar img { height: calc(1.25 * var(--tap)); width: auto; }
 .site-head-bar .btn { margin-inline-start: auto; }
