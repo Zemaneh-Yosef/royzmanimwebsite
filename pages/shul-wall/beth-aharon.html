@@ -6,7 +6,6 @@ layout: nothing
 
 {% assign middleImage = "https://zemaneh-yosef.github.io/extras/beth-aharon/queens-hanuka.jpeg" %}
 
-<link id="bs" href="/assets/libraries/bootstrap/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous"/>
 <link href="/assets/fonts/subtitle/stylesheet.css" rel="stylesheet">
 <link href="/assets/fonts/external-message/stylesheet.css" rel="stylesheet" />
 <link href="/assets/fonts/narkisim/stylesheet.css" rel="stylesheet" />
@@ -20,7 +19,7 @@ layout: nothing
 		display: grid;
 		background-image: url(/assets/images/shul-wall/west-wall-fade.png);
 		background-size: contain;
-		font-family: 'Neutro', var(--bs-body-font-family);
+		font-family: 'Neutro', var(--font);
 	}
 
 	#content > * {
@@ -210,14 +209,14 @@ layout: nothing
 		font-size: 1.2rem;
 	}
 
-	.hiloulotCard .list-group-item {
-		--bs-list-group-item-padding-y: .25rem;
-		--bs-list-group-border-color: #49505799;
-		--bs-list-group-item-padding-x: 1.25rem;
+	.hiloulotCard .list > * {
+		--list-py: .25rem;
+		--list-border: #49505799;
+		--list-px: 1.25rem;
 	}
 
-	.hiloulotCard .card-header {
-		--bs-card-cap-padding-x: .75rem;
+	.hiloulotCard .card-head {
+		--card-head-px: .75rem;
 	}
 
 	#megaline {
@@ -270,30 +269,30 @@ layout: nothing
 		align-self: start;
 	}
 
-	#dataGrid .list-group-item {
-		--bs-list-group-item-padding-y: .15rem;
-		--bs-list-group-border-color: transparent;
-        --bs-list-group-bg: transparent;
-        --bs-list-group-color: #dee2e6;
-		--bs-list-group-item-padding-x: 0;
+	#dataGrid .list > * {
+		--list-py: .15rem;
+		--list-border: transparent;
+        --list-bg: transparent;
+        --list-color: #dee2e6;
+		--list-px: 0;
 		font-size: 1.8vw;
 	}
 
-	#dataGrid #ishMatzliachSlide .list-group-item {
+	#dataGrid #ishMatzliachSlide .list > * {
 		font-size: .9em;
 	}
 
-	.list-group {
-		--bs-list-group-bg: transparent;
+	.list {
+		--list-bg: transparent;
 	}
 
 	.card {
-		--bs-card-bg: transparent;
+		--card-bg: transparent;
 		border: none;
 	}
 
 	:root {
-		--bs-body-color: white;
+		--text: white;
 	}
 
 	.schedule-entry-grid {
@@ -400,7 +399,7 @@ layout: nothing
 		z-index: -1;
 	}
 
-	.carousel-item > img {
+	.carousel-track > * > img {
 		height: 70vh;
 		object-fit: contain;
 	}
@@ -437,7 +436,7 @@ layout: nothing
 }
 
 /* Also keep the inner list from forcing extra height */
-#shulScheduling .list-group {
+#shulScheduling .list {
     min-height: 0;
 }
 </style>
@@ -534,9 +533,9 @@ layout: nothing
 				{% include shul-wall/zman-articles.html langs="he en ru" %}
 			</section>
 			<div class="card mb-2" style="font-size: .8rem;">
-				<ul class="list-group list-group-flush">
-					<li class="list-group-item" data-zfReplace="SpecialDay" style="display: none;"></li>
-					<li class="list-group-item" data-zfFind="FastDays" style="display: none;">
+				<ul class="list">
+					<li data-zfReplace="SpecialDay" style="display: none;"></li>
+					<li data-zfFind="FastDays" style="display: none;">
 						{% for fast in site.data.events.fasts %}
 						<h5 data-zfFind="{{ fast.yomTovIndex }}">{{ fast.text.en }}</h5>
 						{% endfor %}
@@ -546,7 +545,7 @@ layout: nothing
 							<li><b>Fast Ends<span data-zfFind="erevTzom"> (Tonight)</span>: </b></li>
 						</ul>
 					</li>
-					<li class="list-group-item" data-zfFind="MourningPeriod" style="display: none;">
+					<li data-zfFind="MourningPeriod" style="display: none;">
 						<div data-zfFind="SefirathHaomer">
 							<div class="lang lang-he" style="display: block !important;">
 								<h5 class="mb-0">הַיּוֹם <span data-zfReplace="completeCount"></span> לָעֹמֶר</h5>
@@ -572,18 +571,18 @@ layout: nothing
 							{% endfor %}
 						</ul>
 					</li>
-					<li class="list-group-item" data-zfFind="Chamah" style="display: none;">
+					<li data-zfFind="Chamah" style="display: none;">
 						ברכת החמה!
 					</li>
-					<li class="list-group-item" data-zfFind="Tekufa" style="display: none;">
+					<li data-zfFind="Tekufa" style="display: none;">
 						<b>תקופת <span data-zfReplace="tekufaName-hb"></span></b> בשעה <span data-zfReplace="tekufaTime"></span><br>
 						<small class="fw-normal">צאם מים: <span data-zfReplace="tekufaFastTime"></span></small>
 					</li>
 				</ul>
 			</div>
 		</div>
-		<div id="ishMatzliachSlide" class="carousel slide" data-bs-ride="carousel">
-			<div class="carousel-inner">
+		<div id="ishMatzliachSlide" class="carousel" data-autoplay="10000">
+			<div class="carousel-track">
 			</div>
 		</div>
 		<div id="shulScheduling">
@@ -593,7 +592,7 @@ layout: nothing
 				<span class="langTV lang-ru">Расписание на будни</span>
 			</h1>
 			<div class="card" style="flex: .35 0 0;">
-				<zman-schedule class="list-group list-group-flush" id="weekdaySchCard">
+				<zman-schedule class="list" id="weekdaySchCard">
 				</zman-schedule>
 			</div>
 			<h1 style="text-align: center; padding-top: .75rem; margin-bottom: .75rem;">
@@ -602,7 +601,7 @@ layout: nothing
 				<span class="langTV lang-ru">Расписание Шаббата</span>
 			</h1>
 			<div class="card">
-				<zman-schedule class="list-group list-group-flush" id="shabbatSchCard">
+				<zman-schedule class="list" id="shabbatSchCard">
 				</zman-schedule>
 			</div>
 		</div>
@@ -649,7 +648,7 @@ layout: nothing
 		const carousel = document.getElementById('ishMatzliachSlide');
 		carousel.firstElementChild.innerHTML = flyerURLs
 			.map((url, index) =>
-				`<div class="carousel-item ${index == 0 ? "active" : ''}" data-bs-interval="10000"><img src="${url.replace('./', 'https://zemaneh-yosef.github.io/extras/')}" class="d-block w-100"></div>`)
+				`<div><img src="${url.replace('./', 'https://zemaneh-yosef.github.io/extras/')}" class="d-block w-100"></div>`)
 			.join('');
 	});
 

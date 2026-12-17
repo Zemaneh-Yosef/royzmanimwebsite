@@ -4,7 +4,6 @@ permalink: /shul-wall/ish-matzliach-bk-pesah
 layout: nothing
 ---
 
-<link id="bs" href="/assets/libraries/bootstrap/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous"/>
 <link href="/assets/fonts/external-message/stylesheet.css" rel="stylesheet" />
 <link href="/assets/fonts/ish-matzliach-font/stylesheet.css" rel="stylesheet" />
 <link href="/assets/fonts/sbl/stylesheet.css" rel="stylesheet">
@@ -20,8 +19,8 @@ layout: nothing
 		background-image: url("/assets/images/shul-wall/ish-matzliach/bg.png");
 		background-size: cover;
 		color: black;
-		--bs-body-font-family: 'TT Commons Pro', var(--bs-font-sans-serif);
-		font-family: var(--bs-body-font-family);
+		--font: 'TT Commons Pro', var(--font-sans);
+		font-family: var(--font);
 		font-weight: 600;
 	}
 
@@ -159,32 +158,32 @@ layout: nothing
 		font-weight: bold;
 	}
 
-	#dataGrid .card, #dataGrid .list-group-item {
-		--bs-card-color: black;
+	#dataGrid .card, #dataGrid .list > * {
+		--card-color: black;
 		border: none;
 	}
 
-	#dataGrid .list-group-item {
-		--bs-list-group-item-padding-y: .25rem;
-		--bs-list-group-border-color: white;
-		--bs-list-group-bg: white;
-		--bs-list-group-color: black;
-		--bs-list-group-item-padding-x: 0;
+	#dataGrid .list > * {
+		--list-py: .25rem;
+		--list-border: white;
+		--list-bg: white;
+		--list-color: black;
+		--list-px: 0;
 	}
 
-	.list-group {
-		--bs-list-group-bg: transparent;
+	.list {
+		--list-bg: transparent;
 	}
 
 	.card {
-		--bs-card-bg: transparent;
+		--card-bg: transparent;
 	}
 
 	.timeDisplay {
 		font-size: .9em;
 	}
 
-	.carousel-item > img {
+	.carousel-track > * > img {
 		height: 75vh;
 		object-fit: contain;
 	}
@@ -224,13 +223,13 @@ layout: nothing
 		font-size: .7em;
 	}
 
-	#dataGrid .hiloulotCard .list-group-item {
+	#dataGrid .hiloulotCard .list > * {
 		line-height: 1;
-		--bs-list-group-item-padding-y: .75rem;
+		--list-py: .75rem;
 	}
 
 	[data-zfFind="calendarFormatter"] .card {
-		--bs-border-color: #d8a736;
+		--border: #d8a736;
 		line-height: 1.3;
 		box-shadow: 0 5px 8px rgba(0,0,0,.2);
 	}
@@ -238,7 +237,7 @@ layout: nothing
 	[data-parasha] {
 		font-size: 3.75rem;
 		line-height: 1;
-		font-family: "sbl_hebrewlimitregular", var(--bs-body-font-family);
+		font-family: "sbl_hebrewlimitregular", var(--font);
 	}
 
 	.fs-sm {
@@ -248,7 +247,7 @@ layout: nothing
 
 <style>
 	:root {
-		--bs-gap: .8rem;
+		--gap: .8rem;
 
 		--tw-ring-offset-shadow: 0 0 #0000;
 		--tw-ring-shadow: 0 0 #0000;
@@ -284,8 +283,8 @@ layout: nothing
 	}
 
 	.card {
-		--bs-card-spacer-y: .8rem;
-		--bs-card-spacer-x: .8rem;
+		--card-py: .8rem;
+		--card-px: .8rem;
 	}
 </style>
 
@@ -306,15 +305,15 @@ layout: nothing
 	</div>
 	<div id="dataGrid">
 		<div>
-			<dl class="list-group list-group-flush lh-sm" data-zfFind="DafYomi">
-				<div class="list-group-item d-flex justify-content-between">
+			<dl class="list lh-sm" data-zfFind="DafYomi">
+				<div class="d-flex justify-content-between">
 					<dt class="langTV lang-he">תלמוד בבלי</dt>
 					<dt class="langTV lang-en">Talmud Bavli</dt>
 					<dd class="m-0" data-zfReplace="dafBavli"></dd>
 				</div>
 			</dl>
 			<h1 data-zfFind="whichZemanimDay" style="font-size: 1.25rem;"></h1>
-			<div class="grid mb-3" style="--bs-columns: 3;" dir="rtl" data-zfFind="calendarFormatter">
+			<div class="grid mb-3" style="--columns: 3;" dir="rtl" data-zfFind="calendarFormatter">
 				{% for item in site.data.tv.zmanGridHY.preHatzot %}
 				<div class="g-col-1 card bg-white rounded-[12px] duration-200 text-center border border-gray-100"
 					data-zmanid="{{ item.id }}"
@@ -390,17 +389,17 @@ layout: nothing
 			<h1 class="text-center mb-0 pt-3" style="font-size: 2.75rem;">Hiloulot of...</h1>
 			<div class="card hiloulotCard">
 				<div class="marquee" style="height: 150px;">
-					<ul class="list-group list-group-flush marquee__content" data-fillText="There aren't any today" data-zfFind="hiloulah" data-zfIndex="en">
-						<li class="list-group-item">There aren't any today</li>
+					<ul class="list marquee__content" data-fillText="There aren't any today" data-zfFind="hiloulah" data-zfIndex="en">
+						<li>There aren't any today</li>
 					</ul>
-					<ul class="list-group list-group-flush marquee__content" data-fillText="There aren't any today" data-zfFind="hiloulah" data-zfIndex="en">
-						<li class="list-group-item">There aren't any today</li>
+					<ul class="list marquee__content" data-fillText="There aren't any today" data-zfFind="hiloulah" data-zfIndex="en">
+						<li>There aren't any today</li>
 					</ul>
 				</div>
 			</div>
 		</div>
-		<div id="ishMatzliachSlide" class="carousel slide" data-bs-ride="carousel">
-			<div class="carousel-inner">
+		<div id="ishMatzliachSlide" class="carousel" data-autoplay="10000">
+			<div class="carousel-track">
 			</div>
 		</div>
 		<div>
@@ -409,8 +408,8 @@ layout: nothing
 				<span data-zfReplace="Haftara"><img src="/assets/images/shabbat-abstract/megila-icon.png" style="filter: invert(); height: 1.5ch; vertical-align: inherit;"> Haftara: </span>
 				<span id="makam" data-zfReplace="makamot">🎵Makam </span>
 			</h3>
-			<div class="list-group list-group-flush lh-sm">
-				<div class="list-group-item d-flex justify-content-between" id="havdalaElem">
+			<div class="list lh-sm">
+				<div class="d-flex justify-content-between" id="havdalaElem">
 					<div data-lightingCandles data-onlyRegShab data-timeInsert="insertAdjacent">
 						<i class="bi bi-fire"></i>
 						<span class="langTV lang-he">הדלקת נרות</span>
@@ -419,11 +418,11 @@ layout: nothing
 				</div>
 			</div>
 			<div class="card" style="line-height: 1.25;">
-				<zman-schedule class="list-group list-group-flush" id="shabbat">
+				<zman-schedule class="list" id="shabbat">
 				</zman-schedule>
 			</div>
-			<div class="list-group list-group-flush lh-sm">
-				<div class="list-group-item d-flex justify-content-between" id="havdalaElem">
+			<div class="list lh-sm">
+				<div class="d-flex justify-content-between" id="havdalaElem">
 					<div class="langTV lang-he">
 						<svg viewBox="0 0 100 100"><use href="/assets/images/havdalah.svg#Layer_1"/></svg><b>צאת מלאכה</b>
 						<div class="fs-sm"><span style="unicode-bidi: isolate;">ר"ת</span>: <span data-autoschedule-type="sUM" data-autoschedule-function="getTzetRT" data-autoschedule-plusorminus="+" data-autoschedule-hours="00" data-autoschedule-minutes="00" data-autoschedule-roundmode="ex"></span></div>
@@ -503,7 +502,7 @@ layout: nothing
 		const carousel = document.getElementById('ishMatzliachSlide');
 		carousel.firstElementChild.innerHTML = flyerURLs
 			.map((url, index) =>
-				`<div class="carousel-item ${index == 0 ? "active" : ''}" data-bs-interval="10000"><img src="${url.replace('./', 'https://zemaneh-yosef.github.io/extras/')}" class="d-block w-100"></div>`)
+				`<div><img src="${url.replace('./', 'https://zemaneh-yosef.github.io/extras/')}" class="d-block w-100"></div>`)
 			.join('');
 	});
 </script>

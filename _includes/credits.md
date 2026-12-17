@@ -62,7 +62,7 @@ Outside of our team above, we've received the official endorsement of [HaRav Yit
 - **[n2words](https://github.com/forzagreen/n2words):** Used to generate Berakha-accurate Hebrew Sefira text
 - **KosherJava (Eliyahu Hershfeld):** Framework to calculate Zemanim, written in Java
   - **KosherZmanim (Aryeh Berman):** Initial port to TS. The code has been greatly modified since, but we still have Hakarat Hatov
-- **Bootstrap:** Web Framework for the flyers, printouts and Zemanim Board TVs
+- **Bootstrap:** Web Framework for the flyers
   - **[mdbootstrap](https://mdbootstrap.com/):** Implementing Google's Design Language into Bootstrap, on the flyers
 - **[Bootstrap Icons](https://icons.getbootstrap.com/)** (MIT): Icons on the site
 - **[CesiumJS](https://cesium.com/platform/cesiumjs/)** (Apache 2.0): The globe and terrain of the 3D horizon view

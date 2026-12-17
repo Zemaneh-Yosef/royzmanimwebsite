@@ -1,6 +1,6 @@
 // @ts-check
 // Tooltip (data-tip="text", data-tip-side="end"; data-tip-off silences it), collapse (data-collapse="#id"),
-// toast, carousel (data-go="prev|next|0…" inside .carousel), the menu link of the section in view, and the
+// toast, carousel (data-go="prev|next|0…" inside .carousel; data-autoplay="ms"; .carousel-fade), the menu link of the section in view, and the
 // ripple of a flat button (.btn-flat).
 import { emit, hit, place, target } from "./util.js";
 
@@ -81,17 +81,43 @@ export function toast(text, { ms = 6000, closeLabel = "Close" } = {}) {
 const slidesOf = (carousel) => {
 	const track = /** @type {HTMLElement} */ (carousel.querySelector(".carousel-track"));
 	const slides = [...track.children].map((s) => /** @type {HTMLElement} */ (s));
-	return { track, slides, at: Math.round(Math.abs(track.scrollLeft) / (track.clientWidth || 1)) };
+	// a fading carousel marks its slide (.is-current); one that slides goes by how far it has scrolled
+	const at = carousel.classList.contains("carousel-fade")
+		? Math.max(0, slides.findIndex((s) => s.classList.contains("is-current")))
+		: Math.round(Math.abs(track.scrollLeft) / (track.clientWidth || 1));
+	return { track, slides, at };
+};
+
+/** Shows slide `to` (counted round, so one past the last is the first) @param {Element} carousel @param {number} to */
+const goTo = (carousel, to) => {
+	const { track, slides } = slidesOf(carousel);
+	if (!slides.length) return;
+	const slide = slides[(to % slides.length + slides.length) % slides.length];
+	if (carousel.classList.contains("carousel-fade")) {
+		slides.forEach((s) => s.classList.toggle("is-current", s === slide));
+		carousel.querySelectorAll(".carousel-dot").forEach((dot, i) => dot.setAttribute("aria-current", String(slides[i] === slide)));
+	}
+	// counted from the first slide, so it also works right to left (where it goes below 0)
+	else track.scrollLeft = slide.offsetLeft - slides[0].offsetLeft;
+};
+
+/** @type {WeakMap<Element, number>} */
+const timers = new WeakMap();
+/** data-autoplay="ms" turns to the next slide every so often, counting again from a turn by hand
+ * @param {Element} carousel */
+const autoplay = (carousel) => {
+	clearInterval(timers.get(carousel));
+	const ms = Number(/** @type {HTMLElement} */ (carousel).dataset.autoplay);
+	if (ms > 0) timers.set(carousel, window.setInterval(() => goTo(carousel, slidesOf(carousel).at + 1), ms));
 };
 
 export function startCarousels() {
 	document.addEventListener("click", (e) => {
 		const button = hit(e, "[data-go]"), carousel = button?.closest(".carousel");
 		if (!button || !carousel) return;
-		const { track, slides, at } = slidesOf(carousel), go = button.dataset.go;
-		const to = go === "prev" ? at - 1 : go === "next" ? at + 1 : Number(go);
-		// counted from the first slide, so it also works right to left (where it goes below 0)
-		track.scrollLeft = slides[(to + slides.length) % slides.length].offsetLeft - slides[0].offsetLeft;
+		const { at } = slidesOf(carousel), go = button.dataset.go;
+		goTo(carousel, go === "prev" ? at - 1 : go === "next" ? at + 1 : Number(go));
+		autoplay(carousel);
 	});
 	document.addEventListener("scroll", (e) => {
 		if (!(e.target instanceof Element) || !e.target.matches(".carousel-track")) return;
@@ -100,6 +126,7 @@ export function startCarousels() {
 		const { at } = slidesOf(carousel);
 		carousel.querySelectorAll(".carousel-dot").forEach((dot, i) => dot.setAttribute("aria-current", String(i === at)));
 	}, { capture: true, passive: true });
+	document.querySelectorAll(".carousel[data-autoplay]").forEach(autoplay);
 }
 
 /** Marks the link (href="#id") of the section in view with aria-current @param {Element} nav */

@@ -121,6 +121,10 @@ html.has-dialog { overflow: hidden; }
 .carousel-bar { display: flex; align-items: center; justify-content: center; gap: var(--sp-2); margin-top: var(--sp-2); }
 .carousel-dot { width: 1.5rem; height: 1.5rem; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(circle, var(--border) .3125rem, transparent .375rem); }
 .carousel-dot[aria-current="true"] { background: radial-gradient(circle, var(--primary-text) .4375rem, transparent .5rem); }
+/* Fading: the slides lie on one another and the current one (.is-current) shows */
+.carousel-fade .carousel-track { display: grid; overflow: hidden; }
+.carousel-fade .carousel-track > * { grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity .6s ease-in-out, visibility 0s .6s; }
+.carousel-fade .carousel-track > .is-current { opacity: 1; visibility: visible; transition: opacity .6s ease-in-out; }
 
 .collapse:not(.is-open) { display: none; }
 

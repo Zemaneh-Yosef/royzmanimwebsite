@@ -4,7 +4,6 @@ permalink: /shul-wall/ish-matzliach-bk.html
 layout: nothing
 ---
 
-<link id="bs" href="/assets/libraries/bootstrap/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous"/>
 <link href="/assets/fonts/external-message/stylesheet.css" rel="stylesheet" />
 <link href="/assets/fonts/ish-matzliach-font/stylesheet.css" rel="stylesheet" />
 <link href="/assets/fonts/narkisim/stylesheet.css" rel="stylesheet" />
@@ -20,7 +19,7 @@ layout: nothing
 		background-image: url("/assets/images/shul-wall/ish-matzliach/bg.png");
 		background-size: cover;
         color: black;
-        font-family: 'TT Commons Pro', var(--bs-body-font-family);
+        font-family: 'TT Commons Pro', var(--font);
 		font-weight: 600;
 	}
 
@@ -185,24 +184,24 @@ layout: nothing
         font-weight: bold;
 	}
 
-    #dataGrid .card, #dataGrid .list-group-item {
+    #dataGrid .card, #dataGrid .list > * {
         border: none;
     }
 
-	#dataGrid .list-group-item {
-		--bs-list-group-item-padding-y: .25rem;
-		--bs-list-group-border-color: white;
-        --bs-list-group-bg: white;
-        --bs-list-group-color: black;
-		--bs-list-group-item-padding-x: 1.25rem;
+	#dataGrid .list > * {
+		--list-py: .25rem;
+		--list-border: white;
+        --list-bg: white;
+        --list-color: black;
+		--list-px: 1.25rem;
 	}
 
-	.list-group {
-		--bs-list-group-bg: transparent;
+	.list {
+		--list-bg: transparent;
 	}
 
 	.card {
-		--bs-card-bg: transparent;
+		--card-bg: transparent;
 	}
 
 	.timeDisplayWide.nextDay::before {
@@ -223,7 +222,7 @@ layout: nothing
 		font-size: 1.2rem;
     }
 
-	.carousel-item > img {
+	.carousel-track > * > img {
 		height: 65vh;
 		object-fit: contain;
 	}
@@ -258,8 +257,8 @@ layout: nothing
 	</div>
 	<div id="dataGrid">
 		<div>
-			<dl class="list-group list-group-flush lh-sm" data-zfFind="DafYomi">
-				<div class="list-group-item d-flex justify-content-between">
+			<dl class="list lh-sm" data-zfFind="DafYomi">
+				<div class="d-flex justify-content-between">
 					<dt class="langTV lang-he">תלמוד בבלי</dt>
 					<dt class="langTV lang-en">Talmud Bavli</dt>
 					<dd class="m-0" data-zfReplace="dafBavli"></dd>
@@ -267,29 +266,29 @@ layout: nothing
 			</dl>
 			<h1 class="text-center mb-0 pt-3" style="font-size: 2.75rem;">Weekday Schedule</h1>
 			<div class="card">
-				<zman-schedule class="list-group list-group-flush" id="weekday">
+				<zman-schedule class="list" id="weekday">
 				</zman-schedule>
 			</div>
 			<h1 class="text-center mb-0 pt-3" style="font-size: 2.75rem;">Hiloulot of...</h1>
 			<div class="card hiloulotCard">
 				<div class="marquee" style="height: 75px;">
-					<ul class="list-group list-group-flush marquee__content" data-fillText="There aren't any today" data-zfFind="hiloulah" data-zfIndex="en">
-						<li class="list-group-item">There aren't any today</li>
+					<ul class="list marquee__content" data-fillText="There aren't any today" data-zfFind="hiloulah" data-zfIndex="en">
+						<li>There aren't any today</li>
 					</ul>
-					<ul class="list-group list-group-flush marquee__content" data-fillText="There aren't any today" data-zfFind="hiloulah" data-zfIndex="en">
-						<li class="list-group-item">There aren't any today</li>
+					<ul class="list marquee__content" data-fillText="There aren't any today" data-zfFind="hiloulah" data-zfIndex="en">
+						<li>There aren't any today</li>
 					</ul>
 				</div>
 			</div>
 		</div>
-		<div id="ishMatzliachSlide" class="carousel slide" data-bs-ride="carousel">
-			<div class="carousel-inner">
+		<div id="ishMatzliachSlide" class="carousel" data-autoplay="5000">
+			<div class="carousel-track">
 			</div>
 		</div>
 		<div>
 			<h1 class="text-center" style="font-size: 4rem;">Shabbat Schedule</h1>
 			<div class="card" style="line-height: 1.25;">
-				<zman-schedule class="list-group list-group-flush" id="shabbat">
+				<zman-schedule class="list" id="shabbat">
 				</zman-schedule>
 			</div>
 		</div>
@@ -314,7 +313,7 @@ layout: nothing
 		const carousel = document.getElementById('ishMatzliachSlide');
 		carousel.firstElementChild.innerHTML = flyerURLs
 			.map((url, index) =>
-				`<div class="carousel-item ${index == 0 ? "active" : ''}"><img src="${url.replace('./', 'https://zemaneh-yosef.github.io/extras/')}" class="d-block w-100"></div>`)
+				`<div><img src="${url.replace('./', 'https://zemaneh-yosef.github.io/extras/')}" class="d-block w-100"></div>`)
 			.join('');
 	});
 </script>

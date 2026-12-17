@@ -1,6 +1,6 @@
 # Handoff: moving the site to its own UI library
 
-State on 2026-12-17, branch `ui-library` (from `main`, pushed to `origin`; everything below is pushed). Delete this file when the branch is merged.
+State on 2026-12-17 (shul-walls and printouts moved), branch `ui-library` (from `main`, pushed to `origin`; everything below is pushed). Delete this file when the branch is merged.
 
 ## Keep this file current (the user asked for this)
 
@@ -167,11 +167,45 @@ dark, phone and desktop, before going on; ask before every push.
 - [x] `_layouts/default.html` deleted at the user's request (2026-12-17); `_config.yml`'s default layout for `pages/`
   is now `site` (the flyers keep `flyer.html`). Built site identical before and after.
 - [x] Clean-up (2026-12-17): `pages/layout-preview.html` and `_includes/toasts/fail-toast-ui.html` deleted (nothing
-  used them); the credits dialog (`_includes/credits.md`) says Bootstrap is for the flyers, printouts and TVs and MDB
+  used them); the credits dialog (`_includes/credits.md`) says Bootstrap is for the flyers (since the walls and printouts moved: only the flyers) and MDB
   for the flyers, and no longer lists Material Web. Full build compared with `main` (which hasn't moved since the
   branch began): the flyers differ only in the polyfill check line and the credits text; the printouts and
   shul-walls only in the polyfill line; Hazon Yosef and the interactive pages as intended. The other script
   differences are this branch's own: the forecast fallback commits (`d1e3771`, `135ce86`) and the migration.
+- [ ] Shul-walls and printouts on the library (the user asked 2026-12-17: "Library, same looks" for the walls, and
+  move the printouts too), **waiting for the user's review**. Both use `_layouts/nothing.html`, which now loads the
+  library, `core.css` and the new `assets/css/plain.css` in place of Bootstrap Reboot, Bootstrap Icons and
+  `bootstrap.bundle.min.js`, and `siteLoad.js` in place of `docLoad.js`. The walls also loaded the whole
+  `bootstrap.min.css` themselves (`<link id="bs">`); those links are gone.
+  - `plain.css` is Bootstrap's look written as the library's tokens: white (Bootstrap's dark grey on a device set to
+    dark, as Reboot did), Bootstrap's font stack, heading sizes and margins, `--grow: 0` so the spacing tokens are
+    Bootstrap's spacers; the library's `.card`, `.card-head`, `.list` drawn as Bootstrap's card, card header and
+    flush list group, with knobs set on the card or list as Bootstrap's variables were (`--card-bg`, `--card-color`,
+    `--card-px`/`--card-py`, `--card-head-px`, `--list-bg`, `--list-color`, `--list-px`/`--list-py`,
+    `--list-border`, `--list-border-width`); a line under each row but the last, as Bootstrap drew it; and the few
+    helper classes the walls use that the library lacks (`d-flex`, `mb-0`, `mb-3`, `lh-sm`, `grid`/`g-col-1`...). A
+    `.card-body` is the padded part of a card.
+  - The walls (all 19), converted by a script: `list-group list-group-flush` → `list` (rows lose `list-group-item`),
+    `card-header` → `card-head`, the carousels are the library's (`carousel-track`, `data-autoplay`), Bootstrap's
+    variables renamed (`--bs-body-color` → `--text`, `--bs-body-font-family` → `--font`, `--bs-columns` → `--columns`…),
+    selectors in their `<style>` renamed to match. `assets/js/shul-wall/limud.js` and `zman-schedule.js` no longer
+    add `list-group-item`. `assets/css/shul-wall/vertical-carousel.css` deleted (nothing loaded it).
+  - The printouts: `--bs-body-font-family` → `--font`, `--bs-body-font-weight` → `font-weight` on `body`;
+    `assets/js/print/monthly/export.js` pins the library's colour tokens in place of Bootstrap's.
+  - Library additions: `data-autoplay="ms"` on a `.carousel` turns it by itself (counting again after a turn by
+    hand), and `.carousel-fade` (slides on one another, the current one `.is-current`); icons `clock-history`,
+    `envelope-at-fill`, `music-note-beamed`, `sunrise-fill`, `telephone-fill`, `trash-fill`.
+  - Checked by pixels, old build against new, 1920x1080, each wall shot old, new and old again (what differs between
+    the two old shots is the clock, so ignored): 11 walls identical; on the other 8 the only differences are
+    1-pixel antialiasing at the edges of the carousel's image, and one letter of SBM LA's curved Hebrew date. Flyer
+    images mocked (the host is blocked here). Carousels: turn at 10s (5s where the old page had no interval; old
+    Bootstrap turned first at 5s on every wall, then at the slide's interval), loop round, and fade on Charm Circle
+    and Ohr HaTorah. Printouts: PDFs of 11 printouts (English, one in Hebrew), current month, Brooklyn: every page
+    pixel-identical, but `weekly-json-multi`'s hiloulot pages, which are chosen at random (with a fixed seed
+    `weekly-url-params` came out identical, so the layout is the same). Not checked: walls on a device set to dark,
+    walls in Hebrew right to left, real TVs, printing from a real browser dialog.
+  - Seen, not ours: `ohel-michael-adj` throws (`insertAdjacentHTML` of null) and `ohel-michael-schedule` fails a
+    fetch, on the old build as well.
 - [ ] **Left: the user's review** of the simpler pages, Handasi and Hazon Yosef, then the merge into `main` (the user's
   decision; the live site changes then).
 
@@ -186,7 +220,8 @@ dark, phone and desktop, before going on; ask before every push.
 
 - The library is built (`scripts/ui/`, outputs in `assets/libraries/ui/`) and every component is on `/ui-sample`.
 - **Pages on the new layout:** `/` (its own layout, `home.html`), `/calendar`, `/parasha-kiddush`, `/404`, `/offline`,
-  `/shaul-niyazov`, `/FAQ`, `/sunrise-test`, `/horizon-3d`, `/handasi-hazeman`, `/hazon-yosef-calendar` (awaiting review). `default.html` and
+  `/shaul-niyazov`, `/FAQ`, `/sunrise-test`, `/horizon-3d`, `/handasi-hazeman`, `/hazon-yosef-calendar` (awaiting review);
+  the shul-walls and printouts are on the library through `nothing.html` (awaiting review). Only the flyers use Bootstrap. `default.html` and
   `/layout-preview` are deleted.
 - `/applecal` was deleted at the user's request, with no redirect.
 
@@ -219,9 +254,9 @@ everywhere; themes are variables, never a branch on the theme's name.
 ## Decisions made
 
 - **Scope:** the interactive site (home, calendar, FAQ, Handasi, 3D horizon, offline, …) and, since 2026-12-17,
-  Hazon Yosef (one UI library only). Flyers, shul-walls and
-  printouts keep their old files and look, so Bootstrap stays in the repository for them. Flyers also use
-  `_layouts/default.html` (the default in `_config.yml`), so give them a frozen copy of it before changing it.
+  Hazon Yosef (one UI library only), and since 2026-12-17 the shul-walls and printouts too, on the library with the
+  look they have ("Library, same looks"; `assets/css/plain.css`). Only the flyers keep their old files and look
+  (`_layouts/flyer.html`), so Bootstrap and MDB stay in the repository for them alone.
 - **Layout: keep everything where it is today, only restyle it.** In particular:
   - Navigation stays as is: slim/wide sidebar with saved places on desktop, top bar with a menu button on small
     screens, the ZY logo on its leaf background (`icon-bg`).
@@ -287,7 +322,8 @@ everywhere; themes are variables, never a branch on the theme's name.
 2. Calendar: done (`/calendar` on the library).
 3. Home: done (`/` on the library, `_layouts/home.html`).
 4. The simpler pages and Handasi: done, awaiting review.
-5. Clean-up: done (2026-12-17). Left: the user's review, then the merge.
+5. Clean-up: done (2026-12-17).
+6. Shul-walls and printouts: done, awaiting review. Left: the user's review, then the merge.
 
 Watch for:
 

@@ -1,0 +1,121 @@
+/*
+ * The printouts and the shul-walls (layout "nothing"), on the site's UI library with the look they were made with:
+ * Bootstrap's. Loaded after the library, so these win over its base. The values are Bootstrap 5.3's, written as the
+ * library's tokens where it has one.
+ *
+ * - Sizes don't grow with the screen (a wall is a TV, a printout a sheet): with --grow at 0 the spacing tokens are
+ *   Bootstrap's spacers (--sp-1 .25rem, --sp-2 .5rem, --sp-5 1rem, --sp-6 1.5rem) and --pad its card padding.
+ * - White, or Bootstrap's dark grey on a device set to dark, as before (the print scripts keep a printout light).
+ */
+:root, :root[data-theme] {
+	--grow: 0rem;
+	--font: var(--font-sans);
+	--font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", "Liberation Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+	--bg: #fff; --panel: #fff; --text: #212529; --muted: rgba(33, 37, 41, .75);
+	--border: #dee2e6; --card-border: rgba(0, 0, 0, .175);
+	--link: #0d6efd;
+	--r-l: .375rem; /* cards */
+	--shadow-1: none;
+	color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+	:root, :root[data-theme] {
+		--bg: #212529; --panel: #212529; --text: #dee2e6; --muted: rgba(222, 226, 230, .75);
+		--border: #495057; --card-border: rgba(255, 255, 255, .15);
+		--link: #6ea8fe;
+		color-scheme: dark;
+	}
+}
+html { font-size: 100%; }
+@media (prefers-reduced-motion: no-preference) { :root { scroll-behavior: smooth; } }
+
+/* Bootstrap Reboot, where the library's base differs */
+h1, h2, h3, h4, h5, h6 { font-weight: 500; }
+h1 { font-size: calc(1.375rem + 1.5vw); }
+h2 { font-size: calc(1.325rem + .9vw); }
+h3 { font-size: calc(1.3rem + .6vw); }
+h4, legend { font-size: calc(1.275rem + .3vw); }
+@media (min-width: 75em) {
+	h1 { font-size: 2.5rem; }
+	h2 { font-size: 2rem; }
+	h3 { font-size: 1.75rem; }
+	h4, legend { font-size: 1.5rem; }
+}
+h5 { font-size: 1.25rem; }
+h6 { font-size: 1rem; }
+p, dl, ol, ul, blockquote, figure, address { margin-top: 0; margin-bottom: var(--sp-5); }
+ol, ul { padding-inline-start: 2rem; }
+dt { font-weight: 700; }
+dd { margin-bottom: var(--sp-2); margin-inline-start: 0; }
+b, strong { font-weight: bolder; }
+small { font-size: .875em; }
+sub, sup { position: relative; font-size: .75em; vertical-align: baseline; }
+sub { bottom: -.25em; }
+sup { top: -.5em; }
+a { color: var(--link); text-decoration: underline; }
+a:not([href]):not([class]) { color: inherit; text-decoration: none; }
+hr { margin: var(--sp-5) 0; color: inherit; border-top: var(--line) solid; opacity: .25; }
+table { caption-side: bottom; }
+th { text-align: inherit; text-align: -webkit-match-parent; }
+tbody, td, tfoot, th, thead, tr { border-color: inherit; border-style: solid; border-width: 0; }
+label { display: inline-block; }
+button { border-radius: 0; }
+button, input, optgroup, select, textarea { line-height: inherit; }
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+legend { float: left; width: 100%; padding: 0; margin-bottom: var(--sp-2); line-height: inherit; }
+legend + * { clear: left; }
+
+/* The library's card and list, drawn as Bootstrap's: a card is a column, its edge a translucent line, and each list
+   row has the page's background. Their knobs are set on the card or list itself (or a row), as Bootstrap's were:
+   --card-bg, --card-color, --card-px/--card-py (the padded part), --card-head-px; --list-bg, --list-color,
+   --list-px/--list-py, --list-border, --list-border-width. */
+.card {
+	--card-bg: var(--panel); --card-color: ; --card-px: var(--pad); --card-py: var(--pad); --card-head-px: var(--sp-5);
+	position: relative; display: flex; flex-direction: column; min-width: 0; padding: 0; overflow: visible;
+	border-color: var(--card-border); background-color: var(--card-bg); color: var(--text); overflow-wrap: break-word;
+}
+/* a flush card's title (the library's .card-head) and padded part, as Bootstrap's .card-header and .card-body */
+.card-head { margin-bottom: 0; padding: var(--sp-2) var(--card-head-px); border-bottom-color: var(--card-border); background-color: rgba(33, 37, 41, .03); color: var(--card-color); font-size: inherit; font-weight: inherit; }
+.card-head:first-child { border-radius: calc(var(--r-l) - var(--line)) calc(var(--r-l) - var(--line)) 0 0; }
+.card-body { flex: 1 1 auto; padding: var(--card-py) var(--card-px); color: var(--card-color); }
+.list {
+	--list-bg: var(--bg); --list-color: var(--text); --list-px: var(--sp-5); --list-py: var(--sp-2);
+	--list-border: var(--border); --list-border-width: var(--line);
+}
+.list > * { position: relative; padding: var(--list-py) var(--list-px); background-color: var(--list-bg); color: var(--list-color); }
+/* a line under each row but the last, as Bootstrap drew it: a hidden last row leaves the line above it */
+.list > * + * { border-top: 0; }
+.list > * { border-bottom: var(--list-border-width) solid var(--list-border); }
+.list > :last-child { border-bottom-width: 0; }
+.list > :first-child { border-start-start-radius: inherit; border-start-end-radius: inherit; }
+.list > :last-child { border-end-start-radius: inherit; border-end-end-radius: inherit; }
+.card > .list:first-child { border-start-start-radius: calc(var(--r-l) - var(--line)); border-start-end-radius: calc(var(--r-l) - var(--line)); }
+.card > .list:last-child { border-end-start-radius: calc(var(--r-l) - var(--line)); border-end-end-radius: calc(var(--r-l) - var(--line)); }
+.carousel-track { border-radius: 0; }
+/* headings take --heading-color where a page sets one */
+h1, h2, h3, h4, h5, h6 { color: var(--heading-color, inherit); }
+body { font-size: var(--body-size, var(--fs-m)); }
+
+/* The few helpers the walls and printouts use that the library doesn't have, at Bootstrap's values */
+.d-block { display: block !important; }
+.d-flex { display: flex !important; }
+.h-100 { height: 100% !important; }
+.m-0 { margin: 0 !important; }
+.mb-0 { margin-bottom: 0 !important; }
+.lh-1 { line-height: 1 !important; }
+.lh-sm { line-height: 1.25 !important; }
+.list-unstyled { padding-inline-start: 0; list-style: none; }
+.fw-bold { font-weight: 700 !important; }
+.my-1 { margin-top: var(--sp-1) !important; margin-bottom: var(--sp-1) !important; }
+.mb-2 { margin-bottom: var(--sp-2) !important; }
+.mt-2 { margin-top: var(--sp-2) !important; }
+.mb-3 { margin-bottom: var(--sp-5) !important; }
+.mt-3 { margin-top: var(--sp-5) !important; }
+.pt-3 { padding-top: var(--sp-5) !important; }
+.pb-0 { padding-bottom: 0 !important; }
+@media (min-width: 62em) { .mt-lg-0 { margin-top: 0 !important; } }
+.border { border: var(--line) solid var(--border) !important; }
+.bg-white { background-color: #fff !important; }
+/* a grid of --columns equal columns (12 unless set), --rows rows and a --gap */
+.grid { display: grid; grid-template-rows: repeat(var(--rows, 1), 1fr); grid-template-columns: repeat(var(--columns, 12), 1fr); gap: var(--gap, var(--sp-6)); }
+.g-col-1 { grid-column: auto / span 1; }

@@ -10,10 +10,12 @@
 		<meta name="description" content="The online Zemanim (Halachic Times) calendar according to Rabbi Ovadiah Yosef Zt'l for everywhere in the world." />
 		<meta name="keywords" content="Shema, Amidah, Hatzot, Midday, Plag, Mincha, Misheyakir, Alot Hashachar, Maran, Shulchan Aruch, Ben Ish Hai, Ohr Letzion, Rambam, Maimonides, Rabbi, Ovadia, Ovadiah, Yosef, Calendar, Zmanim, Daven, Davening, Zemaneh, Zemanim, זמנים, זמני, יוסף" />
 
+		{% comment %} The printouts and the shul-walls: the site's UI library, with Bootstrap's look (plain.css) {% endcomment %}
+		<link rel="stylesheet" href="/assets/libraries/ui/ui.css" />
 		<link rel="stylesheet" href="/assets/css/core.css" />
-		<link id="bsr" rel="stylesheet" href="/assets/libraries/bootstrap/css/bootstrap-reboot.min.css">
-		<link rel="stylesheet" href="/assets/libraries/bsicon/bootstrap-icons.min.css">
+		<link rel="stylesheet" href="/assets/css/plain.css" />
 		<link href="/favicon.ico" rel="icon" type="image/x-icon" />
+		<script type="module" src="/assets/libraries/ui/ui.js"></script>
 {% include pwa.html %}
 	</head>
 	<body>
@@ -22,7 +24,6 @@
 		<script src="/assets/libraries/supValuesOf.js"></script>
 		<script src="/assets/js/settings/docLoadBlock.js"></script>
 		<div>{{ content }}</div>
-		<script src="/assets/js/settings/docLoad.js" type="module"></script>
-		<script src="/assets/libraries/bootstrap/js/bootstrap.bundle.min.js"></script>
+		<script src="/assets/js/settings/siteLoad.js" type="module"></script>
 	</body>
 </html>

@@ -42,7 +42,6 @@ for (let leilouNishmatList of document.querySelectorAll('[data-zfFind="hiloulah"
 	const hLang = leilouNishmatList.getAttribute('data-zfIndex')
 	if (!leilouNishmat[hLang].length) {
 		const li = document.createElement('li');
-		li.classList.add('list-group-item');
 		li.appendChild(document.createTextNode(leilouNishmatList.getAttribute('data-fillText')));
 		leilouNishmatList.appendChild(li);
 
@@ -51,7 +50,6 @@ for (let leilouNishmatList of document.querySelectorAll('[data-zfFind="hiloulah"
 
 	for (const neshama of leilouNishmat[hLang]) {
 		const li = document.createElement('li');
-		li.classList.add('list-group-item');
 		li.appendChild(document.createTextNode(neshama.name))
 
 		leilouNishmatList.appendChild(li);
