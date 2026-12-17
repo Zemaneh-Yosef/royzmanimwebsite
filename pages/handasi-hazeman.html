@@ -241,52 +241,38 @@ upNextText, subShita, data-subZmanId, the ids) are the old page's: ui/zmanim-lis
 					{% endfor %}
 				</div>
 				</div>
-				<div class="card card-flush">
-					<div class="card-head">
-						<h3>
+				<!-- the seasonal hours: one line under the times, each name opening a popover that explains it -->
+				<div class="seasonalHours" data-zfFind="shaahZmanit">
+					<p class="seasonalHour">
+						<button type="button" class="seasonalName" data-popover="#graHourPop" aria-haspopup="dialog">
+							<i class="bi bi-info-circle-fill" aria-hidden="true"></i>
 							<span class="lang lang-he">שעה זמנית</span>
 							<span class="lang lang-he-Latn">Sha'ah Zmanith</span>
-							<span class="lang lang-en">Seasonal Hour</span>
-						</h3>
-					</div>
-					<dl class="list list-split" data-zfFind="shaahZmanit">
-						<div>
-							<dt class="lang lang-he">
-								גר"א (װילנער גאון)<br>
-								<small>מהנץ החמה עד שקיעה</small>
-							</dt>
-							<dt class="lang lang-he-Latn">
-								GR"A (Vilna Gaon)<br>
-								<small>From Hanetz until Sheqi'a</small>
-							</dt>
-							<dt class="lang lang-en">
-								GR"A (Vilna Gaon)<br>
-								<small>From sunrise until sunset</small>
-							</dt>
-							<dd data-zfReplace="graShaahZmanit"></dd>
-						</div>
-						<div>
-							<dt class="lang lang-he">
-								מג"א (מגן אברהם)<br>
-								<small>
-									מעלות השחר עד צאת הכוכבים (16.04°)
-								</small>
-							</dt>
-							<dt class="lang lang-he-Latn">
-								MG"A (Maghen Avraham)<br>
-								<small>
-									From Alot Hashahar until Tzet Ha'Kokhavim (16.04°)
-								</small>
-							</dt>
-							<dt class="lang lang-en">
-								MG"A (Maghen Avraham)<br>
-								<small>
-									From Dawn until Nightfall (16.04°)
-								</small>
-							</dt>
-							<dd data-zfReplace="mgaShaahZmanit"></dd>
-						</div>
-					</dl>
+							<span class="lang lang-en">Seasonal Hour</span></button>:
+						<span data-zfReplace="graShaahZmanit"></span>
+					</p>
+					<p class="seasonalHour seasonalExtended">
+						<button type="button" class="seasonalName" data-popover="#mgaHourPop" aria-haspopup="dialog">
+							<i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+							<span class="lang lang-he">שעה זמנית מורחבת</span>
+							<span class="lang lang-he-Latn">Extended Sha'ah Zmanith</span>
+							<span class="lang lang-en">Extended Seasonal Hours</span></button>:
+						<span data-zfReplace="mgaShaahZmanit"></span>
+					</p>
+				</div>
+				<div class="menu popover" id="graHourPop" role="dialog" aria-label="Seasonal Hour" hidden>
+					<p>
+						<span class="lang lang-he">שנים עשר חלקי היום, מהנץ החמה עד השקיעה, כשיטת הגר"א ועוד.</span>
+						<span class="lang lang-he-Latn">A twelfth of the day, from Hanetz until Sheqi'a, as per the GR"A (Vilna Gaon) and others.</span>
+						<span class="lang lang-en">A twelfth of the day, from sunrise until sunset, as per the Vilna Gaon and others.</span>
+					</p>
+				</div>
+				<div class="menu popover" id="mgaHourPop" role="dialog" aria-label="Extended Seasonal Hours" hidden>
+					<p>
+						<span class="lang lang-he">שנים עשר חלקי היום, מעלות השחר עד צאת הכוכבים (16.04°), כשיטת המגן אברהם.</span>
+						<span class="lang lang-he-Latn">A twelfth of the day, from Alot Hashahar until Tzet Ha'Kokhavim (16.04°), as per the MG"A (Maghen Avraham).</span>
+						<span class="lang lang-en">A twelfth of the day, from dawn until nightfall (16.04°), as per the Maghen Avraham.</span>
+					</p>
 				</div>
 			</div>
 			<div id="limud-tab-pane" role="tabpanel" aria-labelledby="limud-tab" tabindex="0" hidden>
@@ -332,18 +318,6 @@ upNextText, subShita, data-subZmanId, the ids) are the old page's: ui/zmanim-lis
 	</div>
 	<div id="levana" data-zfFind="LevanaCard">
 		<div class="card card-flush" style="display: none;">
-			<div class="card-head text-center">
-				<h3>
-					<span class="lang lang-he">ברכת הלבנה - חודש <span data-zfReplace="levanaMonth-he"></span></span>
-					<span class="lang lang-he-Latn">Birkath Ha'Levana - Ḥodesh <span data-zfReplace="levanaMonth-he-Latn"></span></span>
-					<span class="lang lang-en">Blessing of the Moon - Month of <span data-zfReplace="levanaMonth-en"></span></span>
-				</h3>
-				<small class="levanaMolad">
-					<span class="lang lang-he">מולד</span>
-					<span class="lang lang-he-Latn">Molad</span>
-					<span class="lang lang-en">Molad</span>: <span data-zfReplace="levanaMolad"></span>
-				</small>
-			</div>
 			<div class="levanaBody">
 				<div class="levanaMoon">
 					<div class="levanaTonight" data-zfFind="levanaTonight">
@@ -440,46 +414,65 @@ upNextText, subShita, data-subZmanId, the ids) are the old page's: ui/zmanim-lis
 						</div>
 					</div>
 				</div>
-				<ul class="list levanaTimesList" data-zfFind="levanaTimes">
-					<li data-zfFind="levanaRowEnd">
-						<span class="levanaLabel">
-							<span class="lang lang-he">סוף</span>
-							<span class="lang lang-he-Latn">End</span>
-							<span class="lang lang-en">End</span>
-						</span>
-						<span class="levanaValue" data-zfFind="levanaEndValue"><span data-zfReplace="levanaEnd"></span> <s class="levanaStruck small">(<span data-zfReplace="levanaEndStretch"></span>)</s></span>
-					</li>
-					<li class="levanaRec" data-zfFind="levanaRowStrict">
-						<span class="levanaLabel">
-							<span data-levanaKind="strict">
-								<span class="lang lang-he">סוף לחומרא</span>
-								<span class="lang lang-he-Latn">Strict</span>
-								<span class="lang lang-en">Strict</span>
-							</span>
-							<span data-levanaKind="rema">
-								<span class="lang lang-he">סוף לרמ״א</span>
-								<span class="lang lang-he-Latn">Rema</span>
-								<span class="lang lang-en">Rema</span>
-							</span>
-						</span>
-						<span class="levanaValue" data-zfFind="levanaStrictValue" data-zfReplace="levanaStrict"></span>
-					</li>
-					<li data-zfFind="levanaRowEarly" style="display: none;">
-						<span class="levanaLabel">
-							<span data-levanaEarly="shabbat">
-								<span class="lang lang-he">סוף מוקדם (מפני שבת)</span>
-								<span class="lang lang-he-Latn">Early End (Shabbat)</span>
-								<span class="lang lang-en">Early End (Shabbat)</span>
-							</span>
-							<span data-levanaEarly="yomtov">
-								<span class="lang lang-he">סוף מוקדם (מפני יום טוב)</span>
-								<span class="lang lang-he-Latn">Early End (Yom Tov)</span>
-								<span class="lang lang-en">Early End (Yom Tov)</span>
-							</span>
-						</span>
-						<span class="levanaValue"><span data-zfReplace="levanaEarlyEnd"></span> <s class="levanaStruck small">(<span data-zfReplace="levanaEarlyStretch"></span>)</s></span>
-					</li>
-				</ul>
+				<!-- the title opens the end rows; levanaWeb.js opens it from the last night before the strict end -->
+				<details class="fold levanaFold" data-zfFind="levanaFold">
+					<summary class="card-head">
+						<div class="levanaTitle">
+							<h3>
+								<span class="lang lang-he">ברכת הלבנה - חודש <span data-zfReplace="levanaMonth-he"></span></span>
+								<span class="lang lang-he-Latn">Birkath Ha'Levana - Ḥodesh <span data-zfReplace="levanaMonth-he-Latn"></span></span>
+								<span class="lang lang-en">Blessing of the Moon - Month of <span data-zfReplace="levanaMonth-en"></span></span>
+							</h3>
+							<small class="levanaMolad">
+								<span class="lang lang-he">מולד</span>
+								<span class="lang lang-he-Latn">Molad</span>
+								<span class="lang lang-en">Molad</span>: <span data-zfReplace="levanaMolad"></span>
+							</small>
+						</div>
+					</summary>
+					<div class="fold-body">
+						<ul class="list levanaTimesList" data-zfFind="levanaTimes">
+							<li data-zfFind="levanaRowEnd">
+								<span class="levanaLabel">
+									<span class="lang lang-he">סוף</span>
+									<span class="lang lang-he-Latn">End</span>
+									<span class="lang lang-en">End</span>
+								</span>
+								<span class="levanaValue" data-zfFind="levanaEndValue"><span data-zfReplace="levanaEnd"></span> <s class="levanaStruck small">(<span data-zfReplace="levanaEndStretch"></span>)</s></span>
+							</li>
+							<li class="levanaRec" data-zfFind="levanaRowStrict">
+								<span class="levanaLabel">
+									<span data-levanaKind="strict">
+										<span class="lang lang-he">סוף לחומרא</span>
+										<span class="lang lang-he-Latn">Strict</span>
+										<span class="lang lang-en">Strict</span>
+									</span>
+									<span data-levanaKind="rema">
+										<span class="lang lang-he">סוף לרמ״א</span>
+										<span class="lang lang-he-Latn">Rema</span>
+										<span class="lang lang-en">Rema</span>
+									</span>
+								</span>
+								<span class="levanaValue" data-zfFind="levanaStrictValue" data-zfReplace="levanaStrict"></span>
+							</li>
+							<li data-zfFind="levanaRowEarly" style="display: none;">
+								<span class="levanaLabel">
+									<span data-levanaEarly="shabbat">
+										<span class="lang lang-he">סוף מוקדם (מפני שבת)</span>
+										<span class="lang lang-he-Latn">Early End (Shabbat)</span>
+										<span class="lang lang-en">Early End (Shabbat)</span>
+									</span>
+									<span data-levanaEarly="yomtov">
+										<span class="lang lang-he">סוף מוקדם (מפני יום טוב)</span>
+										<span class="lang lang-he-Latn">Early End (Yom Tov)</span>
+										<span class="lang lang-en">Early End (Yom Tov)</span>
+									</span>
+								</span>
+								<span class="levanaValue"><span data-zfReplace="levanaEarlyEnd"></span> <s class="levanaStruck small">(<span data-zfReplace="levanaEarlyStretch"></span>)</s></span>
+							</li>
+						</ul>
+					</div>
+				</details>
 			</div>
 		</div>
 	</div>

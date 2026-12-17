@@ -57,6 +57,30 @@ export default class zmanimListUpdater extends ZmanimList {
 
 		document.addEventListener('zmanimsettingchange', (/** @type {any} */ e) => this.settingChanged(e.detail.key));
 
+		/** Each row's times as shown, for folding today's earlier times @type {WeakMap<HTMLElement, Temporal.ZonedDateTime[]>} */
+		this._rowTimes = new WeakMap();
+		/** The day whose earlier times the visitor opened: they stay open that day */
+		this._pastOpenedOn = '';
+		// a tap on the faded row opens the earlier times instead of the row's own description
+		document.addEventListener('click', (e) => {
+			const summary = e.target instanceof Element ? e.target.closest('.foldingPast > .pastPeek > summary') : null;
+			if (!summary) return;
+			e.preventDefault();
+			this._pastOpenedOn = this.jCal.getDate().withCalendar('iso8601').toString();
+			this.foldPastTimes();
+		});
+		// the narrow and the wide rows differ (a row per opinion, or side by side): fold again when the list switches
+		if ('ResizeObserver' in window) {
+			let wide = new Map();
+			const observer = new ResizeObserver((entries) => {
+				for (const entry of entries) {
+					const now = entry.target.querySelector('.only-wide')?.getBoundingClientRect().height > 0;
+					if (wide.get(entry.target) !== now) { wide.set(entry.target, now); if (this.zmanCalc) this.foldPastTimes(); }
+				}
+			});
+			queryAllElements('[data-zfFind="calendarFormatter"]').forEach((list) => observer.observe(list));
+		}
+
 		/** The location modal: direction & map, technical details, editing */
 		this.locationModalUI = new LocationModal(this);
 
@@ -125,6 +149,11 @@ export default class zmanimListUpdater extends ZmanimList {
 			this.resetCalendar();
 			return;
 		}
+		if (key == 'foldPastTimes') {
+			this._pastOpenedOn = '';
+			this.foldPastTimes();
+			return;
+		}
 		this.dtF = this.timeFormat();
 		this._updateLocationDisplay();
 		this.lastData = {};
@@ -151,6 +180,7 @@ export default class zmanimListUpdater extends ZmanimList {
 	 * @param {import("../ui/zmanim-list.js").ZmanInfo} [info]
 	 */
 	rowRendered(timeSlot, zmanId, info) {
+		this._rowTimes.set(timeSlot, info?.zDTObj ? [info.zDTObj] : []);
 		if (info && (zmanId == 'sunrise' || zmanId == 'sunset'))
 			renderSolarIcons(timeSlot, zmanId, info.solar);
 
@@ -172,6 +202,64 @@ export default class zmanimListUpdater extends ZmanimList {
 			title: plainText(zman.title[language] || this.zmanimList[zmanId].title[language]),
 			timeText: zman.zDTObj.toLocaleString(...zman.dtF)
 		})));
+	}
+
+	listChanged() {
+		// a row of several opinions: the times of those shown (each has its "up next" marker)
+		for (const [upNextElem, , info] of this._upNextMarks) {
+			const row = upNextElem.closest('[data-zmanid]');
+			if (!(row instanceof HTMLElement) || !(info.display > 0) || !info.zDTObj) continue;
+			const times = this._rowTimes.get(row);
+			if (times && !times.some((t) => t.equals(info.zDTObj))) times.push(info.zDTObj);
+		}
+		this.foldPastTimes();
+	}
+
+	/**
+	 * Today's morning times that have passed (up to and including midday) fold away under the last of them,
+	 * which fades into the page with "Earlier times (n)" on it; a tap opens them for the day. A row of two
+	 * opinions folds once both have passed. Off in the settings, on another day, or with fewer than two to fold:
+	 * every row shows.
+	 */
+	foldPastTimes() {
+		const day = this.jCal.getDate().withCalendar('iso8601');
+		const today = Temporal.Now.plainDateISO(this.geoLocation.getTimeZone());
+		const on = settings.foldPastTimes() && day.equals(today) && this._pastOpenedOn !== day.toString();
+		const now = Temporal.Now.instant();
+
+		for (const list of queryAllElements('[data-zfFind="calendarFormatter"]')) {
+			list.classList.remove('foldingPast');
+			for (const row of list.querySelectorAll('.pastHidden, .pastPeek'))
+				row.classList.remove('pastHidden', 'pastPeek');
+			list.querySelector('.pastLabel')?.remove();
+			if (!on) continue;
+
+			const rows = [...list.children].filter((row) => row instanceof HTMLElement && row.hasAttribute('data-zmanid'));
+			const midday = rows.map((row) => row.getAttribute('data-zmanid') == 'hatzoth' && this._rowTimes.get(row)?.[0]).find(Boolean);
+			if (!midday) continue;
+			const done = (/** @type {Temporal.ZonedDateTime} */ t) =>
+				Temporal.Instant.compare(t.toInstant(), now) <= 0 && Temporal.ZonedDateTime.compare(t, midday) <= 0;
+
+			/** @type {HTMLElement[]} */
+			const past = [];
+			for (const row of rows) {
+				if (getComputedStyle(row).display == 'none') continue;
+				const times = this._rowTimes.get(row);
+				if (!times?.length || !times.every(done)) break;
+				past.push(row);
+			}
+			if (past.length < 2) continue;
+
+			list.classList.add('foldingPast');
+			past.forEach((row, i) => row.classList.add(i == past.length - 1 ? 'pastPeek' : 'pastHidden'));
+			const label = document.createElement('span');
+			label.className = 'pastLabel';
+			label.innerHTML = '<i class="bi bi-chevron-up" aria-hidden="true"></i> '
+				+ `<span class="lang lang-he">זמנים שעברו (${past.length})</span>`
+				+ `<span class="lang lang-he-Latn">Earlier times (${past.length})</span>`
+				+ `<span class="lang lang-en">Earlier times (${past.length})</span>`;
+			past[past.length - 1].querySelector('summary')?.append(label);
+		}
 	}
 
 	// ─── Location Modal ───────────────────────────────────────────────────────

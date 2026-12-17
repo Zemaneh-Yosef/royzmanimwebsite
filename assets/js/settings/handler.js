@@ -29,6 +29,8 @@ window.customTZAlert = false;
 
 const settings = Object.freeze({
 	seconds: () => settingsURLOverride("seconds") == "true",
+	/** today's morning times that have passed fold away under the last of them (calendar.js foldPastTimes); on unless turned off */
+	foldPastTimes: () => settingsURLOverride("foldPastTimes") != "false",
 	/** @return {'h11'|'h12'|'h23'} */
 	timeFormat: function () {
 		if (settingsURLOverride("timeFormat") == 'h24')
@@ -189,7 +191,7 @@ function saveSetting(key, value) {
 /**
  * Tell the page a setting was changed (by the visitor, after it is saved): the page decides what to redraw.
  * Pages showing a fixed calendar (Hazon Yosef) simply don't listen.
- * @param {"zmanimLanguage" | "timeFormat" | "seconds" | "useElevation"} key
+ * @param {"zmanimLanguage" | "timeFormat" | "seconds" | "useElevation" | "foldPastTimes"} key
  */
 function announceSettingChange(key) {
 	document.dispatchEvent(new CustomEvent("zmanimsettingchange", { detail: { key } }));

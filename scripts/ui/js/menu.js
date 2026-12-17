@@ -1,5 +1,8 @@
 // @ts-check
 // A menu: <button data-menu="#m">…</button><div class="menu" id="m" hidden><button class="menu-item">…
+// A popover, a menu holding text and links: <button data-popover="#p" aria-label="…">…</button>
+//   <div class="menu popover" id="p" role="dialog" hidden><p>…</p><a href="#" data-dialog="#more">…</a></div>
+//   a link or button in it closes it as it does its own work
 // Suggestions under a search box: new Suggest(input, menu, { onPick })
 import { emit, focusable, hit, place, target } from "./util.js";
 
@@ -19,9 +22,11 @@ export function closeMenu(refocus = false) {
 
 /** @param {HTMLElement} trigger */
 function openMenu(trigger) {
-	const menu = target(trigger, "data-menu");
+	const menu = target(trigger, trigger.hasAttribute("data-popover") ? "data-popover" : "data-menu");
 	if (!menu) return;
 	closeMenu();
+	// a popover sits in the page's text, where a container (container-type) would hold it in place
+	if (menu.classList.contains("popover") && menu.parentElement !== document.body) document.body.append(menu);
 	current = { menu, trigger };
 	menu.hidden = false;
 	trigger.setAttribute("aria-expanded", "true");
@@ -32,11 +37,11 @@ function openMenu(trigger) {
 
 export function startMenus() {
 	document.addEventListener("click", (e) => {
-		const trigger = hit(e, "[data-menu]");
+		const trigger = hit(e, "[data-menu], [data-popover]");
 		if (trigger) {
 			e.preventDefault();
 			current?.trigger === trigger ? closeMenu() : openMenu(trigger);
-		} else if (current && (hit(e, ".menu-item") || !current.menu.contains(/** @type {Node} */ (e.target)))) closeMenu();
+		} else if (current && (hit(e, ".menu-item, .popover a, .popover button") || !current.menu.contains(/** @type {Node} */ (e.target)))) closeMenu();
 	});
 	document.addEventListener("keydown", (e) => {
 		if (!current) return;

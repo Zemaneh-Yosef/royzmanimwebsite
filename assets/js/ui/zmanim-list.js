@@ -201,6 +201,9 @@ export default class ZmanimList {
 	// eslint-disable-next-line no-unused-vars
 	upcomingRows(rows) {}
 
+	/** The rows were filled in again, or a zman passed (the "up next" marker moved) */
+	listChanged() {}
+
 	/**
 	 * Whether a row gets the "up next" marker
 	 * @param {string} zmanId @param {ZmanInfo} info
@@ -586,6 +589,7 @@ export default class ZmanimList {
 			}
 			calendarContainer.classList.remove("loading");
 		}
+		this.listChanged();
 	}
 
 	// ─── Next Upcoming Zman ───────────────────────────────────────────────────
@@ -648,6 +652,7 @@ export default class ZmanimList {
 
 		for (const [upNextElem, zmanId, info] of this._upNextMarks)
 			this._showUpNext(upNextElem, zmanId, info);
+		this.listChanged();
 	}
 
 	/** @param {HTMLElement} upNextElem @param {string} zmanId @param {ZmanInfo} info */

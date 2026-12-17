@@ -41,6 +41,16 @@ export function setUpSettingsDialog() {
 		}
 	}
 
+	if (document.getElementById('foldPastToggle')) {
+		const fold = settings.foldPastTimes();
+		document.getElementById('foldPastOn').checked = fold;
+		document.getElementById('foldPastOff').checked = !fold;
+		document.getElementById('foldPastToggle').addEventListener('click', () => {
+			saveSetting("foldPastTimes", document.getElementById("foldPastOn").checked ? "true" : "false");
+			announceSettingChange("foldPastTimes");
+		});
+	}
+
 	if (document.getElementById('elevationToggle')) {
 		// Not set, elevation is on wherever the place's horizon arrives with its base level, and as before horizons
 		// (on in Israel only) where it doesn't: the calendar says which (zmanimhorizon) once it knows. Until then,

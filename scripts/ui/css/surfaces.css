@@ -59,6 +59,11 @@
 .menu-item:hover, .menu-item.is-current { background: var(--hover); }
 .menu-item.is-current { box-shadow: inset 0 0 0 .125rem var(--primary-text); }
 .menu-item:focus { outline-offset: calc(-1 * var(--ring)); }
+/* a popover: a menu holding a few lines of text and a link (data-popover) */
+.popover { width: max-content; max-width: min(calc(.75 * var(--column)), calc(100vw - 2 * var(--sp-2))); padding: var(--sp-3) var(--sp-4); font-size: var(--fs-s); line-height: 1.45; }
+.popover > :first-child { margin-top: 0; }
+.popover > :last-child { margin-bottom: 0; }
+.popover p { margin: 0 0 var(--sp-2); }
 
 /* ─── Dialog: a glass frame and title bar, the content on a solid panel ─── */
 .dialog { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: var(--z-dialog); display: flex; padding: 5vh var(--sp-4); background: var(--dim); }

@@ -56,6 +56,39 @@ The settings: saved as they change (settings/settingsDialog.js). The ids are the
 			<div class="setting">
 				<div>
 					<h3>
+						<span class="lang lang-he">זמנים שעברו היום</span>
+						<span class="lang lang-he-Latn">Today's earlier times</span>
+						<span class="lang lang-en">Today's earlier times</span>
+					</h3>
+					<ul>
+						<li>
+							<b><span class="lang lang-he">לקפל:</span><span class="lang lang-he-Latn">Fold:</span><span class="lang lang-en">Fold:</span></b>
+							<span class="lang lang-he">ביום של היום, זמני הבוקר שכבר עברו (עד חצות היום) מתקפלים מתחת לאחרון שבהם; לחיצה עליו מציגה אותם. ברירת המחדל.</span>
+							<span class="lang lang-he-Latn">On today's date, the morning times that have passed (up to Hatzoth) fold under the last of them; tapping it shows them. The default.</span>
+							<span class="lang lang-en">On today's date, the morning times that have passed (up to midday) fold under the last of them; tapping it shows them. The default.</span>
+						</li>
+						<li>
+							<b><span class="lang lang-he">להציג:</span><span class="lang lang-he-Latn">Show:</span><span class="lang lang-en">Show:</span></b>
+							<span class="lang lang-he">כל הזמנים מוצגים תמיד.</span>
+							<span class="lang lang-he-Latn">Every time always shows.</span>
+							<span class="lang lang-en">Every time always shows.</span>
+						</li>
+					</ul>
+				</div>
+				<div>
+					<div class="segmented" role="radiogroup" aria-label="Today's earlier times" id="foldPastToggle">
+						<input type="radio" name="foldPastTimes" id="foldPastOn" autocomplete="off" checked />
+						<label for="foldPastOn"><span class="lang lang-he">לקפל</span><span class="lang lang-he-Latn">Fold</span><span class="lang lang-en">Fold</span></label>
+
+						<input type="radio" name="foldPastTimes" id="foldPastOff" autocomplete="off" />
+						<label for="foldPastOff"><span class="lang lang-he">להציג</span><span class="lang lang-he-Latn">Show</span><span class="lang lang-en">Show</span></label>
+					</div>
+				</div>
+			</div>
+			<hr>
+			<div class="setting">
+				<div>
+					<h3>
 						<span class="lang lang-he">גובה</span>
 						<span class="lang lang-he-Latn">Elevation</span>
 						<span class="lang lang-en">Elevation</span>

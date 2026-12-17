@@ -348,6 +348,28 @@ everywhere; themes are variables, never a branch on the theme's name.
   library and in dark only: the sidebar is solid `--panel-2` (`--rail-bg`), lighter than the page and the cards as
   the old site's was; every `.card-head` has `--head-bg`, a step between `--panel` and `--panel-2` (light keeps
   both as they were). The walls keep their own heads (`plain.css` sets `--card-cap`).
+- **Calendar, less at once (2026-12-17, the user's three ideas; calendar and Handasi alike):**
+  - *Popover* (library, `menu.js` and `.popover` in `surfaces.css`): `data-popover="#id"` opens a `.menu.popover`
+    holding text and a link; a link or button in it closes it as it does its own work; it moves to `<body>` when it
+    opens, since `main.container` is a container (`container-type`) and would hold a fixed element in place.
+  - *Seasonal hours*: the card is gone; under the times, "Seasonal Hour: 00:46" and, smaller, "Extended Seasonal
+    Hours: 00:56" (Hebrew שעה זמנית / שעה זמנית מורחבת; transliterated Sha'ah Zmanith / Extended Sha'ah Zmanith),
+    each name opening a popover (sunrise to sunset as per the GR"A; dawn to nightfall as per the Maghen Avraham,
+    Handasi adding 16.04°) with "Learn more" to the seasonal-hour dialog on the calendar (Handasi has none). The
+    luach indicator (Amudeh Horaah / Ohr Hachaim) is no longer shown there.
+  - *Birkat Halevana*: the moon spans the card; the title is a fold's summary and the end rows its body
+    (`levanaFold`). `levanaWeb.js renderFold` opens it from the last night before the strict end (or the early end,
+    when that is first): open when that end is before the next day's sunset, so an end after midnight or after dawn
+    opens the night before. A visitor's own toggle stays until another night is shown. Folded, the title stands in
+    the middle of the moon's height without its band.
+  - *Today's earlier times* (`calendar.js foldPastTimes`, a `listChanged` hook in `zmanim-list.js`, empty for Hazon
+    Yosef): on today's date, the leading rows whose times have all passed and are at or before midday fold away;
+    the last of them stays, fading into the page (`--bg` to `--panel`), its text dimmed, "Earlier times (n)" in the
+    link blue on it; a tap opens them for the day. A row of two opinions folds once both have passed; past midday,
+    later times show though passed. Needs two rows to fold. While folded the card's top has no edge or corners and
+    its outline fades in. A visitor setting, "Today's earlier times: Fold / Show" (`foldPastTimes`, on by default),
+    since the user wants to be able to turn it off. Narrow and wide rows are folded apart (a ResizeObserver folds
+    again when the list switches).
 - **Concentric corners (2026-12-17, the user's choice: Material's scale plus Liquid Glass's concentric rule):** a
   container (`.card`, `.card-ticket`, `.alert`, `.menu`, `.dialog-body`) gives what is inside it `--r-in`, its own
   radius less its padding, never below `--r-xs`; box-shaped things inside (`.btn-box`, `.btn-flat`, `.field` and its

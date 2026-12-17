@@ -88,7 +88,37 @@ dl.accordianContent dd { margin: 0; text-align: end; }
 .times > .time-part.leftBorderForShita { border-inline-start: var(--line) solid var(--border); }
 .list-times .fold-body hr { margin: var(--sp-3) 0; }
 
-/* ─── Lists of a name and its value (seasonal hour, learning) ─── */
+/* ─── Today's earlier times (calendar.js foldPastTimes): the morning times already past fold away under the last
+   of them, which fades into the page itself, its text dimmed, "Earlier times (n)" on it; a tap opens them. While
+   they're folded the card's top has no edge and no corners: its outline fades in from the page as well ─── */
+.card:has(> .foldingPast) {
+	position: relative; border-color: transparent; border-start-start-radius: 0; border-start-end-radius: 0;
+	background: transparent; box-shadow: none;
+}
+.card:has(> .foldingPast)::after {
+	content: ""; position: absolute; inset: 0; border: var(--line) solid var(--border); border-radius: inherit; pointer-events: none;
+	-webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--tap)); mask-image: linear-gradient(to bottom, transparent, #000 var(--tap));
+}
+.foldingPast > * { background-color: var(--panel); }
+.foldingPast > .pastHidden { display: none !important; }
+.foldingPast > .pastPeek { border-top-color: transparent; background: linear-gradient(to bottom, var(--bg), var(--panel)) border-box; }
+.foldingPast > .pastPeek > summary { position: relative; cursor: pointer; }
+.foldingPast > .pastPeek > summary :not(.pastLabel, .pastLabel *) { color: color-mix(in srgb, var(--muted) 70%, transparent); }
+.pastLabel {
+	position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: .5em;
+	color: var(--primary-text); font-weight: 600; text-shadow: 0 0 .5em var(--bg), 0 0 .25em var(--bg); pointer-events: none;
+}
+
+/* ─── The seasonal hours: a line under the times (the panel's gap brought down to a small one), the extended one
+   smaller below it; each name opens a popover that explains it ─── */
+.seasonalHours { margin-top: calc(var(--sp-2) - var(--sp-4)); padding-inline: var(--pad); }
+.seasonalHour { margin: 0; font-weight: 600; }
+.seasonalExtended { color: var(--muted); font-size: var(--fs-s); }
+.seasonalName { display: inline; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.seasonalName > .bi { color: var(--primary-text); }
+.seasonalName:hover > .lang { text-decoration: underline dotted; text-underline-offset: .2em; }
+
+/* ─── Lists of a name and its value (learning) ─── */
 dl.list { margin: 0; }
 .list-split dt { min-width: 0; font-weight: 600; line-height: 1.3; }
 .list-split dt small { display: block; color: var(--muted); font-weight: 400; }
@@ -103,7 +133,9 @@ dl.list { margin: 0; }
 #special hr { margin: var(--sp-2) 0; }
 #special [data-zfFind="Tekufa"] small { display: block; color: var(--muted); }
 
-/* ─── Birkat Halevana: tonight's moon on the inline-start side, beside every time row ─── */
+/* ─── Birkat Halevana: tonight's moon on the inline-start side, beside the title and the end rows, which fold
+   under the title (levanaWeb.js opens them from the last night before the strict end). Folded, the title stands
+   in the middle of the moon's height, without its band ─── */
 .levanaBody { display: flex; align-items: stretch; }
 .levanaMoon {
 	display: flex; flex: 0 0 calc(.4 * var(--column)); flex-direction: column; align-items: center; justify-content: center;
@@ -114,7 +146,12 @@ dl.list { margin: 0; }
 .levanaWait { color: var(--warn-text); }
 .levanaRange, .levanaMolad, .levanaTimeLabel, .levanaTag, .levanaMessage, .levanaEstimateMark { color: var(--muted); }
 .levanaRange { display: flex; flex-direction: column; }
-.levanaBody > .levanaTimesList { flex: 1 1 auto; min-width: 0; }
+.levanaFold { flex: 1 1 auto; align-self: center; min-width: 0; }
+.levanaFold[open] { align-self: stretch; }
+.levanaFold > summary.card-head { cursor: pointer; }
+.levanaFold:not([open]) > summary.card-head { border-bottom-color: transparent; background-color: transparent; }
+.levanaTitle { flex: 1 1 auto; min-width: 0; text-align: center; }
+.levanaFold .fold-body, .levanaFold[open]::details-content { padding: 0; }
 .levanaGlyph { height: calc(1.2 * var(--tap)); line-height: 0; }
 .levanaGlyph svg { width: calc(1.2 * var(--tap)); height: calc(1.2 * var(--tap)); }
 .levanaTimes { display: flex; flex-direction: column; font-size: var(--fs-s); }
