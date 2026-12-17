@@ -1,0 +1,39 @@
+*, *::before, *::after { box-sizing: border-box; }
+/* on screens wider than the full desktop everything grows with the screen, up to a quarter */
+html { font-size: 100%; font-size: clamp(100%, 100% + (100vw - 80em) / 160, 125%); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 var(--fs-m)/1.5 var(--font); }
+[hidden] { display: none !important; }
+
+h1, h2, h3, h4, h5, h6 { margin: 0 0 var(--sp-2); font-weight: 600; line-height: 1.2; }
+h1 { font-size: var(--fs-3xl); }
+h2 { font-size: var(--fs-2xl); }
+h3 { font-size: var(--fs-xl); }
+h4 { font-size: var(--fs-l); }
+h5 { font-size: var(--fs-m); }
+h6 { font-size: var(--fs-s); }
+p, ul, ol, dl { margin: 0 0 var(--sp-4); }
+ul, ol { padding: 0; padding-inline-start: 1.5rem; }
+ul ul, ul ol, ol ul, ol ol { margin-bottom: 0; }
+a { color: var(--primary-text); }
+b, strong { font-weight: 600; }
+small { font-size: var(--fs-s); }
+sup, sub { line-height: 0; }
+code, pre { font-family: ui-monospace, Consolas, Menlo, monospace; font-size: .9em; }
+pre { overflow-x: auto; }
+hr { height: 0; margin: var(--sp-4) 0; border: 0; border-top: var(--line) solid var(--border); }
+img, svg { vertical-align: middle; }
+img, video { max-width: 100%; height: auto; }
+table { border-collapse: collapse; }
+button, input, select, textarea { margin: 0; font: inherit; color: inherit; }
+button, summary, [role="button"] { cursor: pointer; }
+
+/* Browsers without :focus-visible skip the second rule, so there the ring shows on every focus */
+:focus { outline: var(--ring) solid var(--accent); outline-offset: .125rem; }
+:focus:not(:focus-visible) { outline: none; }
+
+@media (prefers-reduced-motion: reduce) {
+	*, *::before, *::after {
+		animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+		transition-duration: .01ms !important; scroll-behavior: auto !important;
+	}
+}

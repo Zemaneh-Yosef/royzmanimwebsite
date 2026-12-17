@@ -1,0 +1,141 @@
+/* ─── Buttons: pills of glass; one .btn-primary per view ─── */
+.btn {
+	display: inline-flex; align-items: center; justify-content: center; gap: .375rem;
+	min-height: var(--tap); padding: .4em 1.125em;
+	border: var(--line) solid var(--glass-border); border-radius: var(--r-full);
+	background: var(--glass-sheen), var(--panel-2); box-shadow: var(--glass-edge), var(--shadow-1);
+	color: var(--text); line-height: 1.4; text-align: center; text-decoration: none; cursor: pointer;
+	transition: filter .15s;
+}
+.btn:hover { filter: brightness(1.15); }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; filter: none; }
+.btn-primary {
+	background: linear-gradient(180deg, var(--primary-from), var(--primary-to));
+	border-color: var(--primary); box-shadow: var(--shadow-1); color: #fff; font-weight: 600;
+}
+.btn-danger { background: transparent; border-color: var(--danger); box-shadow: none; color: var(--danger-text); }
+.btn-sm { min-height: calc(.8 * var(--tap)); font-size: var(--fs-s); }
+.btn-lg { min-height: calc(1.25 * var(--tap)); font-size: var(--fs-l); }
+.btn-block { display: flex; width: 100%; }
+/* tiles, thumbnails, menu rows */
+.btn-box { border-radius: var(--r-in, var(--r-s)); box-shadow: none; }
+.btn-icon { width: var(--tap); padding: 0; flex: none; }
+.btn-icon.btn-sm { width: calc(.8 * var(--tap)); }
+.btn-text, .btn-close { border-color: transparent; background: transparent; box-shadow: none; }
+.btn-text { color: var(--primary-text); }
+.btn-text:hover, .btn-close:hover { background: var(--hover); filter: none; }
+.btn-close { width: var(--tap); padding: 0; flex: none; }
+/* Flat: no glass, no edge, no shadow; a ripple spreads from where it is pressed (js/small.js). Only Hazon Yosef's
+   page uses it, which keeps the look it was made with; the rest of the site is glass. */
+.btn-flat { position: relative; overflow: hidden; border-color: transparent; border-radius: var(--r-in, var(--r-s)); background: var(--panel-2); box-shadow: none; }
+.btn-flat:hover { filter: brightness(.96); }
+.ripple {
+	position: absolute; border-radius: 50%; background: currentColor; opacity: .2; pointer-events: none;
+	transform: scale(0); animation: ui-ripple .5s cubic-bezier(.4, 0, .2, 1) forwards;
+}
+.ripple.is-fading { opacity: 0; transition: opacity .3s; }
+@keyframes ui-ripple { to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .ripple { display: none; } }
+
+/* On glass a button is plain and tonal: glass never sits on glass */
+.floating .btn:not(.btn-primary):not(.btn-danger):not(.btn-text):not(.btn-close),
+.dialog-head .btn:not(.btn-primary):not(.btn-danger):not(.btn-text):not(.btn-close),
+.dialog-foot .btn:not(.btn-primary):not(.btn-danger):not(.btn-text) {
+	background: var(--panel-2); border-color: var(--float-border); box-shadow: none;
+}
+.dialog-foot .btn-primary, .floating .btn-primary { box-shadow: none; }
+
+/* ─── Fields: <label class="field"><input placeholder=" "><span class="field-label">Name</span></label> ───
+   The label follows its control, so a sibling selector is enough and older browsers float it too. */
+.field { display: flex; position: relative; min-width: 0; margin-top: .5rem; border-radius: var(--r-in, var(--r-s)); }
+.field > input, .field > select, .field > textarea, .input {
+	width: 100%; min-width: 0; min-height: calc(1.1 * var(--tap)); padding: .55em .625em;
+	border: var(--line) solid var(--border); border-radius: var(--r-in, var(--r-s));
+	background-color: var(--field); color: var(--text);
+}
+.field > input::placeholder { color: transparent; }
+.field > input:focus::placeholder { color: var(--muted); }
+.field > select, select.input {
+	-webkit-appearance: none; appearance: none; padding-inline-end: 2.125rem; text-overflow: ellipsis;
+	background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(-45deg, transparent 50%, var(--muted) 50%);
+	background-size: .375rem .375rem; background-repeat: no-repeat; background-position: right 1.125rem center, right .75rem center;
+}
+[dir="rtl"] .field > select, [dir="rtl"] select.input { background-position: left .75rem center, left 1.125rem center; }
+.field-label {
+	position: absolute; z-index: 1; top: 0; left: .5rem; max-width: calc(100% - 1rem); padding: 0 .25rem; transform: translateY(-50%);
+	overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none;
+	color: var(--muted); font-size: var(--fs-xs); line-height: 1.35;
+	background: linear-gradient(transparent calc(50% - .125rem), var(--field) calc(50% - .125rem));
+	transition: top .15s, font-size .15s, color .15s;
+}
+[dir="rtl"] .field-label { left: auto; right: .5rem; }
+.field > input:placeholder-shown:not(:focus) ~ .field-label { top: 50%; font-size: var(--fs-m); background: none; }
+/* the ring lies on the border, under the label: further out it would cross the label's text */
+.field > :focus { outline-offset: calc(-1 * var(--line)); }
+.field > :focus ~ .field-label { color: var(--primary-text); }
+.field > :disabled { opacity: .6; cursor: not-allowed; }
+/* an icon inside the box, at its start */
+.field-icon { position: absolute; top: 0; left: 0; width: var(--tap); height: calc(1.1 * var(--tap)); display: flex; align-items: center; justify-content: center; color: var(--muted); pointer-events: none; }
+[dir="rtl"] .field-icon { left: auto; right: 0; }
+.field.has-icon > input, .field.has-icon > select { padding-inline-start: var(--tap); }
+.field.has-icon > input:placeholder-shown:not(:focus) ~ .field-label { left: calc(var(--tap) - .25rem); max-width: calc(100% - var(--tap) - .25rem); }
+[dir="rtl"] .field.has-icon > input:placeholder-shown:not(:focus) ~ .field-label { left: auto; right: calc(var(--tap) - .25rem); }
+.field-hint { margin: .25rem 0 0; color: var(--muted); font-size: var(--fs-s); }
+.field-row { display: flex; align-items: flex-end; gap: var(--sp-2); }
+.field-row > .field { flex: 1 1 auto; }
+
+/* ─── Ticks, radios, switches, sliders ─── */
+.check { display: flex; align-items: flex-start; gap: var(--sp-2); padding: .375rem 0; cursor: pointer; }
+.check > input { flex: none; width: 1.125rem; height: 1.125rem; margin: .1875rem 0 0; accent-color: var(--primary); }
+.check > input.switch {
+	-webkit-appearance: none; appearance: none; position: relative; width: 2.5rem; height: 1.5rem; margin: 0;
+	border: var(--line) solid var(--muted); border-radius: var(--r-full); background: var(--field); transition: background-color .15s;
+}
+.check > input.switch::before {
+	content: ""; position: absolute; top: .1875rem; left: .1875rem; width: 1rem; height: 1rem;
+	border-radius: 50%; background: var(--muted); transition: transform .15s;
+}
+.check > input.switch:checked { background: var(--primary); border-color: var(--primary); }
+.check > input.switch:checked::before { background: #fff; transform: translateX(1rem); }
+[dir="rtl"] .check > input.switch::before { left: auto; right: .1875rem; }
+[dir="rtl"] .check > input.switch:checked::before { transform: translateX(-1rem); }
+input[type="range"] { width: 100%; accent-color: var(--primary); }
+
+/* ─── Segmented switch: <div class="segmented"><input type="radio" id=a><label for=a>… ─── */
+.segmented, .tabs {
+	display: inline-flex; max-width: 100%; gap: .125rem; padding: .125rem;
+	border: var(--line) solid var(--border); border-radius: var(--r-full); background: var(--field);
+}
+.segmented { flex-wrap: wrap; border-radius: calc(.6 * var(--tap)); }
+.segmented > input { position: absolute; opacity: 0; pointer-events: none; }
+.segmented > label, .tabs > [role="tab"] {
+	flex: 1 0 auto; min-height: calc(var(--tap) - .125rem); padding: .4375rem 1em; border: 0; border-radius: var(--r-full);
+	background: transparent; color: var(--text); line-height: calc(var(--tap) - 1rem); text-align: center; white-space: nowrap; cursor: pointer;
+}
+.segmented > label:hover, .tabs > [role="tab"]:hover { background: var(--hover); }
+.segmented > input:checked + label, .tabs > [role="tab"][aria-selected="true"] { background: var(--primary); color: #fff; font-weight: 600; }
+.segmented > input:focus + label { outline: var(--ring) solid var(--accent); outline-offset: .125rem; }
+.segmented > input:focus:not(:focus-visible) + label { outline: none; }
+.segmented > input:disabled + label { opacity: .5; cursor: not-allowed; }
+
+/* ─── Tabs ─── */
+.tabs { overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs > [role="tab"]:focus { outline-offset: calc(-1 * var(--ring)); }
+/* The chosen tab's pill slides to the tab picked (js/tabs.js puts it, data-pill once it has), and the new view fades
+   in. Where the system picks the colours, each tab keeps its own fill (media.css). */
+@media (forced-colors: none) {
+	.tabs[data-pill] { position: relative; isolation: isolate; }
+	.tabs[data-pill]::before {
+		content: ""; position: absolute; z-index: -1; top: 0; left: 0; width: var(--pill-w); height: var(--pill-h);
+		border-radius: var(--r-full); background: var(--primary); transform: translate(var(--pill-x), var(--pill-y));
+		transition: transform var(--slide), width var(--slide), height var(--slide);
+	}
+	.tabs[data-pill] > [role="tab"][aria-selected="true"] { background: transparent; }
+	.tabs[data-pill] > [role="tab"] { transition: color var(--slide); }
+}
+.tab-in { animation: ui-fade .2s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+	.tabs[data-pill]::before, .tabs[data-pill] > [role="tab"] { transition: none; }
+	.tab-in { animation: none; }
+}
