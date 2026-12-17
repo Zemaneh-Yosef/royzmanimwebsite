@@ -2,12 +2,12 @@
 title: ChCi Queens
 permalink: /shul-wall/charm-circle-bvp
 layout: nothing
+look: light
 ---
 
 <link href="/assets/css/shul-wall/clock.css" rel="stylesheet">
 <link href="/assets/css/shul-wall/marquee.css" rel="stylesheet" />
 <link href="/assets/fonts/hadassah/stylesheet.css" rel="stylesheet">
-<link id="bs" href="/assets/libraries/bootstrap/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous"/>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&family=Frank+Ruhl+Libre:wght@300..900&display=swap" rel="stylesheet">
 <link href="/assets/fonts/sbl/stylesheet.css" rel="stylesheet">
 
@@ -18,7 +18,7 @@ layout: nothing
 		   the 1634x842 design canvas on any physical screen resolution.
 		   1600 = 16px reference root size x 100 -- assumes html currently
 		   computes to 16px; worth confirming in devtools if this or
-		   bootstrap.min.css/clock.css set a different root size.
+		   ui.css/plain.css/clock.css set a different root size.
 		   min() picks whichever axis (width or height) is more
 		   constrained, so nothing overflows even if a future screen's
 		   aspect ratio drifts further from 1634:842. */
@@ -27,7 +27,7 @@ layout: nothing
 	}
 
 	body {
-		--bs-body-color: white;
+		--text: white;
 		font-weight: 500;
 	}
 
@@ -113,7 +113,7 @@ layout: nothing
 		row-gap: 0.625rem;
 		column-gap: 4.8rem;
 		font-size: 1.3em;
-		font-family: "Barlow", "Hadassah Friedlaender", var(--bs-body-font-family);
+		font-family: "Barlow", "Hadassah Friedlaender", var(--font);
 		font-weight: 500;
 		overflow: hidden;
 	}
@@ -220,7 +220,7 @@ layout: nothing
 
 	/* Fixed rows: title, candle lighting, tzet melakha */
 	.templeBG > h1,
-	.templeBG > .list-group:not(zman-schedule) {
+	.templeBG > .list:not(zman-schedule) {
 		flex: 0 0 auto;
 	}
 
@@ -231,24 +231,24 @@ layout: nothing
 		min-height: 0;
 		overflow-y: auto;
 		scrollbar-width: none;
-		--bs-list-group-border-width: 0;
+		--list-border-width: 0;
 	}
 
 	.templeBG > zman-schedule::-webkit-scrollbar { display: none; }
 
 	.schedule-marquee-track,
-	.schedule-marquee-track .list-group-item {
+	.schedule-marquee-track .list > * {
 		width: 100%;
 	}
 
-	.templeBG .list-group {
+	.templeBG .list {
 		font-size: .9em;
 	}
 
 	[data-parasha] {
 		text-align: center;
 		font-weight: bold;
-		font-family: "sbl_hebrewregular", var(--bs-body-font-family);
+		font-family: "sbl_hebrewregular", var(--font);
 		paint-order: stroke fill;
 		-webkit-text-stroke: 3px rgba(0,0,0,.75);
 		text-decoration: underline;
@@ -266,7 +266,7 @@ layout: nothing
 		fill: #30344F;
 	}
 
-	.list-group-item {
+	.list > * {
 		background: transparent;
 	}
 
@@ -302,12 +302,12 @@ layout: nothing
 		align-items: center;
 	}
 
-	#announcementsArea .carousel-inner,
-	#announcementsArea .carousel-item {
+	#announcementsArea .carousel-track,
+	#announcementsArea .carousel-track > * {
 		height: 100%;
 	}
 
-	#announcementsArea .carousel-item > img {
+	#announcementsArea .carousel-track > * > img {
 		height: 100%;
 		width: 100%;
 		object-fit: contain;
@@ -367,8 +367,8 @@ layout: nothing
 	</div>
 
 	<div id="announcementsArea">
-		<div id="flyerCarousel" class="carousel slide carousel-fade w-100 h-100" data-bs-ride="carousel">
-			<div class="carousel-inner"></div>
+		<div id="flyerCarousel" class="carousel carousel-fade w-100 h-100" data-autoplay="10000">
+			<div class="carousel-track"></div>
 		</div>
 	</div>
 
@@ -382,7 +382,7 @@ layout: nothing
 			<span class="langTV lang-he">שיעורים יומיים</span>
 			<span class="langTV lang-en">Daily Shiurim</span>
 		</h1>
-		<zman-schedule class="list-group list-group-flush" style="line-height: 1.3; font-size: 1.2rem;" id="dailWeekdayCard">
+		<zman-schedule class="list" style="line-height: 1.3; font-size: 1.2rem;" id="dailWeekdayCard">
 		</zman-schedule>
 	</div>
 
@@ -391,7 +391,7 @@ layout: nothing
 			<span class="langTV lang-he">שיעורי השבוע</span>
 			<span class="langTV lang-en">Weekday Shiurim</span>
 		</h1>
-		<zman-schedule class="list-group list-group-flush" style="line-height: 1.3; font-size: 1.2rem;" id="speWeekdayCard">
+		<zman-schedule class="list" style="line-height: 1.3; font-size: 1.2rem;" id="speWeekdayCard">
 		</zman-schedule>
 	</div>
 
@@ -400,14 +400,14 @@ layout: nothing
 			<span class="langTV lang-he">תפילות ימי חול</span>
 			<span class="langTV lang-en">Weekday Schedule</span>
 		</h1>
-		<zman-schedule class="list-group list-group-flush" style="line-height: 1.3; font-size: 1.425rem;" id="weekdaySchCard">
+		<zman-schedule class="list" style="line-height: 1.3; font-size: 1.425rem;" id="weekdaySchCard">
 		</zman-schedule>
 	</div>
 
 	<div id="shabbat" class="templeBG">
 		<h1 data-parasha data-prefix="he"></h1>
-		<div class="list-group list-group-flush lh-sm">
-			<div class="list-group-item d-flex justify-content-between shabIconElm">
+		<div class="list lh-sm">
+			<div class="d-flex justify-content-between shabIconElm">
 				<div data-lightingCandles data-onlyRegShab data-timeInsert="insertAdjacent">
 					<i class="bi bi-fire"></i>
 					<span class="langTV lang-he fw-bold">הדלקת נרות</span>
@@ -415,10 +415,10 @@ layout: nothing
 				</div>
 			</div>
 		</div>
-		<zman-schedule class="list-group list-group-flush" style="line-height: 1.3; font-size: 1.425rem;" id="shabbatSchCard">
+		<zman-schedule class="list" style="line-height: 1.3; font-size: 1.425rem;" id="shabbatSchCard">
 		</zman-schedule>
-		<div class="list-group list-group-flush lh-sm">
-			<div class="list-group-item d-flex justify-content-between shabIconElm">
+		<div class="list lh-sm">
+			<div class="d-flex justify-content-between shabIconElm">
 				<div class="langTV lang-he">
 					<svg viewBox="0 0 100 100"><use href="/assets/images/havdalah.svg#Layer_1"/></svg> <b>צאת מלאכה</b>
 					<div class="fs-sm"><span style="unicode-bidi: isolate;">ר"ת</span>: <span data-autoschedule-type="sUM" data-autoschedule-function="getTzetRT" data-autoschedule-plusorminus="+" data-autoschedule-hours="00" data-autoschedule-minutes="00" data-autoschedule-roundmode="ex"></span></div>
@@ -493,9 +493,9 @@ layout: nothing
 			.map(str => str.trim())
 			.filter(str => str.startsWith('./charm-circle/flyer/'));
 
-		document.querySelector('#flyerCarousel .carousel-inner').innerHTML = flyerURLs
+		document.querySelector('#flyerCarousel .carousel-track').innerHTML = flyerURLs
 			.map((url, index) =>
-				`<div class="carousel-item ${index == 0 ? "active" : ''}" data-bs-interval="10000"><img src="${url.replace('./', 'https://zemaneh-yosef.github.io/extras/')}" class="d-block"></div>`)
+				`<div class="${index == 0 ? "is-current" : ''}"><img src="${url.replace('./', 'https://zemaneh-yosef.github.io/extras/')}" class="d-block"></div>`)
 			.join('');
 	} catch (e) {
 		console.error('Flyer list failed to load', e);
