@@ -38,7 +38,10 @@ configureLocationSearch({
 
 		localStorage.setItem('hycal-customLocation', JSON.stringify(locationArr));
 		localStorage.setItem('hycal-selectedLocation', geoLocation.locationName);
-		window.location.reload();
+		// The URL's ?hycal-selectedLocation= (from an earlier switch) is read before storage, so it names the new place too
+		const url = new URL(window.location.href);
+		url.searchParams.set('hycal-selectedLocation', geoLocation.locationName);
+		window.location.assign(url);
 	},
 	suggestions: {
 		show: (items) => suggest.show(items.map(({ label, pick }) => ({ label, value: pick }))),

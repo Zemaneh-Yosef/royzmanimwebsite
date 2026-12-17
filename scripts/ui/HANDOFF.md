@@ -238,10 +238,12 @@ dark, phone and desktop, before going on; ask before every push.
     identical; dark, 83 identical; the rest are `-aio` fast flyers differing by subpixel antialiasing on two Hebrew
     letters (349 pixels). Hazon Yosef rechecked (place switch, week arrows, days, ripple, suggestions; no console
     errors).
-  - Found, not fixed: the calendar's accordion list has had no loading shimmer since `accordian.css` stopped loading
-    (the calendar's move); Hazon Yosef: picking a suggestion doesn't change the place when the URL already carries
-    `?hycal-selectedLocation=` (from an earlier place switch): `search.js` saves the choice and reloads, and the URL
-    wins. The same on `main`.
+  - Fixed at the user's request (2026-12-17): on Hazon Yosef, picking a suggestion didn't change the place when the
+    URL already carried `?hycal-selectedLocation=` (from an earlier place switch; the URL is read before storage).
+    `search.js` now puts the new place in the URL too. The same bug was on `main`. The calendar's loading shimmer,
+    thought missing, works: it is `core.css`'s (the list never had the `accordian` class); the dead
+    `:not(.accordian)` in `core.css` and the wrong comments are gone. Checked: the shimmer the same as before on
+    the calendar and Hazon Yosef's three lists; Hazon Yosef's test passes, picking now included.
 - [ ] **Left: the user's review** of the simpler pages, Handasi and Hazon Yosef, then the merge into `main` (the user's
   decision; the live site changes then).
 

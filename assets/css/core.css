@@ -25,13 +25,13 @@ body.lang-en .lang:not(.lang-en) {
 }
 /*
  * Loading shimmer over a zemanim list while its stored data is read (list-loading.js adds the class after a
- * short delay; rendering the list removes it). The accordian list has its own in accordian.css.
+ * short delay; rendering the list removes it).
  */
-[data-zfFind="calendarFormatter"].loading:not(.accordian) {
+[data-zfFind="calendarFormatter"].loading {
 	position: relative;
 }
 
-[data-zfFind="calendarFormatter"].loading:not(.accordian)::before {
+[data-zfFind="calendarFormatter"].loading::before {
 	content: '';
 	position: absolute;
 	inset: 0;

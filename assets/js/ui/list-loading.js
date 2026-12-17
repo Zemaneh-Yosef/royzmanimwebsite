@@ -1,8 +1,8 @@
 // @ts-check
 /**
- * The zemanim list's loading shimmer (the `loading` class, drawn by core.css; the accordian list has none of its
- * own since accordian.css went). Shown only when a load takes longer than LOADING_DELAY_MS: reading a stored place
- * usually takes a frame or two, and a shimmer that flashes for that long looks worse than none.
+ * The zemanim list's loading shimmer (the `loading` class, drawn by core.css). Shown only when a load takes longer
+ * than LOADING_DELAY_MS: reading a stored place usually takes a frame or two, and a shimmer that flashes for that
+ * long looks worse than none.
  * Rendering the list removes the class (updateZmanimList), so nothing has to remember to clear it.
  */
 
