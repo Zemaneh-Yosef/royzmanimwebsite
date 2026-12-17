@@ -93,7 +93,13 @@ main { max-width: var(--page); margin: 0 auto; padding: var(--sp-5) var(--sp-5) 
 .home-section h1 { text-align: center; }
 
 /* ─── The location search: saved places and the search first, then the instructions (the user's choice) ─── */
-.home-search > .card-head { margin: 0; font-size: var(--fs-l); text-align: center; }
+/* The card's body pads itself, so the card doesn't, and the header band runs edge to edge (no overflow: hidden,
+   which would clip the search's suggestions); its top corners follow the card's, less the border. */
+.home-search { padding: 0; }
+.home-search > .card-head {
+	margin: 0; font-size: var(--fs-l); text-align: center;
+	border-start-start-radius: calc(var(--r-l) - var(--line)); border-start-end-radius: calc(var(--r-l) - var(--line));
+}
 .home-search-body { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--pad); }
 .home-search-body > * { margin: 0; }
 .home-subheading { margin-bottom: var(--sp-2); font-size: var(--fs-m); }

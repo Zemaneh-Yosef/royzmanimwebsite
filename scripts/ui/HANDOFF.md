@@ -84,6 +84,10 @@ dark, phone and desktop, before going on; ask before every push.
   - Order as today, but in the search card saved places and the search come first, the instructions below. The
     subtitle is in the system font (it was Polin), as "system fonts only" was decided. Badges use the library's
     `.app-badges`; the flyers' carousel is the library's; the approbations strip is kept as it was.
+  - The search card has no padding of its own (its body pads itself), so its header band, shaded in dark mode since
+    the middle-step headers, runs edge to edge with its top corners following the card's (2026-12-17; it sat inset,
+    and the body's text sat twice the usual distance from the edge). Not `.card-flush`: its `overflow: hidden` would
+    clip the search's suggestions.
   - **`ui/location.js` is shared with Hazon Yosef.** The home page gives `configureLocationSearch()` its own
     `suggestions` (the library's `Suggest`) and `showError` (the library's toast). (Since Hazon Yosef moved to the
     library, it does the same; see below.)
