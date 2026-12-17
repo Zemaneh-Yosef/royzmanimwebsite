@@ -1,0 +1,100 @@
+/* ─── The site's frame (_layouts/site.html): a sidebar beside the page from --with-sidebar, a header with a menu
+   button below that. Their colours are their own (--cover… in tokens.css): a deeper parchment than the page in the
+   light theme, navy and gold in the dark one.
+   <body class="shell"><nav class="sidebar">…</nav><div class="shell-main"><header class="site-head">…
+   The sidebar is slim (icons, with tips) or wide (html.sidebar-wide: the logo, the saved places, the labels);
+   settings/siteLoad.js switches it and remembers the choice. ─── */
+.shell { display: flex; min-height: 100vh; }
+.shell-main { flex: 1 1 auto; min-width: 0; }
+.shell-main > main { padding-top: var(--sp-2); padding-bottom: var(--sp-2); } /* as much below as above: off the window's edge, no scrolling a page that fits */
+
+.sidebar, .site-head {
+	--text: var(--on-cover); --muted: var(--cover-muted); --border: var(--cover-line); --hover: var(--cover-hover);
+	--primary-text: var(--cover-link);
+	background: linear-gradient(180deg, var(--cover), var(--cover-2)); color: var(--on-cover);
+}
+.sidebar {
+	position: sticky; top: 0; z-index: 2; display: none; flex: none; flex-direction: column;
+	width: var(--rail); height: 100vh; height: 100dvh;
+	border-inline-end: calc(2 * var(--line)) solid var(--cover-edge); box-shadow: var(--shadow-2);
+	background: var(--rail-bg); transition: width .15s ease;
+}
+html.sidebar-wide .sidebar { width: var(--rail-wide); }
+html:not(.sidebar-wide) .sidebar .sidebar-wide-only,
+html.sidebar-wide .sidebar .sidebar-slim-only,
+html:not(.sidebar-wide) .sidebar .sidebar-label { display: none !important; }
+
+/* the logo on its leaf background; wide, the background as wide as the sidebar, its wavy edge kept */
+.sidebar-logo {
+	display: block; flex: none; padding: var(--sp-1);
+	background: url(/assets/images/icon-bg-512w.webp) center / 100% no-repeat; /* made by the build: _data/images.yml */
+	filter: drop-shadow(0 .125rem .0625rem rgba(0, 0, 0, .7));
+}
+html.sidebar-wide .sidebar-logo { padding: var(--sp-4) var(--sp-4) var(--sp-5); background-size: 100% auto; background-position: center bottom; }
+.sidebar-logo img { width: 100%; transition: transform .15s ease; }
+.sidebar-logo:hover img { transform: scale(1.125); }
+html.sidebar-wide .sidebar-logo:hover img { transform: scale(1.05); }
+
+.sidebar-actions { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-2); }
+.sidebar-end { margin-top: auto; border-top: var(--line) solid var(--border); }
+/* a row of the sidebar: box-shaped, flat, as menu rows are */
+.sidebar-link {
+	display: flex; align-items: center; justify-content: center; gap: var(--sp-3); width: 100%; min-height: var(--tap);
+	padding: .5em .75em; border: 0; border-radius: var(--r-s); background: transparent; box-shadow: none;
+	color: inherit; text-align: start; text-decoration: none;
+}
+.sidebar-link:hover, .sidebar-link[aria-expanded="true"] { background: var(--hover); filter: none; }
+.sidebar-link .bi { font-size: var(--fs-l); }
+html.sidebar-wide .sidebar-link { justify-content: flex-start; }
+html.sidebar-wide .sidebar-link > .bi-chevron-down { margin-inline-start: auto; font-size: var(--fs-xs); }
+.sidebar-toggle-icon { transition: transform .15s ease; }
+[dir="rtl"] .sidebar-toggle-icon, html.sidebar-wide :not([dir="rtl"]) .sidebar-toggle-icon { transform: scaleX(-1); }
+html.sidebar-wide [dir="rtl"] .sidebar-toggle-icon { transform: none; }
+
+.sidebar-places { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; padding: var(--sp-2); overflow-y: auto; border-top: var(--line) solid var(--border); }
+.sidebar-heading { margin: var(--sp-1) var(--sp-2) var(--sp-2); color: var(--muted); font-size: var(--fs-xs); letter-spacing: .05em; text-transform: uppercase; }
+
+/* ─── The header, on screens too narrow for the sidebar ─── */
+.site-head { margin-bottom: var(--sp-1); border-bottom: calc(2 * var(--line)) solid var(--cover-edge); box-shadow: var(--shadow-2); }
+.site-head-bar { background: var(--logo-bar); display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-5); }
+.site-head-bar img { height: calc(1.25 * var(--tap)); width: auto; }
+.site-head-bar .btn { margin-inline-start: auto; }
+.site-nav { padding: 0 var(--sp-5) var(--sp-2); }
+.site-nav .menu-item { justify-content: flex-end; }
+
+@media (min-width: token(--with-sidebar)) {
+	.sidebar { display: flex; }
+	.site-head { display: none; }
+}
+
+/* ─── The saved places (_includes/ui/places-list.html, features/placesList.js): in the wide sidebar, the Places
+   dialog and on the home page ─── */
+.places-list { margin: 0; padding: 0; list-style: none; }
+.places-item { display: flex; align-items: center; border-radius: var(--r-in, var(--r-s)); }
+.places-item:hover, .places-item:focus-within { background: var(--hover); }
+.places-item.active { background: rgba(var(--primary-text-rgb), .18); }
+.places-link { display: flex; flex: 1 1 auto; align-items: center; gap: var(--sp-2); min-width: 0; min-height: var(--tap); padding: .4em .5em; color: inherit; text-decoration: none; }
+.places-item.active .places-link { font-weight: 600; }
+.places-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.places-bell { margin-inline-start: auto; color: var(--muted); font-size: .75em; }
+.places-remove.btn { padding: 0 .5em; border: 0; background: transparent; box-shadow: none; color: var(--muted); opacity: 0; }
+.places-item:hover .places-remove, .places-item:focus-within .places-remove, .dialog .places-remove { opacity: 1; }
+@media (hover: none) { .places-remove.btn { opacity: 1; } }
+.places-remove.btn:hover { color: var(--danger-text); filter: none; }
+.places-empty { padding: 0 var(--sp-2); }
+.places-save, .places-find { display: flex; width: max-content; max-width: 100%; margin: var(--sp-2) var(--sp-2) 0; }
+.places-find { margin-top: var(--sp-1); }
+.dialog .places-link { padding: .6em .5em; }
+
+/* ─── The shared dialogs ─── */
+/* Settings: what an option does, and beside it (below it where there is no room) its choices */
+.setting { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-2) var(--sp-5); }
+.setting > :first-child { flex: 1 1 var(--column); min-width: 0; }
+.setting h3 { font-size: var(--fs-l); }
+.dialog-subtitle { margin: var(--sp-1) 0 0; color: var(--muted); font-size: var(--fs-s); }
+/* Mobile app: the store badges side by side */
+.app-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-4); text-align: center; }
+.app-badges > a { width: 25%; min-width: calc(.3 * var(--column)); }
+.app-badges > a > img { width: 100%; }
+.pwa-install { margin-top: var(--sp-5); padding-top: var(--sp-4); border-top: var(--line) solid var(--border); text-align: center; }
+.pwa-install p { margin-bottom: 0; }

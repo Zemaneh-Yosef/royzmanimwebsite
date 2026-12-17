@@ -1,0 +1,35 @@
+/* Small layout helpers. The names match the ones the pages already use, so migrating a page leaves them alone. */
+.container { width: 100%; max-width: var(--page); margin-left: auto; margin-right: auto; padding-left: var(--sp-5); padding-right: var(--sp-5); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(.75 * var(--column))), 1fr)); grid-gap: var(--sp-4); gap: var(--sp-4); }
+.visually-hidden { position: absolute !important; width: 1px !important; height: 1px !important; margin: -1px !important; padding: 0 !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; border: 0 !important; }
+.d-none { display: none !important; }
+.text-muted { color: var(--muted) !important; }
+.text-center { text-align: center !important; }
+.text-nowrap { white-space: nowrap !important; }
+.fw-normal { font-weight: 400 !important; }
+.fw-bold { font-weight: 600 !important; }
+.small { font-size: var(--fs-s) !important; }
+.w-100 { width: 100% !important; }
+.flex-fill { flex: 1 1 auto !important; }
+.flex-wrap { flex-wrap: wrap !important; }
+.flex-column { flex-direction: column !important; }
+.align-items-center { align-items: center !important; }
+.justify-content-between { justify-content: space-between !important; }
+.justify-content-center { justify-content: center !important; }
+/* The calendar's two sides: the day, then its tabs. Each starts from what it has to hold and they share what is left,
+   so the split follows the content. Where both don't fit side by side, they go one above the other. */
+.split { display: flex; flex-wrap: wrap; align-items: flex-start; margin: calc(-.5 * var(--sp-4)); }
+.split > * { flex: 1 1 var(--day); min-width: 0; margin: calc(.5 * var(--sp-4)); }
+.split > :last-child { flex-basis: calc(var(--times) + 2 * var(--line)); } /* and the card's borders */
+/* A list of times shows Shema and the like side by side where it has room for a name and two times, and a row per
+   opinion where it doesn't. It goes by the list's own width, not the screen's. Without container queries: always rows.
+   build.mjs puts the token's value in, since a query can't read a variable. */
+.list-times { container-type: inline-size; }
+.only-wide { display: none; }
+@container (min-width: token(--times)) {
+	.only-narrow { display: none; }
+	.only-wide { display: block; }
+	.time { width: calc(2 * var(--part)); }
+}
+/* an arrow that points the other way right to left */
+[dir="rtl"] .flip-rtl { transform: scaleX(-1); }
