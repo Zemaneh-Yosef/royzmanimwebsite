@@ -19,8 +19,10 @@ main.container { container-type: inline-size; }
 		display: grid; grid-gap: var(--sp-4) var(--sp-5); gap: var(--sp-4) var(--sp-5);
 		grid-template-columns: minmax(var(--day), 45fr) minmax(var(--times), 55fr);
 		/* the left cards spread over the height of the times, as on the old calendar: four rows sharing it, each
-		   card in the middle of its own, the place and date at the foot of the first, the extras at the top of the last */
-		grid-template-rows: repeat(4, 1fr);
+		   card in the middle of its own, the place and date at the foot of the first, the extras at the top of the last.
+		   Each row only as tall as its card (not four equal ones), so where the left side is the taller the grid is
+		   no taller than its cards */
+		grid-template-rows: repeat(4, auto);
 		grid-template-areas: "crucial zmanim" "shabbat zmanim" "levana zmanim" "extra zmanim";
 		align-items: center;
 	}

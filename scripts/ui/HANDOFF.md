@@ -344,7 +344,8 @@ everywhere; themes are variables, never a branch on the theme's name.
 - **Calendar review (2026-12-17, judged in dark mode first; light mode to follow):** closer to the old
   calendar's density ("in between": the spacing steps without their wide-screen growth, rows `.5em` top and
   bottom); the left cards spread over the height of the times as on the old page (four rows sharing it); Haftara
-  and Makam names start-aligned. In `assets/css/calendar.css`, so Handasi has them too. Points 3 and 5, in the
+  and Makam names start-aligned (the four rows `auto`, each only as tall as its card, so the grid is never taller
+  than the taller side). In `assets/css/calendar.css`, so Handasi has them too. Points 3 and 5, in the
   library and in dark only: the sidebar is solid `--panel-2` (`--rail-bg`), lighter than the page and the cards as
   the old site's was; every `.card-head` has `--head-bg`, a step between `--panel` and `--panel-2` (light keeps
   both as they were). The walls keep their own heads (`plain.css` sets `--card-cap`).
