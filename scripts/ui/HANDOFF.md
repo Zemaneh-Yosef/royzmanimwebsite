@@ -1,12 +1,36 @@
 # Handoff: moving the site to its own UI library
 
-State on 2026-12-16, branch `ui-library` (from `main`, not pushed). Delete this file when the branch is merged.
+State on 2026-12-16, branch `ui-library` (from `main`, pushed to `origin`). Delete this file when the branch is merged.
+
+## Keep this file current (the user asked for this)
+
+The user moves between computers and Claude instances, so this file has to be enough to carry on from. Whoever works
+on the branch updates it **in the same commit as the work**, and at the latest before stopping:
+
+- tick off and add to "Progress" below: what is finished, what is half done and in which files, what was checked and what wasn't;
+- add every new decision of the user's to "Decisions made", and open questions to "Waiting for the user";
+- correct anything here that is no longer true, including the date above.
+
+Start by pulling the branch and reading this file. Before stopping, commit, and ask the user whether to push:
+without a push the other instance won't see it.
+
+## Progress
+
+- [x] Library and sample page, **approved by the user on 2026-12-16**
+- [ ] Shared layout and dialogs (next; not started)
+- [ ] Calendar
+- [ ] Home page
+- [ ] Simpler pages
+- [ ] Clean-up, and comparison of Hazon Yosef, flyers, shul-walls and printouts with `main`
+
+## Waiting for the user
+
+Nothing at the moment.
 
 ## Where things stand
 
 - The library is built (`scripts/ui/`, outputs in `assets/libraries/ui/`) and every component is on `/ui-sample`.
-- **No page of the site uses it yet.** Migration waits for the user's approval of the sample page. Their latest notes
-  (below) are all applied, but they have not said "approved". Ask before starting.
+- **No page of the site uses it yet.** The design is approved, so migration can start.
 - `/applecal` was deleted at the user's request, with no redirect.
 
 ## The goal
@@ -24,14 +48,14 @@ everywhere; themes are variables, never a branch on the theme's name.
 
 1. Weigh each task's size and use a cheaper Claude model in a subagent where that is more efficient. Always set the
    subagent's `model`: haiku for mechanical work, sonnet for some judgment, opus only for hard design or debugging,
-   and say so first. Credit is limited.
+   and say so first.
 2. **All decisions go through the user**: anything ambiguous or that they did not specify. Do not assume; lay out the options.
 3. **Hazon Yosef (hard rule)**: its code may change, its looks may not. Compare it before and after any change to
    something it shares with the main site: `core.css`, `locationSearch.css`, `_includes/location-find/hebrew.md`,
    `polyfills.html`, `pwa.html`, `assets/js/ui/location.js`, `assets/js/ui/zmanim-list.js`, `assets/js/core/`,
    `assets/js/misc/`, and Bootstrap/MDB/Material Web/Bootstrap Icons (layout `nothing_forceHB`). Check its location
    dialog and place selector too. Put this rule in every subagent's brief.
-4. Nothing is pushed, merged or published without their go-ahead.
+4. Nothing is pushed, merged or published without their go-ahead, asked for each time. The live site changes once, at the merge.
 
 ## Decisions made
 
@@ -63,14 +87,15 @@ everywhere; themes are variables, never a branch on the theme's name.
 - **Icons:** Bootstrap Icons, only those in `icons.json`.
 - **Old browsers:** still supported (Chrome 67, Firefox 78, Safari 14.1) with a simpler look. Not tested in real ones yet.
 
-### Shown to the user, not explicitly confirmed
+### Differences from today that the user approved with the design
 
 - Descriptions open to their full length; today they open in a fixed-height box that scrolls (35vh, or 12.5vh short).
 - "Up next" is a gold badge beside the name; today it is small text above the time.
 - Opinion labels (MG'A, GR'A) are muted and not bold; today they are bold, in the text color.
 - The four Times Display buttons are two by two; today they are one row of four from 768px up.
+- Pairs of times also show side by side on tablets, where there is room; today only from 992px up.
 
-## Next steps, once approved
+## Next steps
 
 1. Shared layout and dialogs: `_layouts/default.html`, `_layouts/landing.html`, `_includes/modals/*`, `_includes/toasts/failToast.html`.
 2. Calendar: `pages/calendar.html`, `assets/css/{style,dark,accordian,core}.css`, `assets/js/pages/calendar.js`.
