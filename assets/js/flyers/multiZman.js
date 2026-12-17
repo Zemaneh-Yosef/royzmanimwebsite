@@ -530,7 +530,7 @@ for (const sefiraElement of document.querySelectorAll('[data-sefira-backday]')) 
 
 	if (sefiraElement.hasAttribute('data-sefira-lang')) {
 		const separator = document.createElement("hr");
-		separator.style.setProperty('--bs-border-width', '2px');
+		separator.style.borderTopWidth = 'calc(2 * var(--line))';
 		separator.style.opacity = 'unset';
 		sefiraElement.appendChild(separator);
 		const ruSefiraText = "hаём " +  omerJCal.getOmerInfo().title.ru.mainCount + ` лаóмер` +
