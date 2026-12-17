@@ -1,6 +1,6 @@
 // @ts-check
 
-// The calendar's Notifications window (_includes/modals/notifications.html): subscribe to the place on screen,
+// The calendar's Notifications window (_includes/dialogs/calendar-notifications.html): subscribe to the place on screen,
 // choose its zemanim and how long before each, and see or turn off the other places this browser is subscribed to.
 // Turning a place's notifications off keeps it saved (places.js); the sidebar's Places list removes it altogether.
 // Places and choices are kept by zmanNotifications.js; pushNotifications.js keeps the notification server in step.
@@ -53,8 +53,8 @@ function setup() {
 	const render = () => {
 		const permission = permissionState();
 		all(status, "[data-notif-state]").forEach((elem) => elem.classList.toggle("d-none", elem.getAttribute("data-notif-state") !== permission));
-		status.classList.remove("alert-info", "alert-success", "alert-warning", "alert-secondary");
-		status.classList.add({ granted: "alert-success", denied: "alert-warning", unsupported: "alert-secondary" }[permission] || "alert-info");
+		status.classList.toggle("alert-ok", permission === "granted");
+		status.classList.toggle("alert-warn", permission === "denied");
 		allowButton.classList.toggle("d-none", permission !== "default");
 		testButton.classList.toggle("d-none", permission !== "granted");
 
@@ -148,7 +148,7 @@ function setup() {
 	window.addEventListener(PUSH_EVENT, render);
 	window.addEventListener("storage", (event) => { if (event.key === PLACES_KEY) render(); });
 	// permission can be changed in the browser's site settings while the page is open
-	modal.addEventListener("show.bs.modal", () => { note = null; render(); });
+	modal.addEventListener("ui:show", (event) => { if (event.target === modal) { note = null; render(); } });
 	render();
 }
 

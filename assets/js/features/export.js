@@ -7,7 +7,6 @@ import { snapshotProvider, atmosphereSourceOf } from "../core/refraction-snapsho
 import { loadRefraction, printNeedsTypicalAir, lastForecastDay } from "../astro/refraction-data.js";
 import { createPool } from "../misc/worker.js";
 import { attachDatePicker } from "../misc/date-picker.js";
-import { Input } from "../../libraries/mdbootstrap/mdb.js";
 import { KINDS, AIRS, LANGS, icon, tri } from "../ui/solar-icons.js";
 import { horizonHasBase } from "../core/zmanimSettings.js";
 
@@ -48,27 +47,14 @@ function dateText(iso) {
 }
 
 /**
- * Sets a range input: its ISO date (what readRange reads) and the text shown. MDB's floating label is told
- * (the notch is measured, and a hidden modal measures nothing, so it is updated again when the modal is shown).
+ * Sets a range input: its ISO date (what readRange reads) and the text shown.
  * @param {HTMLInputElement} input @param {Temporal.PlainDate} iso
  */
 function setRangeDate(input, iso) {
 	input.setAttribute("date-value", iso.toString());
 	input.value = dateText(iso);
-	refreshOutline(input);
 }
 
-/** @param {HTMLInputElement} input */
-function refreshOutline(input) {
-	const outline = input.closest(".form-outline");
-	if (!outline)
-		return;
-	try {
-		new Input(outline).update();
-	} catch (error) {
-		console.warn("MDB input update failed:", error);
-	}
-}
 
 /** @param {HTMLInputElement} input */
 const dateOf = input => {
@@ -326,7 +312,7 @@ function startFeedback(clickedId) {
 	const bar = document.getElementById("export-progress-bar");
 	const status = document.getElementById("export-status");
 	const spinner = document.createElement("span");
-	spinner.className = "spinner-border spinner-border-sm me-1";
+	spinner.className = "spinner";
 	spinner.setAttribute("aria-hidden", "true");
 
 	for (const button of buttons)
@@ -344,16 +330,15 @@ function startFeedback(clickedId) {
 		if (!bar || !wrap)
 			return;
 		const percent = Math.round((fraction ?? 1) * 100);
-		bar.classList.remove("bg-success");
-		bar.classList.toggle("progress-bar-animated", fraction === null);
-		bar.classList.toggle("progress-bar-striped", fraction === null);
+		bar.classList.remove("is-done");
+		bar.classList.toggle("is-busy", fraction === null);
 		bar.style.width = `${percent}%`;
 		wrap.setAttribute("aria-valuenow", String(percent));
 	};
 
 	const reset = () => {
 		wrap?.classList.add("d-none");
-		bar?.classList.remove("bg-success");
+		bar?.classList.remove("is-done");
 		if (status)
 			status.textContent = "";
 	};
@@ -365,7 +350,7 @@ function startFeedback(clickedId) {
 				button.disabled = false;
 		if (ok) {
 			show(STAGES.done, 1);
-			bar?.classList.add("bg-success");
+			bar?.classList.add("is-done");
 			// a new export in the meantime takes the bar over: its first update removes this timer's effect
 			const timer = window.setTimeout(() => { if (status?.textContent == inPageLanguage(STAGES.done)) reset(); }, DONE_SHOWN_MS);
 			return timer;
@@ -593,8 +578,8 @@ export default class exportFriendly {
 	}
 
 	/**
-	 * Wires the export modal's range block: the two date inputs use the site's date picker (inside the modal, so
-	 * Bootstrap's focus trap leaves it alone), the year buttons reset them, they are filled when the modal opens
+	 * Wires the export modal's range block: the two date inputs use the site's date picker (inside the dialog, so
+	 * the dialog keeps the focus), the year buttons reset them, they are filled when the modal opens
 	 * unless the user typed dates, and the data note follows every change.
 	 * @param {import('../pages/calendar.js').default} zmanLister
 	 */
@@ -617,7 +602,7 @@ export default class exportFriendly {
 			refreshNote();
 		};
 
-		const containerForPicker = /** @type {HTMLElement | undefined} */ (modal.querySelector(".modal-content") ?? undefined);
+		const containerForPicker = /** @type {HTMLElement | undefined} */ (modal.querySelector(".dialog-box") ?? undefined);
 		for (const input of [start, end]) {
 			attachDatePicker(input, { container: containerForPicker });
 			input.addEventListener("calendarInsert", () => {
@@ -647,7 +632,7 @@ export default class exportFriendly {
 				/** @type {HTMLElement} */ (button).style.order = button.getAttribute("data-exportrange-preset") == first ? "0" : "1");
 		};
 
-		modal.addEventListener("show.bs.modal", () => {
+		const onShow = () => {
 			localizeInputs();
 			const untouched = (/** @type {HTMLInputElement} */ input, /** @type {string} */ last) =>
 				!input.getAttribute("date-value") || input.getAttribute("date-value") == last;
@@ -662,12 +647,11 @@ export default class exportFriendly {
 				}
 				refreshNote();
 			}
-		});
-		// MDB measures the floating label's notch when it is set up, and a closed modal measures nothing
-		modal.addEventListener("shown.bs.modal", () => [start, end].forEach(refreshOutline));
+		};
+		modal.addEventListener("ui:show", event => { if (event.target === modal) onShow(); });
 		// the page's data (weather, refraction) can arrive after the modal opened: refresh the note, never the dates
 		document.addEventListener("zmanimRendered", () => {
-			if (modal.classList.contains("show"))
+			if (!modal.hidden)
 				refreshNote();
 		});
 		localizeInputs();
