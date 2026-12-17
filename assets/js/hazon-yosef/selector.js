@@ -20,57 +20,31 @@ const settingsURLOverride = (param) => urlParams.get(param) || localStorage.getI
  *   whether the one selected was added by the visitor (it isn't shared)
  */
 export function setUpLocationSelector({ onChange }) {
-	/** @type {import('@material/web/select/outlined-select.js').MdOutlinedSelect} */
-	// @ts-ignore
-	const matLocSelect = document.getElementById("locationSelector");
+	const matLocSelect = /** @type {HTMLSelectElement} */ (document.getElementById("locationSelector"));
 	const lastListedIndex = matLocSelect.options.length - 1;
 
 	if (isValidJSON(localStorage.getItem('hycal-customLocation'))) {
-		/** @type {import('@material/web/select/select-option.js').MdSelectOption} */
-		const header = document.createElement("md-select-option");
-		header.disabled = true;
-
-		const headerDiv = document.createElement("div");
-		headerDiv.setAttribute("slot", "headline");
-		headerDiv.style.fontWeight = "600";
-		headerDiv.style.opacity = "0.7";
-		headerDiv.style.padding = "6px 0";
-		headerDiv.appendChild(document.createTextNode("מיקום מותאם אישית"));
-		header.appendChild(headerDiv);
-		matLocSelect.appendChild(header);
-
+		const group = document.createElement("optgroup");
+		group.label = "מיקום מותאם אישית";
 		for (const customOption of JSON.parse(localStorage.getItem('hycal-customLocation'))) {
-			/** @type {import('@material/web/select/select-option.js').MdSelectOption} */
-			const optionElem = document.createElement("md-select-option");
-
-			optionElem.setAttribute('value', JSON.stringify({
+			group.appendChild(new Option(customOption.name, JSON.stringify({
 				lat: customOption.lat,
 				lng: customOption.lng,
 				elevation: customOption.elevation,
 				timezone: customOption.timeZone
-			}));
-
-			const optionDiv = document.createElement("div");
-			optionDiv.setAttribute("slot", "headline");
-			optionDiv.appendChild(document.createTextNode(customOption.name));
-
-			optionElem.displayText = customOption.name;
-
-			optionElem.appendChild(optionDiv);
-			matLocSelect.appendChild(optionElem);
+			})));
 		}
+		matLocSelect.appendChild(group);
 	}
 
 	if (settingsURLOverride('hycal-selectedLocation')) {
 		const selectedOption = [...matLocSelect.options].find(option => option.textContent.trim() == settingsURLOverride('hycal-selectedLocation'));
 		if (selectedOption)
-			matLocSelect.select(selectedOption.value);
+			selectedOption.selected = true;
 	}
 
+	// the place headings are <optgroup>s, not options: every option is a place
 	const locationGeoList = Array.from(matLocSelect.options).map(option => {
-		if (option.disabled)
-			return null;
-
 		const geoLData = JSON.parse(option.value);
 		return new KosherZmanim.GeoLocation(
 			option.textContent.trim(),

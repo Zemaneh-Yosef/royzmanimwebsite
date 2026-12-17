@@ -97,20 +97,7 @@ main { max-width: var(--page); margin: 0 auto; padding: var(--sp-5) var(--sp-5) 
 .home-search-body { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--pad); }
 .home-search-body > * { margin: 0; }
 .home-subheading { margin-bottom: var(--sp-2); font-size: var(--fs-m); }
-.home-search-row { display: flex; align-items: flex-end; gap: var(--sp-2); }
-.home-search-row > .field { flex: 1 1 auto; }
-.home-search-row > .field > input { min-height: calc(1.25 * var(--tap)); font-size: var(--fs-l); }
-.home-search-icons { height: calc(1.25 * var(--tap)); }
-.home-search-icons > #searchIcon { pointer-events: auto; cursor: pointer; } /* a tap searches, as Enter does */
-#Main.is-warning { border-color: var(--warn-text); }
-#Main.is-warning ~ .field-label, .home-warn { color: var(--warn-text); }
-.home-gps-wide { display: none; height: calc(1.25 * var(--tap)); width: calc(1.25 * var(--tap)); }
-@media (min-width: 60em) {
-	.home-gps-wide { display: inline-flex; }
-	.home-gps-narrow { display: none; }
-}
-#leafletMap { aspect-ratio: 16 / 9; margin-bottom: var(--sp-2); border-radius: var(--r-l); overflow: hidden; }
-.home-manual { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(.6 * var(--column))), 1fr)); grid-gap: var(--sp-2); gap: var(--sp-2); }
+/* The search box itself: assets/css/location-search.css */
 .home-instructions > * > :last-child, .home-disclaimer { margin-bottom: 0; }
 
 /* ─── About: the seal, the video and text, the rabbis' approbations (a tap widens one) ─── */

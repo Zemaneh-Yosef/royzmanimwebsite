@@ -1,6 +1,7 @@
 // @ts-check
 // Tooltip (data-tip="text", data-tip-side="end"; data-tip-off silences it), collapse (data-collapse="#id"),
-// toast, carousel (data-go="prev|next|0…" inside .carousel), and the menu link of the section in view.
+// toast, carousel (data-go="prev|next|0…" inside .carousel), the menu link of the section in view, and the
+// ripple of a flat button (.btn-flat).
 import { emit, hit, place, target } from "./util.js";
 
 export function startTooltips() {
@@ -116,4 +117,32 @@ export function watchSections(nav) {
 		if (section) observer.observe(section);
 	}
 	return observer;
+}
+
+/** A ripple from where a flat button (.btn-flat) is pressed; it fades once the press ends. The stylesheet hides it
+ * with reduced motion. */
+export function startRipples() {
+	document.addEventListener("pointerdown", (e) => {
+		const button = /** @type {HTMLElement | null} */ (hit(e, ".btn-flat"));
+		if (!button || button.matches(":disabled") || e.button !== 0) return;
+		const box = button.getBoundingClientRect();
+		// big enough to cover the button from the farthest corner
+		const size = 2 * Math.hypot(Math.max(e.clientX - box.left, box.right - e.clientX), Math.max(e.clientY - box.top, box.bottom - e.clientY));
+		const ripple = document.createElement("span");
+		ripple.className = "ripple";
+		ripple.setAttribute("aria-hidden", "true");
+		Object.assign(ripple.style, {
+			width: `${size}px`, height: `${size}px`,
+			left: `${e.clientX - box.left - size / 2}px`, top: `${e.clientY - box.top - size / 2}px`
+		});
+		button.appendChild(ripple);
+		const fade = () => {
+			removeEventListener("pointerup", fade);
+			removeEventListener("pointercancel", fade);
+			ripple.classList.add("is-fading");
+			setTimeout(() => ripple.remove(), 300);
+		};
+		addEventListener("pointerup", fade);
+		addEventListener("pointercancel", fade);
+	});
 }

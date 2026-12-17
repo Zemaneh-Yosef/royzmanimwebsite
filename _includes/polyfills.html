@@ -9,7 +9,7 @@
 		var needsCore = !Array.prototype.at || !String.prototype.at || !Array.prototype.flat || !Object.fromEntries
 			|| !Object.hasOwn || !Promise.allSettled || !String.prototype.replaceAll || typeof globalThis === "undefined"
 			|| typeof Iterator === "undefined" || !Iterator.prototype.toArray || typeof Intl.Locale === "undefined";
-		var needsDom = !HTMLElement.prototype.attachInternals || !Element.prototype.replaceChildren;
+		var needsDom = !Element.prototype.replaceChildren;
 
 		if (needsCore) document.write('<script src="/assets/libraries/polyfills/core.min.js"><\/script>');
 		if (needsDom) document.write('<script src="/assets/libraries/polyfills/dom.min.js"><\/script>');

@@ -54,49 +54,7 @@ offlineText, notEnoughChar) are the old page's.
 				</h2>
 				{% include ui/places-list.html links_only=true %}
 			</section>
-			<div class="home-search-row">
-				<label class="field has-icon">
-					<input autocomplete="off" type="search" id="Main" placeholder=" " />
-					<span class="field-label">Insert coordinates/location name/ZIP code</span>
-					<span class="field-icon home-search-icons" data-search-icons>
-						<i class="bi bi-search" aria-hidden="true" id="searchIcon"></i>
-						<span class="spinner" style="display: none;" role="status"><span class="visually-hidden">Loading...</span></span>
-						<i class="bi bi-x-circle-fill" style="display: none" aria-hidden="true"></i>
-					</span>
-				</label>
-				<button type="button" class="btn btn-icon home-gps-wide" aria-label="Use my device location" data-tip="Use my device location">
-					<i class="bi bi-pin-map" aria-hidden="true"></i>
-				</button>
-			</div>
-			<div class="menu floating" id="locationMenu" hidden></div>
-			<button type="button" class="btn btn-block home-gps-narrow">
-				<i class="bi bi-pin-map" aria-hidden="true"></i> Use my device location
-			</button>
-			<div id="notEnoughChar" class="field-hint home-warn" style="display: none;">Not enough characters. Please try again
-				with a minimum of three characters</div>
-			<div id="offlineText" class="alert alert-warn" style="display: none;">Seems like you're disconnected from the
-				internet! Searching by location name/ZIP code requires an internet connection, but you can insert your
-				coordinates manually.</div>
-			<p class="alert alert-danger" id="error" style="display: none">
-				<!--Hidden until shown-->
-			</p>
-			<div id="manualHelp" class="d-none">
-				<div id="leafletMap"></div>
-				<div id="manualContainer" class="home-manual">
-					<label class="field">
-						<select id="tz"><option value="" selected aria-label="blank"></option></select>
-						<span class="field-label">Timezone</span>
-					</label>
-					<label class="field">
-						<input type="text" id="cityInput" placeholder=" " />
-						<span class="field-label">Location Name</span>
-					</label>
-					<label class="field">
-						<input type="number" id="elevationInput" placeholder=" " />
-						<span class="field-label">Elevation</span>
-					</label>
-				</div>
-			</div>
+			{% include location-find/search.html %}
 			{% capture hebrewLocationText %}{% include location-find/hebrew.md %}{% endcapture %}
 			{% capture englishLocationText %}{% include location-find/english.md %}{% endcapture %}
 			<div class="home-instructions">

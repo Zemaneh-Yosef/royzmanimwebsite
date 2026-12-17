@@ -84,11 +84,9 @@ dark, phone and desktop, before going on; ask before every push.
   - Order as today, but in the search card saved places and the search come first, the instructions below. The
     subtitle is in the system font (it was Polin), as "system fonts only" was decided. Badges use the library's
     `.app-badges`; the flyers' carousel is the library's; the approbations strip is kept as it was.
-  - **`ui/location.js` is shared with Hazon Yosef.** It also works without Material Web and Bootstrap: the home page
-    gives `configureLocationSearch()` its own `suggestions` (the library's `Suggest`) and `showError` (the library's
-    toast); the icons are found in `[data-search-icons]` or `.input-group-text`; a plain `<select>` gets `<option>`s.
-    Hazon Yosef passes neither, so it keeps the md-menu, md-select-option, Bootstrap toast and padding: compared
-    before and after in the browser (same suggestions menu, icons and padding); its built pages are byte-identical.
+  - **`ui/location.js` is shared with Hazon Yosef.** The home page gives `configureLocationSearch()` its own
+    `suggestions` (the library's `Suggest`) and `showError` (the library's toast). (Since Hazon Yosef moved to the
+    library, it does the same; see below.)
   - Checked: desktop and phone, light and dark; suggestions (GeoNames) and picking one opens the calendar; typed
     coordinates show the map and 419 time zones; too-short warning; a failed search's toast; `?modalShow=tekufa`; the
     phone menu; the section links; the carousel; the approbations; no console errors; Bootstrap isn't loaded. Not
@@ -141,6 +139,31 @@ dark, phone and desktop, before going on; ask before every push.
     Levana card and "Copy to clipboard" for Jerusalem, no console errors. Not checked: the haze notice (the haze
     servers are blocked here).
   - Seen: `calendar.js` toggles `mb-0` on the Omer text, which nothing styles on the library (calendar too).
+- [x] Hazon Yosef on the library (the user asked 2026-12-17: one UI library only; the location search must work as
+  before, the rest may be compromised; "replace it everywhere, consistently"). **Waiting for the user's review.**
+  - Library: `.btn-flat` (flat, no glass) with a ripple from where it is pressed (`startRipples` in `js/small.js`;
+    hidden with reduced motion); only Hazon Yosef uses it. `.field.has-icon` now pads a `<select>` too. Icons
+    `plus-circle`, `share` added.
+  - The search box is one include for both pages, `_includes/location-find/search.html` (`hebrew=true` for Hazon
+    Yosef's labels), styled by `assets/css/location-search.css` (classes `search-*`, were `home-*` in `home.css`).
+    Hazon Yosef gives `configureLocationSearch()` the library's `Suggest` and toast, as home does; `location.js` lost
+    its Material Web and Bootstrap paths (md-menu, md-select-option, Bootstrap toast, `.input-group-text`), and both
+    options are now required. The failed-search toasts on Hazon Yosef are in Hebrew (my wording: it showed none
+    before, as it had no toast elements).
+  - Page: `pages/hazon-yosef-calendar.html` rewritten on the library (same hooks), its look in
+    `assets/css/hazon-yosef.css` (the library's tokens set for this page: greys, white, Polin, blue focus ring);
+    the layout `nothing_forceHB.html` loads the library only, `data-theme="light"`. The place list is a plain
+    `<select>` with `<optgroup>`s (`hazon-yosef/selector.js`), the visitor's places in "מיקום מותאם אישית". Material
+    Symbols became Bootstrap Icons. The search dialog is the library's.
+  - Deleted: `assets/libraries/materialComp`, `@material/web` and `element-internals-polyfill` (package.json,
+    lockfile; `dom.min.js` rebuilt without it and `polyfills.html` no longer checks `attachInternals`: that line
+    changes in every built page, flyers and printouts too), `assets/css/locationSearch.css`,
+    `bootstrap-no-color-media.rtl.min.css`, the Material Symbols font.
+  - Checked: build diff (only home, Hazon Yosef and the polyfill line elsewhere); the home page's search card
+    pixel-identical (desktop, phone) and its search still opens the calendar; Hazon Yosef desktop and phone, the
+    dialog, suggestions (GeoNames mocked: blocked here), picking one saves and selects it, switching places, week
+    arrows and days, the ripple. Not checked: real GPS, the share button (hidden without `navigator.share`), old
+    browsers. The GPS buttons aren't green, though the help text calls the icon green (on home too).
 - [ ] Ask the user whether to delete `_layouts/default.html`: no page uses it any more (the flyers have `flyer.html`).
 - [ ] Clean-up, and comparison of Hazon Yosef, flyers, shul-walls and printouts with `main`: delete
   `pages/layout-preview.html` and `_includes/toasts/fail-toast-ui.html` if still unused; once no page uses
@@ -179,16 +202,19 @@ everywhere; themes are variables, never a branch on the theme's name.
    subagent's `model`: haiku for mechanical work, sonnet for some judgment, opus only for hard design or debugging,
    and say so first.
 2. **All decisions go through the user**: anything ambiguous or that they did not specify. Do not assume; lay out the options.
-3. **Hazon Yosef (hard rule)**: its code may change, its looks may not. Compare it before and after any change to
-   something it shares with the main site: `core.css`, `locationSearch.css`, `_includes/location-find/hebrew.md`,
-   `polyfills.html`, `pwa.html`, `assets/js/ui/location.js`, `assets/js/ui/zmanim-list.js`, `assets/js/core/`,
-   `assets/js/misc/`, and Bootstrap/MDB/Material Web/Bootstrap Icons (layout `nothing_forceHB`). Check its location
-   dialog and place selector too. Put this rule in every subagent's brief.
+3. **Hazon Yosef**: it is on the library now (2026-12-17). The user's one hard requirement there is the location
+   search: suggestions while typing, matching anywhere in the name (not only its start, as `<datalist>` would; a ZIP
+   code finds its place), and picking one goes to it. Its look may change a little; keep it close to today's
+   (white cards on light grey, Polin, flat buttons with a ripple). Check it after any change to what it shares:
+   `core.css`, `location-search.css`, `_includes/location-find/`, `polyfills.html`, `pwa.html`,
+   `assets/js/ui/location.js`, `assets/js/ui/zmanim-list.js`, `assets/js/core/`, `assets/js/misc/` and the library.
+   Put this in every subagent's brief.
 4. Nothing is pushed, merged or published without their go-ahead, asked for each time. The live site changes once, at the merge.
 
 ## Decisions made
 
-- **Scope:** the interactive site (home, calendar, FAQ, Handasi, 3D horizon, offline, …). Flyers, shul-walls and
+- **Scope:** the interactive site (home, calendar, FAQ, Handasi, 3D horizon, offline, …) and, since 2026-12-17,
+  Hazon Yosef (one UI library only). Flyers, shul-walls and
   printouts keep their old files and look, so Bootstrap stays in the repository for them. Flyers also use
   `_layouts/default.html` (the default in `_config.yml`), so give them a frozen copy of it before changing it.
 - **Layout: keep everything where it is today, only restyle it.** In particular:
@@ -275,7 +301,8 @@ Watch for:
 
 ## Using the library
 
-`pnpm build:ui` after any change in `scripts/ui/`; commit its two outputs. Markup examples are in `pages/ui-sample.html`
+`pnpm build:ui` after any change in `scripts/ui/`; commit its two outputs. `.btn-flat` (with its ripple) is for Hazon
+Yosef only; the rest of the site uses the glass buttons. Markup examples are in `pages/ui-sample.html`
 and in the comments of `css/` and `js/`. Behaviour comes from attributes: `data-dialog="#id"`, `data-close`,
 `data-static`, `data-tab="#pane"`, `data-menu="#id"`, `data-tip`, `data-collapse="#id"`, `data-go`, `data-reveal`,
 `data-no-reveal`. `ui.js` exports `openDialog, closeDialog, closeMenu, Suggest, toast, watchSections, setUpTabs, showTab`.

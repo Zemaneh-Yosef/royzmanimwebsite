@@ -1,0 +1,56 @@
+{% comment %}
+The location search box, its suggestions, the GPS button, its messages and the manual entry (map, time zone, name,
+elevation): the home page (pages/index.html) and Hazon Yosef (pages/hazon-yosef-calendar.html). Script:
+ui/location.js, which the page sets up with configureLocationSearch() (pages/home.js, hazon-yosef/search.js); styles:
+assets/css/location-search.css. include.hebrew: the labels in Hebrew (Hazon Yosef is in Hebrew only).
+{% endcomment %}
+{% if include.hebrew %}
+	{% assign searchLabel = "הכנס קואורדינטות/שם מיקום/מיקוד" %}{% assign gpsLabel = "השתמש במיקום הנוכחי שלי" %}
+	{% assign tzLabel = "אזור זמן" %}{% assign nameLabel = "שם המקום" %}{% assign elevationLabel = "גובה" %}
+{% else %}
+	{% assign searchLabel = "Insert coordinates/location name/ZIP code" %}{% assign gpsLabel = "Use my device location" %}
+	{% assign tzLabel = "Timezone" %}{% assign nameLabel = "Location Name" %}{% assign elevationLabel = "Elevation" %}
+{% endif %}
+<div class="search-row">
+	<label class="field has-icon">
+		<input autocomplete="off" type="search" id="Main" placeholder=" " />
+		<span class="field-label">{{ searchLabel }}</span>
+		<span class="field-icon search-icons" data-search-icons>
+			<i class="bi bi-search" aria-hidden="true" id="searchIcon"></i>
+			<span class="spinner" style="display: none;" role="status"><span class="visually-hidden">Loading...</span></span>
+			<i class="bi bi-x-circle-fill" style="display: none" aria-hidden="true"></i>
+		</span>
+	</label>
+	<button type="button" class="btn btn-icon search-gps-wide" aria-label="{{ gpsLabel }}" data-tip="{{ gpsLabel }}">
+		<i class="bi bi-pin-map" aria-hidden="true"></i>
+	</button>
+</div>
+<div class="menu floating" id="locationMenu" hidden></div>
+<button type="button" class="btn btn-block search-gps-narrow">
+	<i class="bi bi-pin-map" aria-hidden="true"></i> {{ gpsLabel }}
+</button>
+<div id="notEnoughChar" class="field-hint search-warn" style="display: none;">Not enough characters. Please try again
+	with a minimum of three characters</div>
+<div id="offlineText" class="alert alert-warn" style="display: none;">Seems like you're disconnected from the
+	internet! Searching by location name/ZIP code requires an internet connection, but you can insert your
+	coordinates manually.</div>
+<p class="alert alert-danger" id="error" style="display: none">
+	<!--Hidden until shown-->
+</p>
+<div id="manualHelp" class="d-none">
+	<div id="leafletMap"></div>
+	<div id="manualContainer" class="search-manual">
+		<label class="field">
+			<select id="tz"><option value="" selected aria-label="blank"></option></select>
+			<span class="field-label">{{ tzLabel }}</span>
+		</label>
+		<label class="field">
+			<input type="text" id="cityInput" placeholder=" " />
+			<span class="field-label">{{ nameLabel }}</span>
+		</label>
+		<label class="field">
+			<input type="number" id="elevationInput" placeholder=" " />
+			<span class="field-label">{{ elevationLabel }}</span>
+		</label>
+	</div>
+</div>

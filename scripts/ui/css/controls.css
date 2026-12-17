@@ -25,6 +25,17 @@
 .btn-text { color: var(--primary-text); }
 .btn-text:hover, .btn-close:hover { background: var(--hover); filter: none; }
 .btn-close { width: var(--tap); padding: 0; flex: none; }
+/* Flat: no glass, no edge, no shadow; a ripple spreads from where it is pressed (js/small.js). Only Hazon Yosef's
+   page uses it, which keeps the look it was made with; the rest of the site is glass. */
+.btn-flat { position: relative; overflow: hidden; border-color: transparent; border-radius: var(--r-s); background: var(--panel-2); box-shadow: none; }
+.btn-flat:hover { filter: brightness(.96); }
+.ripple {
+	position: absolute; border-radius: 50%; background: currentColor; opacity: .2; pointer-events: none;
+	transform: scale(0); animation: ui-ripple .5s cubic-bezier(.4, 0, .2, 1) forwards;
+}
+.ripple.is-fading { opacity: 0; transition: opacity .3s; }
+@keyframes ui-ripple { to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .ripple { display: none; } }
 
 /* On glass a button is plain and tonal: glass never sits on glass */
 .floating .btn:not(.btn-primary):not(.btn-danger):not(.btn-text):not(.btn-close),
@@ -66,7 +77,7 @@
 /* an icon inside the box, at its start */
 .field-icon { position: absolute; top: 0; left: 0; width: var(--tap); height: calc(1.1 * var(--tap)); display: flex; align-items: center; justify-content: center; color: var(--muted); pointer-events: none; }
 [dir="rtl"] .field-icon { left: auto; right: 0; }
-.field.has-icon > input { padding-inline-start: var(--tap); }
+.field.has-icon > input, .field.has-icon > select { padding-inline-start: var(--tap); }
 .field.has-icon > input:placeholder-shown:not(:focus) ~ .field-label { left: calc(var(--tap) - .25rem); max-width: calc(100% - var(--tap) - .25rem); }
 [dir="rtl"] .field.has-icon > input:placeholder-shown:not(:focus) ~ .field-label { left: auto; right: calc(var(--tap) - .25rem); }
 .field-hint { margin: .25rem 0 0; color: var(--muted); font-size: var(--fs-s); }

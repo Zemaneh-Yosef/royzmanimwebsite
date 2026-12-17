@@ -3,7 +3,7 @@
 import { startDialogs } from "./dialog.js";
 import { startMenus } from "./menu.js";
 import { startReveal } from "./reveal.js";
-import { startCarousels, startCollapses, startTooltips } from "./small.js";
+import { startCarousels, startCollapses, startRipples, startTooltips } from "./small.js";
 import { setUpTabs, startTabs } from "./tabs.js";
 
 export { openDialog, closeDialog } from "./dialog.js";
@@ -17,5 +17,6 @@ startTabs();
 startTooltips();
 startCollapses();
 startCarousels();
+startRipples();
 startReveal();
 setUpTabs(document); // a module runs once the page is parsed
