@@ -26,6 +26,14 @@ the build (patterns built with `new RegExp(…)` aren't checked), and browser AP
 need a polyfill in `scripts/legacy/polyfills/` (then run `pnpm build:polyfills`).
 New workers must be started with `spawnWorker()` from `assets/js/misc/worker.js` and listed in `WORKERS`.
 
+### The UI library
+
+`scripts/ui/` holds the site's own UI library (look, behaviour and icons). After changing it, run `pnpm build:ui`
+and commit the two files it writes, `assets/libraries/ui/ui.css` and `ui.js`. Colours and effects are variables in
+`scripts/ui/css/tokens.css` (light) and `tokens-dark.css`; an icon the site starts using is added to `icons.json`.
+Sizes are there too: rules use those variables (or `em`) rather than lengths of their own, so that everything
+grows with the screen. Every component is shown on `/ui-sample`.
+
 ### Offline use
 
 The build also fills in the service worker's offline file list (`scripts/pwa/precache.mjs`): the home page,
@@ -48,7 +56,7 @@ again. Put one on a page with `{% include image.html name="logo" sizes="208px" a
 | `core/` | The calculation: `ROYZmanim.js` (the zemanim), `WebsiteCalendar.js` / `WebsiteLimudCalendar.js` (the Jewish calendar, learning cycles), tekufot, the Shabbat / Yom Tov / fast cards (`day-cards.js`), the calendar's settings model. No DOM and no settings: workers and the notification server use it. |
 | `astro/` | Our astronomy, weather and horizon data (below), and the visible-sunrise worker. |
 | `ui/` | What several pages share: the live zemanim list (`zmanim-list.js`), the location search and modal, the map. |
-| `pages/` | One page each: `calendar.js` (/calendar, /applecal, /handasi-hazeman), `home.js`, `landing.js`, `parasha-kiddush.js`. |
+| `pages/` | One page each: `calendar.js` (/calendar, /handasi-hazeman), `home.js`, `home-bar.js`, `parasha-kiddush.js`. |
 | `hazon-yosef/`, `horizon-3d/`, `shul-wall/`, `flyers/` | Those pages and their parts. |
 | `print/` | The printouts: `monthly/`, `weekly/`, and what both use. |
 | `features/` | The calendar's extras: export (ICS, Excel), Birkat Halevana, notifications, saved places. |
