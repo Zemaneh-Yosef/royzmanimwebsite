@@ -57,6 +57,33 @@ export default class zmanimListUpdater extends ZmanimList {
 
 		document.addEventListener('zmanimsettingchange', (/** @type {any} */ e) => this.settingChanged(e.detail.key));
 
+		/** Each row's times as shown, for folding today's earlier times @type {WeakMap<HTMLElement, Temporal.ZonedDateTime[]>} */
+		this._rowTimes = new WeakMap();
+		/** The day whose earlier times the visitor opened: they stay open that day */
+		this._pastOpenedOn = '';
+		// a tap on the faded row opens the earlier times instead of the row's own description
+		document.addEventListener('click', (e) => {
+			const summary = e.target instanceof Element ? e.target.closest('.foldingPast > .pastPeek > summary') : null;
+			if (!summary) return;
+			e.preventDefault();
+			this._pastOpenedOn = this.jCal.getDate().withCalendar('iso8601').toString();
+			this.foldPastTimes();
+		});
+		// the narrow and the wide rows differ (a row per opinion, or side by side): fold again when the list's width
+		// changes (by its width: the rows themselves may be the folded ones)
+		if ('ResizeObserver' in window) {
+			const widths = new WeakMap();
+			const observer = new ResizeObserver((entries) => {
+				for (const entry of entries) {
+					const width = Math.round(entry.contentRect.width);
+					if (widths.get(entry.target) === width) continue;
+					widths.set(entry.target, width);
+					if (this.zmanCalc) this.foldPastTimes();
+				}
+			});
+			queryAllElements('[data-zfFind="calendarFormatter"]').forEach((list) => observer.observe(list));
+		}
+
 		/** The location modal: direction & map, technical details, editing */
 		this.locationModalUI = new LocationModal(this);
 
@@ -125,6 +152,11 @@ export default class zmanimListUpdater extends ZmanimList {
 			this.resetCalendar();
 			return;
 		}
+		if (key == 'foldPastTimes') {
+			this._pastOpenedOn = '';
+			this.foldPastTimes();
+			return;
+		}
 		this.dtF = this.timeFormat();
 		this._updateLocationDisplay();
 		this.lastData = {};
@@ -151,6 +183,7 @@ export default class zmanimListUpdater extends ZmanimList {
 	 * @param {import("../ui/zmanim-list.js").ZmanInfo} [info]
 	 */
 	rowRendered(timeSlot, zmanId, info) {
+		this._rowTimes.set(timeSlot, info?.zDTObj ? [info.zDTObj] : []);
 		if (info && (zmanId == 'sunrise' || zmanId == 'sunset'))
 			renderSolarIcons(timeSlot, zmanId, info.solar);
 
@@ -174,15 +207,77 @@ export default class zmanimListUpdater extends ZmanimList {
 		})));
 	}
 
+	listChanged() {
+		// a row of several opinions: the times of those shown (each has its "up next" marker)
+		for (const [upNextElem, , info] of this._upNextMarks) {
+			const row = upNextElem.closest('[data-zmanid]');
+			if (!(row instanceof HTMLElement) || !(info.display > 0) || !info.zDTObj) continue;
+			const times = this._rowTimes.get(row);
+			if (times && !times.some((t) => t.equals(info.zDTObj))) times.push(info.zDTObj);
+		}
+		this.foldPastTimes();
+	}
+
+	/**
+	 * Today's morning times that have passed (up to and including midday) fold away under the last of them,
+	 * which fades into the page with "Earlier times (n)" on it; a tap opens them for the day. A row of two
+	 * opinions folds once both have passed. Off in the settings, on another day, or with fewer than two to fold:
+	 * every row shows.
+	 */
+	foldPastTimes() {
+		const day = this.jCal.getDate().withCalendar('iso8601');
+		const today = Temporal.Now.plainDateISO(this.geoLocation.getTimeZone());
+		const on = settings.foldPastTimes() && day.equals(today) && this._pastOpenedOn !== day.toString();
+		const now = Temporal.Now.instant();
+
+		for (const list of queryAllElements('[data-zfFind="calendarFormatter"]')) {
+			list.classList.remove('foldingPast');
+			for (const row of list.querySelectorAll('.pastHidden, .pastPeek'))
+				row.classList.remove('pastHidden', 'pastPeek');
+			list.querySelector('.pastLabel')?.remove();
+			if (!on) continue;
+
+			const rows = [...list.children].filter((row) => row instanceof HTMLElement && row.hasAttribute('data-zmanid'));
+			const midday = rows.map((row) => row.getAttribute('data-zmanid') == 'hatzoth' && this._rowTimes.get(row)?.[0]).find(Boolean);
+			if (!midday) continue;
+			const done = (/** @type {Temporal.ZonedDateTime} */ t) =>
+				Temporal.Instant.compare(t.toInstant(), now) <= 0 && Temporal.ZonedDateTime.compare(t, midday) <= 0;
+
+			/** @type {HTMLElement[]} */
+			const past = [];
+			for (const row of rows) {
+				if (getComputedStyle(row).display == 'none') continue;
+				const times = this._rowTimes.get(row);
+				if (!times?.length || !times.every(done)) break;
+				past.push(row);
+			}
+			if (past.length < 2) continue;
+
+			list.classList.add('foldingPast');
+			past.forEach((row, i) => row.classList.add(i == past.length - 1 ? 'pastPeek' : 'pastHidden'));
+			const label = document.createElement('span');
+			label.className = 'pastLabel';
+			label.innerHTML = '<i class="bi bi-chevron-up" aria-hidden="true"></i> '
+				+ `<span class="lang lang-he">זמנים שעברו (${past.length})</span>`
+				+ `<span class="lang lang-he-Latn">Earlier times (${past.length})</span>`
+				+ `<span class="lang lang-en">Earlier times (${past.length})</span>`;
+			past[past.length - 1].querySelector('summary')?.append(label);
+		}
+	}
+
 	// ─── Location Modal ───────────────────────────────────────────────────────
 
-	/** The location modal was opened: draw the map and fill in the current data */
-	openLocationModal() {
+	/** The location modal was opened: draw the map and fill in the current data @param {Event} [event] */
+	openLocationModal(event) {
+		// the library's dialog events bubble: a tab inside it sends ui:shown too
+		if (event?.type.startsWith("ui:") && event.target !== event.currentTarget) return;
 		this.locationModalUI.open();
 	}
 
-	/** The location modal was closed: drop the map */
-	closeLocationModal() {
+	/** The location modal was closed: drop the map @param {Event} [event] */
+	closeLocationModal(event) {
+		// the library's dialog events bubble: a tab inside it sends ui:shown too
+		if (event?.type.startsWith("ui:") && event.target !== event.currentTarget) return;
 		this.locationModalUI.close();
 	}
 
@@ -228,8 +323,8 @@ export default class zmanimListUpdater extends ZmanimList {
 	_teardownLocationModal() {
 		const locationModal = document.getElementById('locationModal');
 		if (locationModal) {
-			locationModal.removeEventListener('shown.bs.modal', this._boundOpenLocationModal);
-			locationModal.removeEventListener('hidden.bs.modal', this._boundCloseLocationModal);
+			locationModal.removeEventListener('ui:shown', this._boundOpenLocationModal);
+			locationModal.removeEventListener('ui:hidden', this._boundCloseLocationModal);
 		}
 	}
 
@@ -240,8 +335,8 @@ export default class zmanimListUpdater extends ZmanimList {
 	_attachLocationModal() {
 		const locationModal = document.getElementById('locationModal');
 		if (locationModal) {
-			locationModal.addEventListener('shown.bs.modal', this._boundOpenLocationModal);
-			locationModal.addEventListener('hidden.bs.modal', this._boundCloseLocationModal);
+			locationModal.addEventListener('ui:shown', this._boundOpenLocationModal);
+			locationModal.addEventListener('ui:hidden', this._boundCloseLocationModal);
 		}
 	}
 
@@ -443,7 +538,7 @@ export default class zmanimListUpdater extends ZmanimList {
 		makamElems.details.classList.add("smallContent");
 
 		if (!makamElems.details.lastElementChild.classList.contains("accordianContent")) {
-			makamElems.details.appendChild(document.createElement("dl")).classList.add("accordianContent");
+			makamElems.details.appendChild(document.createElement("dl")).classList.add("accordianContent", "fold-body");
 		}
 
 		makamElems.details.lastElementChild.innerHTML = Object.entries(KosherZmanim.Makam.getMakamData(this.jCal.shabbat()))
@@ -656,8 +751,22 @@ export default class zmanimListUpdater extends ZmanimList {
 		this._renderDafYomi();
 		this._renderSeasonalPrayers();
 		this._renderShaotZmaniyot();
+		this._renderPrintHead();
 
 		this.renderHiloulot();
+	}
+
+	/** The letterhead a print of the page has (hidden on screen): the place, then the day in English and in Hebrew,
+	 * as "Thursday, December 17th, 2026 - ז' טבת, תשפ"ז"; for a visitor reading in Hebrew, the Hebrew date first */
+	_renderPrintHead() {
+		const place = this.geoLocation.getLocationName() || "";
+		const civil = `${this.jCal.formatFancyDate({ monthLength: 'long', dayLength: 'long', ordinal: true }).en}, ${this.jCal.getDate().year}`;
+		const jewish = `<bdi lang="he">${this.jCal.formatJewishFullDate().hebrew}</bdi>`;
+		const day = settings.language() === "he" ? `${jewish} - <bdi lang="en">${civil}</bdi>` : `${civil} - ${jewish}`;
+		if (this.lastData.printHead === place + day) return;
+		this.lastData.printHead = place + day;
+		for (const elem of queryAllElements('[data-zfReplace="PrintLocation"]')) elem.textContent = place;
+		for (const elem of queryAllElements('[data-zfReplace="PrintDate"]')) elem.innerHTML = day;
 	}
 
 	// ─── Render: Tefilah-rule sub-renders ─────────────────────────────────────

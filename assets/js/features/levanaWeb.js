@@ -75,6 +75,8 @@ export default class LevanaCard {
 	/** @param {HTMLElement} root the [data-zfFind="LevanaCard"] element */
 	constructor(root) {
 		this.root = root;
+		/** the night the end rows were last opened or closed for (renderFold) */
+		this.foldNight = '';
 	}
 
 	// ─── Entry points ───────────────────────────────────────────────────────
@@ -447,6 +449,26 @@ export default class LevanaCard {
 		const visible = Object.values(rows).filter(r => r.style.display !== 'none').sort((a, b) => +a.style.order - +b.style.order);
 		for (const r of Object.values(rows))
 			r.classList.toggle('levanaLast', r === visible[visible.length - 1]);
+
+		this.renderFold(ctx, updater);
+	}
+
+	/**
+	 * The end rows fold under the title. They open by themselves from the last night before the strict end
+	 * (or the early end, when that comes first): an end after midnight, or after dawn, belongs to the night
+	 * before it. A visitor's own opening or closing stays until another night is shown.
+	 * @param {MonthContext} ctx
+	 * @param {ZmanimListUpdater} updater
+	 */
+	renderFold(ctx, updater) {
+		const selected = updater.jCal.getDate().withCalendar('iso8601');
+		const end = ctx.useEarlyTimes && Temporal.ZonedDateTime.compare(ctx.endEarlyIkar, ctx.endStrict) < 0 ? ctx.endEarlyIkar : ctx.endStrict;
+		const night = `${selected}|${end}`;
+		if (night === this.foldNight)
+			return;
+		this.foldNight = night;
+		const nextSunset = updater.zmanCalc.chainDate(selected.add({ days: 1 })).getShkiya();
+		/** @type {HTMLDetailsElement} */ (this.find('levanaFold')).open = Temporal.ZonedDateTime.compare(end, nextSunset) < 0;
 	}
 
 	/**
