@@ -31,6 +31,12 @@
 	--day: calc(9.1 * var(--fs-xl) + 2 * var(--tap) + 2 * var(--sp-2) + 2 * var(--pad));
 	--times: 29rem;
 	--reach: 5rem; /* how far the pointer's light goes */
+	/* The sidebar: slim, an icon with room around it; wide, the logo and the names of the saved places */
+	--rail: calc(var(--tap) + 2 * var(--sp-4));
+	--rail-wide: calc(.75 * var(--column));
+	/* From here the sidebar replaces the header: the slim sidebar beside the calendar's two sides (--day 22.7rem on a
+	   full desktop, --times 29rem) and their gaps and margins. Written out, since a query can't add variables up. */
+	--with-sidebar: 60rem;
 
 	--slide: .25s cubic-bezier(.4, 0, .2, 1); /* sections opening and closing */
 

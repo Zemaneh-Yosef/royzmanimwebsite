@@ -28,8 +28,10 @@ ${codes.map(({ name, code }) => `.bi-${name}::before{content:"\\${code}"}`).join
 
 const dark = await read("css/tokens-dark.css");
 const tokens = (await read("css/tokens.css")).replace("/* @dark */",
-	`@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {\n${dark}} }\n:root[data-theme="dark"] {\n${dark}}`);
-const css = [tokens, await read("css/base.css"), await icons(), await read("css/controls.css"), await read("css/surfaces.css"), await read("css/utilities.css")].join("\n");
+	// data-theme="dark" on any element makes that part dark: the sidebar and header are, in both themes
+	`@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {\n${dark}} }\n[data-theme="dark"] {\n${dark}}`);
+const css = [tokens, await read("css/base.css"), await icons(), await read("css/controls.css"), await read("css/surfaces.css"),
+	await read("css/shell.css"), await read("css/utilities.css")].join("\n");
 
 // token(--name) in a query: that token's value, since queries can't read variables
 const finished = css.replace(/token\((--[\w-]+)\)/g, (_, name) => {

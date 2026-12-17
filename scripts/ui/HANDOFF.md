@@ -17,7 +17,22 @@ without a push the other instance won't see it.
 ## Progress
 
 - [x] Library and sample page, **approved by the user on 2026-12-16**
-- [ ] Shared layout and dialogs (next; not started)
+- [ ] Shared layout and dialogs: **built, waiting for the user's review** at `/layout-preview` (2026-12-16)
+  - New layout `_layouts/site.html` (sidebar, narrow header with its menu, About menu, the shared dialogs), its
+    styles in the library (`scripts/ui/css/shell.css`, tokens `--rail`, `--rail-wide`, `--with-sidebar`), its script
+    `assets/js/settings/siteLoad.js` (language, sidebar, `settingsDialog.js`).
+  - New includes: `_includes/dialogs/{text,settings,mobile,places,haskamot,not-supported}.html`,
+    `_includes/ui/places-list.html`, `_includes/toasts/fail-toast-ui.html` (shown by removing `hidden`; location.js
+    still shows the old one with `bootstrap.Toast`: change that with the home page).
+  - `_layouts/flyer.html` (frozen copy) and its `_config.yml` rule are in.
+  - `docLoadBlock.js`: opens the new not-supported dialog too; the old path is unchanged.
+  - Checked: every built HTML page is byte-identical to before (Hazon Yosef, flyers, printouts, shul-walls and the
+    unmigrated pages included). Hazon Yosef loads none of the changed files. The flyers, printouts and shul-walls
+    load `docLoadBlock.js`, whose change only acts on the new dialog, which they don't have. In the browser: wide and
+    slim sidebar, About menu, every dialog, Hebrew right to left, light and dark, phone width with the menu, no
+    console errors. Not checked: real old browsers, the not-supported dialog in one.
+  - `landing.html` is not touched: it moves with the home page.
+  - Moving a page onto it: `layout: site`, and the library's markup for the page itself. Delete `pages/layout-preview.html` at the clean-up.
 - [ ] Calendar
 - [ ] Home page
 - [ ] Simpler pages
@@ -25,12 +40,17 @@ without a push the other instance won't see it.
 
 ## Waiting for the user
 
-Nothing at the moment.
+- Review of the layout and dialogs at `/layout-preview`. Choices made there that follow the approved design but
+  that the user hasn't seen yet: the sidebar and header in navy with a gold edge in both themes (as `--cover` in
+  `tokens.css` says), the sidebar's rows box-shaped without the lines between them, the About menu as a glass menu,
+  the settings' choices as segmented switches, and the dialogs' section headings one size larger (h3 under the
+  dialog's h2). Also added to the library: a `.d-none` helper (placesList.js and pwa.js use it), the `list` icon, and
+  `data-theme="dark"` now works on any element, not only the root.
 
 ## Where things stand
 
 - The library is built (`scripts/ui/`, outputs in `assets/libraries/ui/`) and every component is on `/ui-sample`.
-- **No page of the site uses it yet.** The design is approved, so migration can start.
+- **No page of the site uses it yet.** The new layout `site.html` is ready for them; only `/layout-preview` uses it.
 - `/applecal` was deleted at the user's request, with no redirect.
 
 ## The goal
@@ -71,6 +91,17 @@ everywhere; themes are variables, never a branch on the theme's name.
     (shabbat, levana, extra), centers the left side vertically, and on narrow screens shows levana and extra *after*
     the tabs: keep that when migrating, which `.split` alone doesn't do.
   - Notifications, Export (Digital), Copy to clipboard and Print belong to the Times Display tab, not the date card.
+- **Migration path (2026-12-16):** the library can't share a page with Bootstrap (both have `.btn`, `.card`,
+  `.container`…), so a **new layout `_layouts/site.html`** is built beside the old one and each page moves onto it
+  when that page is migrated. `default.html` stays untouched until the last page has moved.
+- **Flyers' frozen layout:** today's `default.html` copied to `_layouts/flyer.html`; a `_config.yml` default gives it
+  to everything under `pages/flyers`. No flyer file is edited.
+- **Dialogs in the layout step:** the frame, plus the simple shared dialogs (about, credits, haskamot, settings,
+  mobile, places, not-supported) and the fail toast. The contents of location, export, notifications and shaah zmanit
+  move with the calendar step. The old `_includes/modals/` stay for unmigrated pages and the flyers.
+- **Checkpoint page:** a temporary unlinked page with only the new layout and its dialogs, deleted at clean-up.
+- **Sidebar or header:** the sidebar shows from `--with-sidebar` (60rem), where the slim sidebar and the calendar's two
+  sides fit; below it, the header with its menu button. Today this was 992px.
 - **Calendar's one primary button** is "Select a date"; those four are secondary.
 - **Home page:** keep the hero photo, gold logo and subtitle. In the location box, saved places and search come first
   and the instructions move below; no text is removed.
@@ -97,7 +128,7 @@ everywhere; themes are variables, never a branch on the theme's name.
 
 ## Next steps
 
-1. Shared layout and dialogs: `_layouts/default.html`, `_layouts/landing.html`, `_includes/modals/*`, `_includes/toasts/failToast.html`.
+1. Shared layout and dialogs: built as `_layouts/site.html` (see Progress); waiting for the user's review. Then the calendar.
 2. Calendar: `pages/calendar.html`, `assets/css/{style,dark,accordian,core}.css`, `assets/js/pages/calendar.js`.
 3. Home: `pages/index.html`, `assets/css/landing.css`, `assets/js/pages/{home,landing}.js`.
 4. The simpler pages; good work for a cheaper model.
@@ -123,6 +154,8 @@ and in the comments of `css/` and `js/`. Behaviour comes from attributes: `data-
 `data-no-reveal`. `ui.js` exports `openDialog, closeDialog, closeMenu, Suggest, toast, watchSections, setUpTabs, showTab`.
 `data-theme="light|dark"` on the root overrides the device.
 
-Preview: `bundle exec jekyll serve --incremental --safe --port 4000` (in `.claude/launch.json` on the user's computer,
-which is not in git). With `--safe`, the WebP image copies and the old-browser step are missing (logos may not load); `bundle exec jekyll build` does both.
+Preview: `bundle exec jekyll serve --incremental --safe --port 4000` (`jekyll-serve` in `.claude/launch.json`, which
+*is* in git). With `--safe`, the WebP image copies and the old-browser step are missing, so the logos don't load;
+`bundle exec jekyll serve --incremental --port 4001` does both and takes a few seconds. Don't run both at once: they
+share `_site`. To compare pages before and after, build each with `-d` into a scratch folder and `diff -rq` them.
 On Windows, Node comes from fnm: run `fnm env --shell powershell | Out-String | Invoke-Expression` first.

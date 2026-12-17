@@ -2,6 +2,7 @@
 .container { width: 100%; max-width: var(--page); margin-left: auto; margin-right: auto; padding-left: var(--sp-5); padding-right: var(--sp-5); }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(.75 * var(--column))), 1fr)); grid-gap: var(--sp-4); gap: var(--sp-4); }
 .visually-hidden { position: absolute !important; width: 1px !important; height: 1px !important; margin: -1px !important; padding: 0 !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; border: 0 !important; }
+.d-none { display: none !important; }
 .text-muted { color: var(--muted) !important; }
 .text-center { text-align: center !important; }
 .text-nowrap { white-space: nowrap !important; }

@@ -13,6 +13,11 @@ defaults:
     values:
       permalink: /:basename:output_ext
       layout: "default"
+  # The flyers keep the look they were made with: a frozen copy of the old default layout
+  - scope:
+      path: "pages/flyers"
+    values:
+      layout: "flyer"
 
 # Jekyll's defaults, plus the build scripts for older browsers (see _plugins/legacy-browsers.rb)
 exclude:

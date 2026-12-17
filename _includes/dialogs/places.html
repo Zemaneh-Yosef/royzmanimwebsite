@@ -1,0 +1,16 @@
+<div class="dialog" id="placesModal" role="dialog" aria-modal="true" aria-labelledby="placesModalLabel" hidden>
+	<div class="dialog-box">
+		<div class="dialog-head">
+			<h2 class="dialog-title" id="placesModalLabel">
+				<i class="bi bi-geo-alt" aria-hidden="true"></i>
+				<span class="lang lang-he">המקומות שלי</span>
+				<span class="lang lang-he-Latn">Your Places</span>
+				<span class="lang lang-en">Your Places</span>
+			</h2>
+			<button type="button" class="btn btn-close" data-close aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+		</div>
+		<div class="dialog-body">
+			{% include ui/places-list.html %}
+		</div>
+	</div>
+</div>

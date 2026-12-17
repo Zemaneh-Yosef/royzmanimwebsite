@@ -1,0 +1,88 @@
+// @ts-check
+
+// The Settings dialog (_includes/dialogs/settings.html): shows the saved choices and saves what is picked. The same
+// as the part of docLoad.js the old pages use; that one is left as it is for the printouts until the clean-up.
+
+import { handleLanguage, settings, saveSetting, announceSettingChange } from "./handler.js";
+import { isInIsrael } from "../misc/israel.js";
+import { scheduleSync } from "../features/pushNotifications.js";
+
+export function setUpSettingsDialog() {
+	if (!document.getElementById('settingsModal')) return;
+
+	if (settings.timeFormat() == "h12") {
+		document.getElementById("12h").checked = true;
+		document.getElementById("24h").checked = false;
+	} else {
+		document.getElementById("12h").checked = false;
+		document.getElementById("24h").checked = true;
+	}
+
+	if (settings.language() == "he") {
+		document.getElementById('hebrew').checked = true;
+		document.getElementById('enet').checked = false;
+		document.getElementById('enli').checked = false;
+	} else if (settings.language() == "he-Latn") {
+		document.getElementById('hebrew').checked = false;
+		document.getElementById('enet').checked = true;
+		document.getElementById('enli').checked = false;
+	} else {
+		document.getElementById('hebrew').checked = false;
+		document.getElementById('enet').checked = false;
+		document.getElementById('enli').checked = true;
+	}
+
+	if (document.getElementById('showSeconds') && document.getElementById('onHoverSeconds')) {
+		if (settings.seconds()) {
+			document.getElementById('showSeconds').checked = true;
+			document.getElementById('onHoverSeconds').checked = false;
+		} else {
+			document.getElementById('showSeconds').checked = false;
+			document.getElementById('onHoverSeconds').checked = true;
+		}
+	}
+
+	if (document.getElementById('elevationToggle')) {
+		// Not set, elevation is on wherever the place's horizon arrives with its base level, and as before horizons
+		// (on in Israel only) where it doesn't: the calendar says which (zmanimhorizon) once it knows. Until then,
+		// or on a page without a calendar, the default as it is when the server answers: on.
+		/** @type {boolean | null} */
+		let hasBase = null;
+		const showElevation = () => {
+			const useElevation = settings.calendarToggle.elevationChosen() || hasBase === false
+				? settings.calendarToggle.useElevation(isInIsrael(settings.location.lat(), settings.location.long()))
+				: settings.calendarToggle.useBaseLevel();
+			document.getElementById('elevationOn').checked = useElevation;
+			document.getElementById('elevationOff').checked = !useElevation;
+		};
+		showElevation();
+		document.addEventListener('zmanimhorizon', (/** @type {any} */ e) => {
+			hasBase = e.detail.hasBase;
+			showElevation();
+		});
+
+		document.getElementById('elevationToggle').addEventListener('click', () => {
+			saveSetting("useElevation", document.getElementById("elevationOn").checked ? "true" : "false");
+			scheduleSync();
+			announceSettingChange("useElevation");
+		})
+	}
+
+	document.getElementById('languageSelector').addEventListener('click', () => {
+		handleLanguage(document.getElementById('hebrew').checked ? 'he' : (document.getElementById('enet').checked ? 'he-Latn' : 'en'), true);
+		scheduleSync();
+		announceSettingChange("zmanimLanguage");
+	})
+
+	document.getElementById('timeFormatter').addEventListener('click', () => {
+		localStorage.setItem("timeFormat", document.getElementById("24h").checked ? "h23" : "h12");
+		scheduleSync();
+		announceSettingChange("timeFormat");
+	})
+
+	if (document.getElementById('secondsShow'))
+		document.getElementById('secondsShow').addEventListener('click', () => {
+			localStorage.setItem("seconds", document.getElementById("showSeconds").checked ? "true" : "false");
+			announceSettingChange("seconds");
+		})
+}

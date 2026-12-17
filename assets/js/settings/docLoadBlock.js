@@ -9,7 +9,11 @@ try {
 // Things no polyfill can supply (see _includes/polyfills.html for the ones that can)
 if (typeof BigInt !== "function" || !("noModule" in HTMLScriptElement.prototype) || !("Intl" in window) || typeof Intl.supportedValuesOf !== "function" || !Intl.supportedValuesOf('calendar').includes('hebrew')) {
     var modal = document.getElementById("unsupportedModal");
-    if (modal) {
+    if (modal && modal.classList.contains("dialog")) {
+        // the new layout's (_includes/dialogs/not-supported.html): its look needs only the library's stylesheet
+        modal.hidden = false;
+        document.documentElement.classList.add("has-dialog");
+    } else if (modal) {
         modal.classList.add("show");
         modal.style.display = "block";
 

@@ -1,0 +1,26 @@
+---
+title: Layout preview
+permalink: /layout-preview
+layout: site
+noindex: true
+sitemap: false
+---
+{% comment %}
+For checking the new layout (_layouts/site.html) and its dialogs before any page has moved onto it. Not linked from
+anywhere; delete it at the clean-up (scripts/ui/HANDOFF.md).
+{% endcomment %}
+<h1>Layout preview</h1>
+<p class="text-muted">Only the new layout: the sidebar (or the header with its menu on a narrow screen) and the shared dialogs. No page has moved onto it yet.</p>
+<div class="card">
+	<p>Open each dialog from here or from the sidebar:</p>
+	<p style="display: flex; flex-wrap: wrap; gap: var(--sp-2);">
+		<button class="btn" data-dialog="#placesModal">Your Places</button>
+		<button class="btn" data-dialog="#settingsModal">Settings</button>
+		<button class="btn" data-dialog="#mobileModal">Mobile App</button>
+		<button class="btn" data-dialog="#aboutModal">About</button>
+		<button class="btn" data-dialog="#creditModal">Credits</button>
+		<button class="btn" data-dialog="#haskamotModal">Haskamot</button>
+		<button class="btn" onclick="document.getElementById('previewToast').hidden = false">Fail toast</button>
+	</p>
+</div>
+{% include toasts/fail-toast-ui.html toastId="previewToast" errorText="Location inaccessible. Please try again!" %}
