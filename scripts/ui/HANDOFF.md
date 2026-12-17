@@ -34,7 +34,20 @@ without a push the other instance won't see it.
     console errors. Not checked: real old browsers, the not-supported dialog in one.
   - `landing.html` is not touched: it moves with the home page.
   - Moving a page onto it: `layout: site`, and the library's markup for the page itself. Delete `pages/layout-preview.html` at the clean-up.
-- [ ] Calendar
+- [ ] Calendar, part 1 of 2 (the page): **built, waiting for the user's review** at `/calendar-preview` (2026-12-16)
+  - `pages/calendar-preview.html` (a converted copy of `calendar.html`, made by a script, every hook kept) and
+    `assets/css/calendar.css`. `calendar.html`, `calendar.js` and `zmanim-list.js` are untouched.
+  - Layout: one column in the markup's order; from a 54rem-wide page (a container query: `--day` + `--times` and the
+    gap) the day and its cards on one side, centred, and the tabs on the other, as `#wideGrid` did. Browsers without
+    container queries get the one column.
+  - Times: `.timeDisplay` of a single time is `display: contents`, so "Up next" (now `badge badge-gold`) sits beside
+    the name; in a pair it sits over its own time. `leftBorderForShita` draws the line between a pair.
+  - Added `calendar2-event-fill` to `icons.json`: the date buttons write it as a character (`&#xF1FD;`).
+  - The location, export, notifications and seasonal-hour dialogs are still the old ones, hidden on the preview:
+    part 2. Their buttons already carry `data-dialog`.
+  - Checked: desktop and phone, light and dark, a description opening, no console errors; every existing built page
+    byte-identical. Not checked yet: Hebrew on this page, the date picker's look, a Shabbat or fast day.
+- [ ] Calendar, part 2 of 2: the four dialogs; then the preview replaces `calendar.html`
 - [ ] Home page
 - [ ] Simpler pages
 - [ ] Clean-up, and comparison of Hazon Yosef, flyers, shul-walls and printouts with `main`
@@ -108,6 +121,12 @@ everywhere; themes are variables, never a branch on the theme's name.
   `data-theme="dark"`.
 - **Dialogs fade:** the dim and the box fade in on opening and out on closing (`.is-closing`, `dialog.js` hides
   them once the fade ends); off with reduced motion.
+- **Calendar, in two checkpoints (2026-12-16):** first the page (date card, tabs, times list, Shabbat, Levana and
+  special-day cards, Tekufa dialog, date picker), then its four big dialogs (location, export, notifications, seasonal
+  hour). It is built as an unlinked copy, `pages/calendar-preview.html` (`/calendar-preview`), which replaces
+  `calendar.html` once both are approved; until then `/calendar` stays on the old layout.
+- **Calendar's "Select a date": keep both as today**: the full-width button (Hebrew always, English on phones) and the
+  icon-only one in the date box (English, from tablet width up).
 - **Calendar's one primary button** is "Select a date"; those four are secondary.
 - **Home page:** keep the hero photo, gold logo and subtitle. In the location box, saved places and search come first
   and the instructions move below; no text is removed.

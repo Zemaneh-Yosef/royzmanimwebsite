@@ -1,0 +1,122 @@
+/*
+ * The calendar (pages/calendar-preview.html), on the site's UI library. Sizes come from the library's tokens.
+ * Its hooks are the old page's, which pages/calendar.js and ui/zmanim-list.js write into.
+ */
+
+/* ─── The page: one column, in the order of the markup (Shabbat, the day, the tabs, the moon, the rest); where the
+   day and the times fit side by side, the day and its cards on one side, centred, and the tabs on the other ─── */
+main.container { container-type: inline-size; }
+#wideGrid { display: flex; flex-direction: column; gap: var(--sp-4); }
+#wideGrid > * { min-width: 0; }
+.shabbat-wide { display: none; }
+
+/* 54rem: --day (22.7rem on a full desktop) and --times (29rem) with the gap between them, as .split in the library */
+@container (min-width: 54rem) {
+	#wideGrid {
+		display: grid; grid-gap: var(--sp-4) var(--sp-5); gap: var(--sp-4) var(--sp-5);
+		grid-template-columns: minmax(var(--day), 45fr) minmax(var(--times), 55fr);
+		grid-template-rows: 1fr auto auto auto auto 1fr;
+		grid-template-areas: ". zmanim" "crucial zmanim" "shabbat zmanim" "levana zmanim" "extra zmanim" ". zmanim";
+	}
+	#generic { grid-area: crucial; }
+	#shabbat { grid-area: shabbat; }
+	#levana { grid-area: levana; }
+	#special { grid-area: extra; }
+	#zmanim { grid-area: zmanim; align-self: start; }
+	.shabbat-wide { display: flex; }
+	.shabbat-narrow { display: none; }
+}
+/* an empty card holder takes no gap */
+#levana:not(:has(> .card:not([style*="none"]))) { display: none; }
+
+/* ─── Shabbat ─── */
+.shabbat-wide { align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.shabbat-narrow ul { margin: var(--sp-1) 0 0; }
+.handleSvg svg { width: 1em; height: 1em; fill: currentColor; }
+.noContent > summary::before { visibility: hidden; }
+.shabbat-learning summary { justify-content: space-between; }
+
+/* ─── The place and the day ─── */
+.location-name { margin: 0; font-size: var(--fs-xl); }
+.location-name + p { margin: var(--sp-1) 0 var(--sp-3); }
+#cardDateContainer { display: grid; grid-template-columns: auto 1fr auto; align-items: center; }
+#cardDateContainer input.bi { font-family: bootstrap-icons, var(--font); }
+.date-step { grid-row: 1 / span 2; height: 100%; min-height: var(--tap); border-radius: 0; }
+#dateBox { padding: var(--sp-3) var(--sp-2); border-inline: var(--line) solid var(--border); text-align: center; }
+#dateBox h3 { margin: var(--sp-1) 0; }
+#nonPrimaryDateRow { display: flex; align-items: center; justify-content: center; gap: var(--sp-2); }
+#cardDateContainer .inputRow { grid-column: 2; margin: var(--sp-2); width: auto; }
+/* the date box's own button from tablet width, where the full-width one goes for English (core.css: 768px) */
+@media (max-width: 47.99em) {
+	#inDateBoxCalBtn { display: none; }
+	[data-zfReplace="otherDate"]::before { content: " • "; }
+	#nonPrimaryDateRow { display: block; }
+}
+
+/* ─── The tabs ─── */
+#myTab { display: flex; margin-bottom: var(--sp-4); }
+#myTab > [role="tab"] { flex: 1 1 0%; }
+#myTabContent > [role="tabpanel"]:not([hidden]) { display: flex; flex-direction: column; gap: var(--sp-4); }
+#myTabContent > [role="tabpanel"]:focus { outline: none; }
+.zemanimActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-gap: var(--sp-2); gap: var(--sp-2); }
+.zemanimActions > .btn { justify-content: center; }
+
+/* ─── The times: one time in its column, "Up next" beside the name; a pair side by side, each with its opinion ─── */
+.list-times .timeDisplay:not(.times) { display: contents; }
+.list-times summary > .accordianText { min-width: 0; }
+.list-times summary > .timeDisplay > .upNextText, .list-times summary > .upNextText { flex: none; }
+.list-times .time-part > .upNextText { align-self: center; margin-bottom: var(--sp-1); }
+/* zmanim-list.js marks the second of a pair that shows (one of them may be hidden) */
+.times > .time-part + .time-part { border-inline-start: 0; }
+.times > .time-part.leftBorderForShita { border-inline-start: var(--line) solid var(--border); }
+.list-times .fold-body hr { margin: var(--sp-3) 0; }
+
+/* ─── Lists of a name and its value (seasonal hour, learning) ─── */
+dl.list { margin: 0; }
+.list-split dt { min-width: 0; font-weight: 600; line-height: 1.3; }
+.list-split dt small { display: block; color: var(--muted); font-weight: 400; }
+.list-split dd { margin: 0; flex: none; font-weight: 600; text-align: end; }
+.list-split dt a, #generic a, [data-zfFind="Tekufa"] a { color: var(--primary-text); text-decoration: none; }
+
+/* ─── The special days ─── */
+#special h4 { margin: 0; font-size: var(--fs-m); }
+#special ul ul, #special li > ul { margin: var(--sp-1) 0 0; }
+#special p { margin: 0 0 var(--sp-2); }
+#special p:last-child { margin: 0; }
+#special hr { margin: var(--sp-2) 0; }
+#special [data-zfFind="Tekufa"] small { display: block; color: var(--muted); }
+
+/* ─── Birkat Halevana: tonight's moon on the inline-start side, beside every time row ─── */
+.levanaBody { display: flex; align-items: stretch; }
+.levanaMoon {
+	display: flex; flex: 0 0 calc(.4 * var(--column)); flex-direction: column; align-items: center; justify-content: center;
+	gap: var(--sp-1); padding: var(--sp-2); border-inline-end: var(--line) solid var(--border); text-align: center; line-height: 1.2;
+}
+.levanaTonight, .levanaNightInfo { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); }
+.levanaNightInfo { font-size: var(--fs-xs); }
+.levanaWait { color: var(--warn-text); }
+.levanaRange, .levanaMolad, .levanaTimeLabel, .levanaTag, .levanaMessage, .levanaEstimateMark { color: var(--muted); }
+.levanaRange { display: flex; flex-direction: column; }
+.levanaBody > .levanaTimesList { flex: 1 1 auto; min-width: 0; }
+.levanaGlyph { height: calc(1.2 * var(--tap)); line-height: 0; }
+.levanaGlyph svg { width: calc(1.2 * var(--tap)); height: calc(1.2 * var(--tap)); }
+.levanaTimes { display: flex; flex-direction: column; font-size: var(--fs-s); }
+.levanaCover { display: flex; flex-direction: column; }
+.levanaEstimate .levanaGlyph, .levanaEstimate .levanaTimes { opacity: .75; }
+.levanaEstimateMark { font-size: var(--fs-xs); line-height: 1; }
+.levanaTimeLabel { font-size: var(--fs-xs); }
+.levanaTime { font-weight: 600; white-space: nowrap; }
+.levanaTags { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); }
+.levanaTag { font-style: italic; }
+.levanaMessage { margin: 0; font-size: var(--fs-s); text-align: center; }
+.levanaTimesList > li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.levanaTimesList .levanaRec { color: var(--muted); font-size: var(--fs-s); }
+.levanaTimesList .levanaLabel { font-weight: 600; }
+.levanaTimesList .levanaRec .levanaLabel { font-weight: 400; }
+.levanaTimesList .levanaValue { text-align: end; }
+.levanaStruck { opacity: .7; }
+span.levanaStruck, s.levanaStruck { text-decoration: line-through; }
+.levanaStruck.small { font-size: .8em; }
+.levanaMolad { display: block; font-size: var(--fs-s); font-weight: 400; }
+.card-head h3 { margin: 0; font-size: inherit; }
+.text-decoration-underline { text-decoration: underline; } /* the place's name, by pages/calendar.js */

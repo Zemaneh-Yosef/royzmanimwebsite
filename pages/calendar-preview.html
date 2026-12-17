@@ -1,0 +1,667 @@
+---
+permalink: /calendar-preview
+layout: site
+noindex: true
+---
+{% comment %}
+The calendar on the new layout, being built (scripts/ui/HANDOFF.md): it replaces calendar.html once the user has
+approved it. The hooks the scripts use (data-zf*, timeDisplay, accordianText, upNextText, subShita, data-subZmanId,
+the ids) are the old page's, so pages/calendar.js and ui/zmanim-list.js (shared with Hazon Yosef) work unchanged.
+{% endcomment %}
+<link rel="stylesheet" href="/assets/css/calendar.css" />
+
+<noscript>
+	<h1>This site requires JavaScript to function</h1>
+	<p>However, you are free to look at descriptions</p>
+</noscript>
+
+<div id="wideGrid">
+	<div id="shabbat" data-zfFind="Parasha">
+		<div class="card card-flush">
+			<div class="card-head">
+				<div class="shabbat-wide handleSvg">
+					<span><i class="bi bi-fire"></i> <span data-zfReplace="CandleLighting"></span></span>
+					<span class="flex-fill text-center" data-zfReplace="Parasha"></span>
+					<span style="text-align: center; line-height: .8;">
+						<svg viewBox="0 0 100 100"><use href="/assets/images/havdalah.svg#Layer_1"/></svg>
+						<span data-zfReplace="TzetShabbat"></span><br>
+						<span class="lang lang-he" style="font-size: .75em;">(ר"ת: <span data-zfReplace="TzetRT"></span>)</span>
+						<span class="lang lang-en" style="font-size: .75em;">(R"T: <span data-zfReplace="TzetRT"></span>)</span>
+						<span class="lang lang-he-Latn" style="font-size: .75em;">(R"T: <span data-zfReplace="TzetRT"></span>)</span>
+					</span>
+				</div>
+				<div class="shabbat-narrow">
+					<span data-zfReplace="Parasha"></span>
+					<ul class="lang lang-he">
+						<li>הדלקת נרות: <span data-zfReplace="CandleLighting"></span></li>
+						<li>צאת שבת: <span data-zfReplace="TzetShabbat"></span> (ר"ת: <span data-zfReplace="TzetRT"></span>)</li>
+					</ul>
+					<ul class="lang lang-en">
+						<li>Candle Lighting: <span data-zfReplace="CandleLighting"></span></li>
+						<li>Shabbat Ends: <span data-zfReplace="TzetShabbat"></span> (RT: <span data-zfReplace="TzetRT"></span>)</li>
+					</ul>
+					<ul class="lang lang-he-Latn">
+						<li>Candle Lighting: <span data-zfReplace="CandleLighting"></span></li>
+						<li>Tzet Shabbat: <span data-zfReplace="TzetShabbat"></span> (RT: <span data-zfReplace="TzetRT"></span>)</li>
+					</ul>
+				</div>
+			</div>
+			<div class="list shabbat-learning">
+			{% for learning in site.data.learning.shabbat %}
+			<details class="noContent fold" data-zfFind="{{ learning.limud }}">
+				<summary>
+					<div class="accordianText">
+						<span class="lang lang-he">{{ learning.text.he.full }}</span>
+						<span class="lang lang-he-Latn">{{ learning.text.he-Latn.full }}</span>
+						<span class="lang lang-en">{{ learning.text.en.full }}</span>
+					</div>
+					<span data-zfReplace="{{ learning.limud }}"></span>
+				</summary>
+			</details>
+			{% endfor %}
+			</div>
+		</div>
+	</div>
+	<div id="generic">
+		<h2 class="location-name text-center" data-zfReplace="LocationName"></h2>
+		<p class="text-center" data-zfFind="LocationYerushalayimLine">
+			<a href="#" data-bs-toggle="modal" data-bs-target="#locationModal" data-dialog="#locationModal" aria-label="Location details"><i class="bi bi-info-circle-fill" aria-hidden="true"></i></a>
+			<span class="lang lang-he">כיוון תפילה: </span>
+			<span class="lang lang-he-Latn">Tefilah Direction: </span>
+			<span class="lang lang-en">Prayer Direction: </span>
+		</p>
+		<div class="card card-flush">
+			<div id="cardDateContainer" data-zfFind="dateContainer">
+					<button class="btn btn-icon btn-text date-step" data-dateAlter="-1" style="grid-column: 1;" aria-label="Previous day" data-tip="Previous day">
+						<i class="bi bi-chevron-left flip-rtl" aria-hidden="true"></i>
+					</button>
+					<div id="dateBox">
+						<div class="small text-muted" data-zfReplace="Day"></div>
+						<h3 data-zfReplace="primaryDate"></h3>
+						<div id="nonPrimaryDateRow">
+							<span data-zfReplace="secondaryDate"></span>
+							<input type="button" value="&#xF1FD;" id="inDateBoxCalBtn" class="bi btn btn-icon lang lang-en lang-he-Latn" aria-label="Select a date" data-tip="Select a date">
+							<span data-zfReplace="otherDate" class="lang lang-en lang-he-Latn"></span>
+						</div>
+					</div>
+					<button class="btn btn-icon btn-text date-step" data-dateAlter="1" style="grid-column: 3;" aria-label="Next day" data-tip="Next day">
+						<i class="bi bi-chevron-right flip-rtl" aria-hidden="true"></i>
+					</button>
+					<input type="button" value="&#xF1FD; Select a date" class="bi inputRow btn btn-primary btn-block d-md-he-Latn-none d-md-en-none">
+			</div>
+		</div>
+	</div>
+	<div id="zmanim">
+		<div class="tabs" id="myTab" role="tablist" aria-label="Display">
+				<button id="zemanim-tab" data-tab="#zemanim-tab-pane" type="button" role="tab" aria-selected="true">
+					<span class="lang lang-en">Times Display</span>
+					<span class="lang lang-he-Latn">Zemanim Display</span>
+					<span class="lang lang-he">זמנים</span>
+				</button>
+				<button id="limud-tab" data-tab="#limud-tab-pane" type="button" role="tab" aria-selected="false">
+					<span class="lang lang-en">Learning Display</span>
+					<span class="lang lang-he-Latn">Limud Display</span>
+					<span class="lang lang-he">לימודים</span>
+				</button>
+		</div>
+		<div id="myTabContent">
+			<div id="zemanim-tab-pane" role="tabpanel" aria-labelledby="zemanim-tab" tabindex="0">
+				<div class="zemanimActions">
+					<button type="button" class="btn" data-bs-toggle="modal" data-bs-target="#notificationsModal" data-dialog="#notificationsModal">
+						<i class="bi bi-bell" aria-hidden="true"></i>
+						<span class="lang lang-en">Notifications</span>
+						<span class="lang lang-he-Latn">Notifications</span>
+						<span class="lang lang-he">התראות</span>
+					</button>
+					<button type="button" class="btn" data-bs-toggle="modal" data-bs-target="#exportModal" data-dialog="#exportModal">
+						Export (Digital)
+					</button>
+					<button type="button" class="btn" id="clipboardDownload">
+						<i class="bi bi-clipboard" aria-hidden="true"></i>
+						<span class="lang lang-en">Copy to clipboard</span>
+						<span class="lang lang-he-Latn">Copy to clipboard</span>
+						<span class="lang lang-he">העתק ללוח</span>
+					</button>
+					<button type="button" class="btn" disabled>
+						Print (Coming Soon)
+					</button>
+				</div>
+				<div class="card card-flush">
+				<div class="list list-times loading" data-zfFind="calendarFormatter">
+					{% for item in site.data.zmanim %}
+						{% if item.shitot %}
+						{% for mobileZman in item.shitot%}
+						<details
+							data-zmanid="{{ item.id }}-{{ mobileZman.id }}"
+							class="fold only-narrow"
+							data-timeGetter="{{ mobileZman.timeGetter }}"
+							{% if item.specialDropdownContent %}data-specialDropdownContent{% endif %}
+							{% if mobileZman.round %}data-round="{{ mobileZman.round }}"{% endif %}
+							{% if mobileZman.attributes.luachInclusive %}data-luachInclusive="{{ mobileZman.attributes.luachInclusive }}"{% endif %}
+							{% if mobileZman.attributes.yomTovInclusive %}data-yomTovInclusive="{{ mobileZman.attributes.yomTovInclusive }}"{% endif %}
+							{% if mobileZman.attributes.condition %}data-condition="{{ mobileZman.attributes.condition }}"{% endif %}
+							{% if mobileZman.attributes.luachInclusive or mobileZman.attributes.yomTovInclusive or mobileZman.attributes.condition %}style="display: none;"{% endif %}
+						>
+							<summary>
+								<div class="accordianText">
+									<span class="lang lang-he">{{ item.names.he }} - {{ mobileZman.names.he }}</span>
+									<span class="lang lang-he-Latn">{{ item.names.he-Latn }} - {{ mobileZman.names.he-Latn }}</span>
+									<span class="lang lang-en">{{ item.names.en }} - {{ mobileZman.names.en }}</span>
+								</div>
+								<span class="timeDisplay">
+									<div class="upNextText badge badge-gold" style="display: none;">
+										<span class="lang lang-he">הבא</span>
+										<span class="lang lang-he-Latn">Up next</span>
+										<span class="lang lang-en">Up next</span>
+									</div>
+									<div class="time"></div>
+								</span>
+							</summary>
+							<div class="accordianContent fold-body">
+								{% capture my_include %}{% if item.descriptionIncludeArray %}{% for description in item.descriptionIncludeArray.short %}{% include {{ description }} %}
+
+---
+{% endfor %}{% elsif item.descriptionInclude %}{% include {{ item.descriptionInclude }} %}{% else %}{{ item.description }}{% endif %}
+								{% endcapture %}{{ my_include | markdownify }}
+							</div>
+						</details>
+						{% endfor %}
+						<details
+							data-zmanid="{{ item.id }}"
+							class="fold only-wide"
+							{% if item.specialDropdownContent %}data-specialDropdownContent{% endif %}
+						>
+							<summary>
+								<div class="accordianText">
+									<span class="lang lang-he">{{ item.names.he }}</span>
+									<span class="lang lang-he-Latn">{{ item.names.he-Latn }}</span>
+									<span class="lang lang-en">{{ item.names.en }}</span>
+								</div>
+								<span class="timeDisplay multiZmanContainer times">
+									{% for pcDisplay in item.shitot %}
+									<span class="subShita time-part" data-subZmanId="{{ pcDisplay.id }}">
+										<div class="upNextText badge badge-gold" style="display: none;">
+											<span class="lang lang-he">הבא</span>
+										<span class="lang lang-he-Latn">Up next</span>
+										<span class="lang lang-en">Up next</span>
+										</div>
+										<small class="lang lang-he">{{ pcDisplay.names.he }}</small>
+										<small class="lang lang-en">{{ pcDisplay.names.en }}</small>
+										<small class="lang lang-he-Latn">{{ pcDisplay.names.he-Latn }}</small>
+										<span></span>
+									</span>
+									{% endfor %}
+								</span>
+							</summary>
+							<div class="accordianContent fold-body">
+								{% capture my_include %}{% if item.descriptionIncludeArray %}{% for description in item.descriptionIncludeArray.short %}{% include {{ description }} %}
+
+	---
+	{% endfor %}{% elsif item.descriptionInclude %}{% include {{ item.descriptionInclude }} %}{% else %}{{ item.description }}{% endif %}
+								{% endcapture %}{{ my_include | markdownify }}
+							</div>
+						</details>
+						{% else %}
+						<details
+								class="fold"
+								data-zmanid="{{ item.id }}"
+								{% if item.timeGetter %}data-timeGetter="{{ item.timeGetter }}"{% endif %}
+							{% if item.specialDropdownContent %}data-specialDropdownContent{% endif %}
+							{% if item.round %}data-round="{{ item.round }}"{% endif %}
+							{% if item.attributes.luachInclusive %}data-luachInclusive="{{ item.attributes.luachInclusive }}"{% endif %}
+							{% if item.attributes.yomTovInclusive %}data-yomTovInclusive="{{ item.attributes.yomTovInclusive }}"{% endif %}
+							{% if item.attributes.condition %}data-condition="{{ item.attributes.condition }}"{% endif %}
+							{% if item.attributes.luachInclusive or item.attributes.yomTovInclusive or item.attributes.condition %}style="display: none;"{% endif %}
+						>
+							<summary>
+								<div class="accordianText">
+									<span class="lang lang-he">{{ item.names.he }}</span>
+									<span class="lang lang-he-Latn">{{ item.names.he-Latn }}</span>
+									<span class="lang lang-en">{{ item.names.en }}</span>
+								</div>
+								<span class="timeDisplay">
+									<div class="upNextText badge badge-gold" style="display: none;">
+										<span class="lang lang-he">הבא</span>
+										<span class="lang lang-he-Latn">Up next</span>
+										<span class="lang lang-en">Up next</span>
+									</div>
+									<div class="time"></div>
+								</span>
+							</summary>
+							<div class="accordianContent fold-body">
+								{% capture my_include %}{% if item.descriptionIncludeArray %}{% for description in item.descriptionIncludeArray.short %}{% include {{ description }} %}
+
+---
+{% endfor %}{% elsif item.descriptionInclude %}{% include {{ item.descriptionInclude }} %}{% else %}{{ item.description }}{% endif %}
+								{% endcapture %}{{ my_include | markdownify }}
+							</div>
+						</details>
+						{% endif %}
+					{% endfor %}
+				</div>
+				</div>
+				<div class="card card-flush">
+					<div class="card-head">
+						<h3>
+							<span class="lang lang-he">שעה זמנית</span>
+							<span class="lang lang-he-Latn">Sha'ah Zmanith</span>
+							<span class="lang lang-en">Seasonal Hour</span>
+						</h3>
+					</div>
+					<dl class="list list-split" data-zfFind="shaahZmanit">
+						<div>
+							<dt class="lang lang-he">
+								<a href="#" data-bs-toggle="modal" data-bs-target="#shaahZmanitModal" data-dialog="#shaahZmanitModal" aria-label="הסבר"><i class="bi bi-info-circle-fill" aria-hidden="true"></i></a>
+								גר"א (װילנער גאון)<br>
+								<small>מהנץ החמה עד שקיעה</small>
+							</dt>
+							<dt class="lang lang-he-Latn">
+								<a href="#" data-bs-toggle="modal" data-bs-target="#shaahZmanitModal" data-dialog="#shaahZmanitModal" aria-label="Explanation"><i class="bi bi-info-circle-fill" aria-hidden="true"></i></a>
+								GR"A (Vilna Gaon)<br>
+								<small>From Hanetz until Sheqi'a</small>
+							</dt>
+							<dt class="lang lang-en">
+								<a href="#" data-bs-toggle="modal" data-bs-target="#shaahZmanitModal" data-dialog="#shaahZmanitModal" aria-label="Explanation"><i class="bi bi-info-circle-fill" aria-hidden="true"></i></a>
+								GR"A (Vilna Gaon)<br>
+								<small>From sunrise until sunset</small>
+							</dt>
+							<dd data-zfReplace="graShaahZmanit"></dd>
+						</div>
+						<div>
+							<dt class="lang lang-he">
+								מג"א (מגן אברהם)<br>
+								<small>
+									מעלות השחר עד צאת הכוכבים
+									<span data-zfFind="luachAmudehHoraah">(לוח עמודי הוראה)</span>
+									<span data-zfFind="luachOhrHachaim">(לוח אור החיים)</span>
+								</small>
+							</dt>
+							<dt class="lang lang-he-Latn">
+								MG"A (Maghen Avraham)<br>
+								<small>
+									From Alot Hashahar until Tzet Ha'Kokhavim
+									<span data-zfFind="luachAmudehHoraah">(Amudeh Horaah Calendar)</span>
+									<span data-zfFind="luachOhrHachaim">(Ohr Hachaim Calendar)</span>
+								</small>
+							</dt>
+							<dt class="lang lang-en">
+								MG"A (Maghen Avraham)<br>
+								<small>
+									From Dawn until Nightfall
+									<span data-zfFind="luachAmudehHoraah">(Amudeh Horaah Calendar)</span>
+									<span data-zfFind="luachOhrHachaim">(Ohr Hachaim Calendar)</span>
+								</small>
+							</dt>
+							<dd data-zfReplace="mgaShaahZmanit"></dd>
+						</div>
+					</dl>
+				</div>
+			</div>
+			<div id="limud-tab-pane" role="tabpanel" aria-labelledby="limud-tab" tabindex="0" hidden>
+				<div class="card card-flush lang lang-he">
+					<div class="card-head"><h3>הילולות של...</h3></div>
+					<ul class="list" data-fillText="אין היום" data-zfFind="hiloulah" data-zfIndex="he">
+						<li>אין היום</li>
+					</ul>
+				</div>
+				<div class="card card-flush lang lang-he-Latn">
+					<div class="card-head"><h3>Hiloulot of...</h3></div>
+					<ul class="list" data-fillText="There aren't any today" data-zfFind="hiloulah" data-zfIndex="en">
+						<li>There aren't any today</li>
+					</ul>
+				</div>
+				<div class="card card-flush lang lang-en">
+					<div class="card-head"><h3>Hiloulah's of...</h3></div>
+					<ul class="list" data-fillText="There aren't any today" data-zfFind="hiloulah" data-zfIndex="en">
+						<li>There aren't any today</li>
+					</ul>
+				</div>
+				<div class="card card-flush">
+					<div class="card-head">
+						<h3>
+							<span class="lang lang-he">לימוד יומי</span>
+							<span class="lang lang-he-Latn">Today's Limud</span>
+							<span class="lang lang-en">Today's Learning</span>
+						</h3>
+					</div>
+					<dl class="list list-split" data-zfFind="DafYomi">
+						{% for learning in site.data.learning.weekday %}
+						<div>
+							<dt class="lang lang-he">{{ learning.text.he.full }}</dt>
+							<dt class="lang lang-he-Latn">{{ learning.text.he-Latn.full }}</dt>
+							<dt class="lang lang-en">{{ learning.text.en.full }}</dt>
+							<dd data-zfReplace="{{ learning.limud }}"></dd>
+						</div>
+						{% endfor %}
+					</dl>
+				</div>
+			</div>
+		</div>
+	</div>
+	<div id="levana" data-zfFind="LevanaCard">
+		<div class="card card-flush" style="display: none;">
+			<div class="card-head text-center">
+				<h3>
+					<span class="lang lang-he">ברכת הלבנה - חודש <span data-zfReplace="levanaMonth-he"></span></span>
+					<span class="lang lang-he-Latn">Birkath Ha'Levana - Ḥodesh <span data-zfReplace="levanaMonth-he-Latn"></span></span>
+					<span class="lang lang-en">Blessing of the Moon - Month of <span data-zfReplace="levanaMonth-en"></span></span>
+				</h3>
+				<small class="levanaMolad">
+					<span class="lang lang-he">מולד</span>
+					<span class="lang lang-he-Latn">Molad</span>
+					<span class="lang lang-en">Molad</span>: <span data-zfReplace="levanaMolad"></span>
+				</small>
+			</div>
+			<div class="levanaBody">
+				<div class="levanaMoon">
+					<div class="levanaTonight" data-zfFind="levanaTonight">
+						<div class="levanaGlyph" data-zfReplace="levanaGlyph"></div>
+						<div class="levanaTimes">
+							<div class="levanaCover" data-levanaCover="both">
+								<span class="levanaTime">
+									<span class="lang lang-he" title="זורחת">↑</span><span class="lang lang-he-Latn" title="Rises">↑</span><span class="lang lang-en" title="Rises">↑</span>
+									<span data-zfReplace="levanaRise"></span>
+								</span>
+								<span class="levanaTime">
+									<span class="lang lang-he" title="שוקעת">↓</span><span class="lang lang-he-Latn" title="Sets">↓</span><span class="lang lang-en" title="Sets">↓</span>
+									<span data-zfReplace="levanaSet"></span>
+								</span>
+							</div>
+							<div class="levanaCover" data-levanaCover="from">
+								<span class="levanaTimeLabel">
+									<span class="lang lang-he">נראית משעה</span>
+									<span class="lang lang-he-Latn">Visible from</span>
+									<span class="lang lang-en">Visible from</span>
+								</span>
+								<span class="levanaTime" data-zfReplace="levanaFrom"></span>
+							</div>
+							<div class="levanaCover" data-levanaCover="until">
+								<span class="levanaTimeLabel">
+									<span class="lang lang-he">נראית עד</span>
+									<span class="lang lang-he-Latn">Visible until</span>
+									<span class="lang lang-en">Visible until</span>
+								</span>
+								<span class="levanaTime" data-zfReplace="levanaUntil"></span>
+							</div>
+							<div class="levanaCover" data-levanaCover="all">
+								<span class="levanaTime">
+									<span class="lang lang-he">נראית כל הלילה</span>
+									<span class="lang lang-he-Latn">Visible all night</span>
+									<span class="lang lang-en">Visible all night</span>
+								</span>
+							</div>
+						</div>
+						<!-- Tonight's moon is first a quick estimate on this page; the worker's exact times replace it -->
+						<span class="levanaEstimateMark" data-zfFind="levanaEstimateMark" style="display: none;">
+							<i class="bi bi-hourglass-split lang lang-he" role="img" title="הערכה – הזמנים המדויקים יוצגו בעוד רגע" aria-label="הערכה – הזמנים המדויקים יוצגו בעוד רגע"></i>
+							<i class="bi bi-hourglass-split lang lang-he-Latn" role="img" title="Approximate – exact times in a moment" aria-label="Approximate – exact times in a moment"></i>
+							<i class="bi bi-hourglass-split lang lang-en" role="img" title="Approximate – exact times in a moment" aria-label="Approximate – exact times in a moment"></i>
+						</span>
+						<div class="levanaTags" data-zfFind="levanaTags">
+							<span class="badge badge-gold" data-zfFind="levanaLastNight" style="display: none;">
+								<span class="lang lang-he">לילה אחרון</span>
+								<span class="lang lang-he-Latn">Last night</span>
+								<span class="lang lang-en">Last night</span>
+							</span>
+							<span class="levanaTag" data-zfFind="levanaTwilight" style="display: none;">
+								<span class="lang lang-he" title="בין השמשות בלבד: הלבנה נראית רק בין השקיעה לצאת הכוכבים, או בין עלות השחר להנץ.">בין השמשות בלבד</span>
+								<span class="lang lang-he-Latn" title="Twilight only: the moon is up only between Sheqi'a and Tzet, or between Alot and Hanetz.">Twilight only</span>
+								<span class="lang lang-en" title="Twilight only: the moon is up only between sunset and nightfall, or between dawn and sunrise.">Twilight only</span>
+							</span>
+							<span class="levanaTag" data-zfFind="levanaStrictTag" style="display: none;">
+								<span data-levanaKind="strict">
+									<span class="lang lang-he">סוף לחומרא</span>
+									<span class="lang lang-he-Latn">Strict</span>
+									<span class="lang lang-en">Strict</span>
+								</span>
+								<span data-levanaKind="rema">
+									<span class="lang lang-he">סוף לרמ״א</span>
+									<span class="lang lang-he-Latn">Rema</span>
+									<span class="lang lang-en">Rema</span>
+								</span>:
+								<span class="lang lang-he">עד</span>
+								<span class="lang lang-he-Latn">until</span>
+								<span class="lang lang-en">until</span>
+								<span data-zfReplace="levanaStrictUntil"></span>
+							</span>
+						</div>
+						<p class="levanaMessage" data-zfFind="levanaFailed" style="display: none;">
+							<span class="lang lang-he">לא ניתן לחשב את זמני הלבנה.</span>
+							<span class="lang lang-he-Latn">The moon times could not be calculated.</span>
+							<span class="lang lang-en">The moon times could not be calculated.</span>
+						</p>
+					</div>
+					<div class="levanaNightInfo" data-zfFind="levanaNightInfo">
+						<div class="levanaWait" data-zfFind="levanaWait" style="display: none;">
+							<span class="lang lang-he">מומלץ להמתין עד</span>
+							<span class="lang lang-he-Latn">Recommended to wait until</span>
+							<span class="lang lang-en">Recommended to wait until</span>
+							<b data-zfReplace="levanaWaitTime"></b>
+						</div>
+						<div class="levanaRange">
+							<span class="levanaTimeLabel">
+								<span class="lang lang-he">צאת הכוכבים – עלות השחר</span>
+								<span class="lang lang-he-Latn">Tzet – Alot</span>
+								<span class="lang lang-en">Nightfall – dawn</span>
+							</span>
+							<span><span data-zfReplace="levanaTzet"></span> – <span data-zfReplace="levanaAlot"></span></span>
+						</div>
+					</div>
+				</div>
+				<ul class="list levanaTimesList" data-zfFind="levanaTimes">
+					<li data-zfFind="levanaRowEnd">
+						<span class="levanaLabel">
+							<span class="lang lang-he">סוף</span>
+							<span class="lang lang-he-Latn">End</span>
+							<span class="lang lang-en">End</span>
+						</span>
+						<span class="levanaValue" data-zfFind="levanaEndValue"><span data-zfReplace="levanaEnd"></span> <s class="levanaStruck small">(<span data-zfReplace="levanaEndStretch"></span>)</s></span>
+					</li>
+					<li class="levanaRec" data-zfFind="levanaRowStrict">
+						<span class="levanaLabel">
+							<span data-levanaKind="strict">
+								<span class="lang lang-he">סוף לחומרא</span>
+								<span class="lang lang-he-Latn">Strict</span>
+								<span class="lang lang-en">Strict</span>
+							</span>
+							<span data-levanaKind="rema">
+								<span class="lang lang-he">סוף לרמ״א</span>
+								<span class="lang lang-he-Latn">Rema</span>
+								<span class="lang lang-en">Rema</span>
+							</span>
+						</span>
+						<span class="levanaValue" data-zfFind="levanaStrictValue" data-zfReplace="levanaStrict"></span>
+					</li>
+					<li data-zfFind="levanaRowEarly" style="display: none;">
+						<span class="levanaLabel">
+							<span data-levanaEarly="shabbat">
+								<span class="lang lang-he">סוף מוקדם (מפני שבת)</span>
+								<span class="lang lang-he-Latn">Early End (Shabbat)</span>
+								<span class="lang lang-en">Early End (Shabbat)</span>
+							</span>
+							<span data-levanaEarly="yomtov">
+								<span class="lang lang-he">סוף מוקדם (מפני יום טוב)</span>
+								<span class="lang lang-he-Latn">Early End (Yom Tov)</span>
+								<span class="lang lang-en">Early End (Yom Tov)</span>
+							</span>
+						</span>
+						<span class="levanaValue"><span data-zfReplace="levanaEarlyEnd"></span> <s class="levanaStruck small">(<span data-zfReplace="levanaEarlyStretch"></span>)</s></span>
+					</li>
+				</ul>
+			</div>
+		</div>
+	</div>
+	<div id="special">
+		<div class="card card-flush">
+			<ul class="list">
+				<li data-zfReplace="SpecialDay" style="display: none;"></li>
+				<li data-zfFind="FastDays" style="display: none;">
+					{% for fast in site.data.events.fasts %}
+					<h5 data-zfFind="{{ fast.yomTovIndex }}">
+						<span class="lang lang-he">{{ fast.text.he }}</span>
+						<span class="lang lang-he-Latn">{{ fast.text.he-Latn }}</span>
+						<span class="lang lang-en">{{ fast.text.en }}</span>
+					</h5>
+					{% endfor %}
+					<span data-zfFind="oneDayTimes">
+						<b class="lang lang-en">Fast Times: </b>
+						<b class="lang lang-he-Latn">Fast Times: </b>
+						<b class="lang lang-he">שעות הצום: </b>
+					</span>
+					<ul data-zfFind="twoDayTimes">
+						<li>
+							<b class="lang lang-en">Fast Starts<span data-zfFind="erevTzom"> (Tonight)</span>: </b>
+							<b class="lang lang-he-Latn">Fast Starts<span data-zfFind="erevTzom"> (Tonight)</span>: </b>
+							<b class="lang lang-he">הצום מתחיל<span data-zfFind="erevTzom"> (הלילה)</span>: </b>
+						</li>
+						<li>
+							<b class="lang lang-en">Fast Ends<span data-zfFind="erevTzom"> (Tonight)</span>: </b>
+							<b class="lang lang-he-Latn">Fast Ends<span data-zfFind="erevTzom"> (Tonight)</span>: </b>
+							<b class="lang lang-he">הצום נגמר<span data-zfFind="erevTzom"> (הלילה)</span>: </b>
+						</li>
+					</ul>
+				</li>
+				<li data-zfFind="MourningPeriod" style="display: none;">
+					<div data-zfFind="SefirathHaomer">
+						<div class="lang lang-en">
+							<h4><span data-zfReplace="completeCount"></span> day of the Omer</h5>
+							<p><span data-zfReplace="indCount"></span></p>
+							<p>
+								<b>Tonight:</b>
+								<span data-zfReplace="completeCount" data-omerDay="tomorrow"></span> day of the Omer<span> -
+								<span data-zfReplace="indCount" data-omerDay="tomorrow"></span></span>
+							</p>
+						</div>
+						<div class="lang lang-he-Latn">
+							<h4>Today is <span data-zfReplace="completeCount"></span> of the Omer</h5>
+							<p>which <span data-zfReplace="indCount"></span></p>
+							<p>
+								<b>Tonight:</b>
+								<span data-zfReplace="completeCount" data-omerDay="tomorrow"></span> of the Omer<span>, which
+								<span data-zfReplace="indCount" data-omerDay="tomorrow"></span></span>
+							</p>
+						</div>
+						<div class="lang lang-he">
+							<h4>הַיּוֹם <span data-zfReplace="completeCount"></span> לָעֹמֶר</h5>
+							<p>שֶׁהֵם <span data-zfReplace="indCount"></span></p>
+							<p>
+								<b>הלילה:</b>
+								<span data-zfReplace="completeCount" data-omerDay="tomorrow"></span> לָעֹמֶר<span>, שֶׁהֵם
+								<span data-zfReplace="indCount" data-omerDay="tomorrow"></span></span>
+							</p>
+						</div>
+						<hr data-zfFind="omerRules">
+					</div>
+					<div data-zfFind="ThreeWeeksHeader">
+						<h5>
+							<span class="lang lang-he">
+								<span data-zfFind="threeWeeks">שלושה שבועות</span>
+								<span data-zfFind="nineDays">תשעה ימים</span>
+								<span data-zfFind="weekOf">שבוע שחל בו</span>
+							</span>
+							<span class="lang lang-he-Latn">
+								<span data-zfFind="threeWeeks">Three Weeks</span>
+								<span data-zfFind="nineDays">Nine Days</span>
+								<span data-zfFind="weekOf">The week of Tisha Beav</span>
+							</span>
+							<span class="lang lang-en">
+								<span data-zfFind="threeWeeks">Three Weeks</span>
+								<span data-zfFind="nineDays">Nine Days</span>
+								<span data-zfFind="weekOf">The week of Tisha Beav</span>
+							</span>
+						</h5>
+					</div>
+					<ul>
+						{% for minhag in site.data.mourningMinhag %}
+						<li data-zfFind="{{ minhag.topic }}">
+							<span class="lang lang-he">{{ minhag.text.he }}</span>
+							<span class="lang lang-he-Latn">{{ minhag.text.en }}</span>
+							<span class="lang lang-en">{{ minhag.text.en }}</span>
+						</li>
+						{% endfor %}
+					</ul>
+				</li>
+				<li data-zfFind="Tachanun">
+					<div data-zfFind="0">
+						<span class="lang lang-he">לוח-תחנון יום</span>
+						<span class="lang lang-he-Latn">Calendar-Taḥanun Day</span>
+						<span class="lang lang-en">Calendar-Taḥanun Day</span>
+					</div>
+					<div data-zfFind="1">
+						<span class="lang lang-he">תחנון רק בשחרית</span>
+						<span class="lang lang-he-Latn">Only Taḥanun by Shaḥarith</span>
+						<span class="lang lang-en">Only Taḥanun by Shaḥarith</span>
+					</div>
+					<div data-zfFind="2">
+						<span class="lang lang-he">אין תחנון היום</span>
+						<span class="lang lang-he-Latn">No Taḥanun</span>
+						<span class="lang lang-en">No Taḥanun</span>
+					</div>
+					<div data-zfFind="3">צדקתך</div>
+					<div data-zfFind="4">יהי שם</div>
+				</li>
+				<li data-zfFind="Chamah" style="display: none;">
+					<span class="lang lang-he">ברכת החמה!</span>
+					<span class="lang lang-he-Latn">Birchath Hachama!</span>
+					<span class="lang lang-en">Blessing of the sun!</span>
+				</li>
+				<li data-zfReplace="Hallel" style="display: none;"></li>
+				<li data-zfReplace="Ulchaparat" style="display: none;"></li>
+				<li data-zfFind="SeasonalPrayers">
+					<span data-zfReplace="SeasonalPrayers"></span>
+					<ul data-zfFind="ShemaKolenu">
+						<li class="lang lang-he">בשמע קולנו: "ותן טל ומתר לברכה"</li>
+						<li class="lang lang-he-Latn">In Shema Kolenu: "ותן טל ומתר לברכה"</li>
+						<li class="lang lang-en">In Shema Kolenu: "ותן טל ומתר לברכה"</li>
+					</ul>
+				</li>
+				<li data-zfFind="Tekufa" style="display: none;">
+					<a href="#" data-bs-toggle="modal" data-bs-target="#tekufaModal" data-dialog="#tekufaModal" aria-label="Tekufa">
+						<i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+					</a>
+					<span class="lang lang-he">
+						<b>תקופת <span data-zfReplace="tekufaName-hb"></span></b> בשעה <span data-zfReplace="tekufaTime"></span><br>
+						<small>צאם מים: <span data-zfReplace="tekufaFastTime"></span></small>
+					</span>
+					<span class="lang lang-he-Latn">
+						<b>Tekufat <span data-zfReplace="tekufaName-en"></span></b> is at <span data-zfReplace="tekufaTime"></span><br>
+						<small>Water-prohibition timeframe: <span data-zfReplace="tekufaFastTime"></span></small>
+					</span>
+					<span class="lang lang-en">
+						<b>The <span data-zfReplace="tekufaName-en"></span> season</b> is at <span data-zfReplace="tekufaTime"></span><br>
+						<small>Water-prohibition timeframe: <span data-zfReplace="tekufaFastTime"></span></small>
+					</span>
+				</li>
+			</ul>
+		</div>
+	</div>
+</div>
+
+{% include date-picker.html %}
+
+{% capture tekufaEng %}{% include zmanDescription/tekufa/english.md %}{% endcapture %}
+{% capture tekufaHeb %}{% include zmanDescription/tekufa/hebrew.md %}{% endcapture %}
+
+<div class="dialog" id="tekufaModal" role="dialog" aria-modal="true" aria-labelledby="tekufaModalLabel" hidden>
+	<div class="dialog-box dialog-xl">
+		<div class="dialog-head">
+			<h2 class="dialog-title" id="tekufaModalLabel">Tekufa</h2>
+			<button type="button" class="btn btn-close" data-close aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+		</div>
+		<div class="dialog-body">
+			<div class="lang lang-he">{{ tekufaHeb | markdownify }}</div>
+			<div class="lang lang-he-Latn">{{ tekufaEng | markdownify }}</div>
+			<div class="lang lang-en">{{ tekufaEng | markdownify }}</div>
+		</div>
+	</div>
+</div>
+{% comment %} The next four are still the old ones, kept out of sight: they move in the calendar's second part {% endcomment %}
+<div hidden>
+{% include modals/shaahZmanit.html %}
+{% include modals/location.html %}
+{% include modals/export.html %}
+{% include modals/notifications.html %}
+</div>
+
+<link rel="stylesheet" href="/assets/libraries/OpenLayers/ol.css" />
+<script src="/assets/js/pages/calendar.js" type="module"></script>
