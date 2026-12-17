@@ -59,8 +59,11 @@ without a push the other instance won't see it.
     `calendar.html` is gone, and drop those rules.
   - The date picker (`misc/date-picker.js`) styles itself with `--bs-*` variables: `calendar.css` sets them on
     `.zy-datepicker` to the library's tokens; the seasonal-hour graphic's `--bs-primary` likewise.
-  - Tab labels in the dialogs wrap on phones, as today. The location dialog's tabs put the icon over the label on
-    phones, all three alike (the user found them uneven, and chose this, 2026-12-16). The export dialog's third pane had the wrong
+  - Tabs in the dialogs, on phones (under 36em): circles, all one size, icon over label. The user found the wrapped
+    tabs uneven, chose icon over label, then asked (2026-12-16) that a shape be a circle or a pill, never "almost a
+    circle": measure width against height and pick. Measured: the location and export tabs were 0.97 to 1.6 wide per
+    tall across phone widths, so circles; from 600px up they are 3.2 and over, so pills. The page's own pills
+    (Times/Learning, the action buttons) are 2.8 to 3.6, pills. Apply the same test to new rounded things. The export dialog's third pane had the wrong
     `aria-labelledby`; the library's tabs set it now.
   - Checked: all four open and fill in with their scripts, desktop and phone, light and dark, Hebrew (location),
     the date picker inside export, switching location tabs doesn't redraw the map; the old `/calendar` still opens its

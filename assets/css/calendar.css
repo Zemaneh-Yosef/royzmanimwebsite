@@ -127,6 +127,21 @@ span.levanaStruck, s.levanaStruck { text-decoration: line-through; }
 .dialog-title .bi { margin-inline-end: var(--sp-1); }
 .dialog .tabs { display: flex; margin-bottom: var(--sp-3); }
 .dialog .tabs > [role="tab"] { flex: 1 1 0%; min-width: 0; white-space: normal; line-height: 1.2; } /* long labels wrap on a phone, as today */
+/* Phones: a dialog's tabs wrap their labels into near-squares, which a pill rounds into "almost a circle"; there they
+   are circles, all one size, icon over label (the user's choice, 2026-12-16). Desktop keeps the pills, clearly wider
+   than tall. The size: three lines of small text and an icon, inside the circle; a third of the row on narrow phones. */
+@media (max-width: 35.99em) { /* as the location facts (Bootstrap's small screens) */
+	.dialog .tabs { justify-content: space-between; }
+	.dialog .tabs > [role="tab"] {
+		display: flex; flex: 0 0 auto; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-1);
+		width: calc(2.25 * var(--tap)); height: calc(2.25 * var(--tap)); padding: var(--sp-1); border-radius: 50%;
+		font-size: var(--fs-s); text-align: center;
+	}
+	@supports (aspect-ratio: 1) {
+		.dialog .tabs > [role="tab"] { width: min(calc(2.25 * var(--tap)), calc(100% / 3 - var(--sp-1))); height: auto; aspect-ratio: 1; /* less the gaps between them */ }
+	}
+	.dialog .tabs > [role="tab"] .bi { margin: 0; }
+}
 
 /* The scripts still write a few Bootstrap names (the old calendar.html shares them until it is replaced):
    here they get the library's look. Rename them in the scripts once calendar.html is gone. */
@@ -161,11 +176,6 @@ span.levanaStruck, s.levanaStruck { text-decoration: line-through; }
 
 /* ─── Location ─── */
 .loc-tabs > [role="tab"] .bi { margin-inline-end: var(--sp-1); }
-/* phones: every tab its icon over its label, so the three share one shape (the user's choice, 2026-12-16) */
-@media (max-width: 35.99em) { /* as the facts below (Bootstrap's small screens) */
-	.loc-tabs > [role="tab"] { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: var(--sp-1); padding-top: var(--sp-2); padding-bottom: var(--sp-2); text-align: center; }
-	.loc-tabs > [role="tab"] .bi { margin: 0; }
-}
 .loc-bearing { display: flex; align-items: center; gap: var(--sp-4); margin-bottom: var(--sp-4); }
 .loc-compass { flex: none; width: calc(2.4 * var(--tap)); height: calc(2.4 * var(--tap)); }
 .loc-bearing-value { margin: var(--sp-1) 0; font-size: calc(1.5 * var(--fs-xl)); font-weight: 700; line-height: 1; }
