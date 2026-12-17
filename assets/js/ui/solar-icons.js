@@ -141,6 +141,7 @@ export function renderSolarIcons(timeSlot, event, solar) {
 		details.href = "#";
 		details.setAttribute("data-bs-toggle", "modal");
 		details.setAttribute("data-bs-target", "#locationModal");
+		details.setAttribute("data-dialog", "#locationModal"); // the library's dialog (scripts/ui)
 		details.append(tri({ he: "פרטים נוספים", "he-Latn": "More details" }));
 
 		const kindLine = document.createElement("span");

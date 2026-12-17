@@ -149,6 +149,7 @@ function setup() {
 	window.addEventListener("storage", (event) => { if (event.key === PLACES_KEY) render(); });
 	// permission can be changed in the browser's site settings while the page is open
 	modal.addEventListener("show.bs.modal", () => { note = null; render(); });
+	modal.addEventListener("ui:show", (event) => { if (event.target === modal) { note = null; render(); } });
 	render();
 }
 

@@ -617,7 +617,7 @@ export default class exportFriendly {
 			refreshNote();
 		};
 
-		const containerForPicker = /** @type {HTMLElement | undefined} */ (modal.querySelector(".modal-content") ?? undefined);
+		const containerForPicker = /** @type {HTMLElement | undefined} */ (modal.querySelector(".modal-content, .dialog-box") ?? undefined);
 		for (const input of [start, end]) {
 			attachDatePicker(input, { container: containerForPicker });
 			input.addEventListener("calendarInsert", () => {
@@ -647,7 +647,9 @@ export default class exportFriendly {
 				/** @type {HTMLElement} */ (button).style.order = button.getAttribute("data-exportrange-preset") == first ? "0" : "1");
 		};
 
-		modal.addEventListener("show.bs.modal", () => {
+		/** the old page's Bootstrap modal or the library's dialog (scripts/ui) */
+		const isOpen = () => modal.classList.contains("dialog") ? !modal.hidden : modal.classList.contains("show");
+		const onShow = () => {
 			localizeInputs();
 			const untouched = (/** @type {HTMLInputElement} */ input, /** @type {string} */ last) =>
 				!input.getAttribute("date-value") || input.getAttribute("date-value") == last;
@@ -662,12 +664,14 @@ export default class exportFriendly {
 				}
 				refreshNote();
 			}
-		});
+		};
+		modal.addEventListener("show.bs.modal", onShow);
+		modal.addEventListener("ui:show", event => { if (event.target === modal) onShow(); });
 		// MDB measures the floating label's notch when it is set up, and a closed modal measures nothing
 		modal.addEventListener("shown.bs.modal", () => [start, end].forEach(refreshOutline));
 		// the page's data (weather, refraction) can arrive after the modal opened: refresh the note, never the dates
 		document.addEventListener("zmanimRendered", () => {
-			if (modal.classList.contains("show"))
+			if (isOpen())
 				refreshNote();
 		});
 		localizeInputs();

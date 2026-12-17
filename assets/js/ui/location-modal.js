@@ -249,6 +249,8 @@ export default class LocationModal {
 			?.addEventListener("shown.bs.tab", () => this.renderTechnical());
 		this.root.querySelector("#locModal-edit-tab")
 			?.addEventListener("shown.bs.tab", () => this.fillEditForms());
+		this.root.querySelector("#locModal-edit-tab")
+			?.addEventListener("ui:shown", () => this.fillEditForms());
 
 		this._wireLocationForm();
 		this._wireAtmosphereForm();
@@ -256,7 +258,8 @@ export default class LocationModal {
 
 	/** Whether the modal is on screen. */
 	get isOpen() {
-		return !!this.root?.classList.contains("show");
+		if (!this.root) return false;
+		return this.root.classList.contains("dialog") ? !this.root.hidden : this.root.classList.contains("show");
 	}
 
 	/** On shown.bs.modal. */

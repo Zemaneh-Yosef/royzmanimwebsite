@@ -120,3 +120,115 @@ span.levanaStruck, s.levanaStruck { text-decoration: line-through; }
 .levanaMolad { display: block; font-size: var(--fs-s); font-weight: 400; }
 .card-head h3 { margin: 0; font-size: inherit; }
 .text-decoration-underline { text-decoration: underline; } /* the place's name, by pages/calendar.js */
+
+/* ═══ The calendar's dialogs (_includes/dialogs/calendar-*.html) ═══ */
+.dialog-body h3 { margin: var(--sp-4) 0 var(--sp-2); font-size: var(--fs-l); }
+.dialog-body > h3:first-child, .dialog-body [role="tabpanel"] > h3:first-child, .dialog-body form > h3:first-child { margin-top: 0; }
+.dialog-title .bi { margin-inline-end: var(--sp-1); }
+.dialog .tabs { display: flex; margin-bottom: var(--sp-3); }
+.dialog .tabs > [role="tab"] { flex: 1 1 0%; min-width: 0; white-space: normal; line-height: 1.2; } /* long labels wrap on a phone, as today */
+
+/* The scripts still write a few Bootstrap names (the old calendar.html shares them until it is replaced):
+   here they get the library's look. Rename them in the scripts once calendar.html is gone. */
+.dialog .text-body-secondary { color: var(--muted); }
+.dialog .text-success { color: var(--ok-text); }
+.dialog .text-warning { color: var(--warn-text); }
+.dialog .fst-italic { font-style: italic; }
+.dialog .text-end { text-align: end; }
+.dialog .d-block { display: block; }
+.dialog .mb-0 { margin-bottom: 0; }
+.dialog .mb-1 { margin-bottom: var(--sp-1); }
+.dialog .mb-2 { margin-bottom: var(--sp-2); }
+.dialog .mt-3 { margin-top: var(--sp-3); }
+.dialog .ps-3 { padding-inline-start: var(--sp-4); }
+.dialog .pe-3 { padding-inline-end: var(--sp-3); }
+.dialog .alert-success { border-color: var(--ok); background: linear-gradient(rgba(var(--ok-rgb), .1), rgba(var(--ok-rgb), .1)), var(--panel); }
+.dialog .alert-warning { border-color: var(--warn-text); background: linear-gradient(rgba(var(--gold-rgb), .14), rgba(var(--gold-rgb), .14)), var(--panel); }
+.dialog .progress-bar.bg-success { background: var(--ok); }
+.dialog .progress-bar-striped { background-image: linear-gradient(45deg, rgba(255, 255, 255, .2) 25%, transparent 25%, transparent 50%, rgba(255, 255, 255, .2) 50%, rgba(255, 255, 255, .2) 75%, transparent 75%, transparent); background-size: 1rem 1rem; }
+.dialog .progress-bar-animated { animation: cal-stripes 1s linear infinite; }
+@keyframes cal-stripes { from { background-position: 1rem 0; } }
+.dialog .spinner-border { display: inline-block; width: 1em; height: 1em; border: .125rem solid currentColor; border-right-color: transparent; border-radius: 50%; animation: ui-spin .8s linear infinite; }
+.dialog .me-1 { margin-inline-end: var(--sp-1); }
+.dialog table.table { width: 100%; border-collapse: collapse; }
+.dialog table.table th, .dialog table.table td { padding: var(--sp-1) 0; border-bottom: var(--line) solid var(--border); vertical-align: baseline; }
+.dialog table.table tr:last-child > * { border-bottom: 0; }
+.dialog .badge.text-bg-primary { border-color: transparent; background: var(--primary); color: #fff; }
+#shaahZmanitModal { --bs-primary: var(--primary); } /* the graphic draws the calendar's method in it */
+
+/* ─── Seasonal hour ─── */
+.sz-block { margin-bottom: var(--sp-4); }
+
+/* ─── Location ─── */
+.loc-tabs > [role="tab"] .bi { margin-inline-end: var(--sp-1); }
+.loc-bearing { display: flex; align-items: center; gap: var(--sp-4); margin-bottom: var(--sp-4); }
+.loc-compass { flex: none; width: calc(2.4 * var(--tap)); height: calc(2.4 * var(--tap)); }
+.loc-bearing-value { margin: var(--sp-1) 0; font-size: calc(1.5 * var(--fs-xl)); font-weight: 700; line-height: 1; }
+.loc-bearing-value [data-zfReplace="locationBearingCardinal"] { font-size: var(--fs-l); font-weight: 400; }
+.loc-map { width: 100%; aspect-ratio: 1 / 1; max-height: 60vh; overflow: hidden; border-radius: var(--r-m); }
+.loc-body hr { margin: var(--sp-4) 0; border: 0; border-top: var(--line) solid var(--border); }
+.loc-profile { min-height: calc(1.4 * var(--tap)); margin-bottom: var(--sp-2); }
+.loc-scale { margin-bottom: var(--sp-3); font-size: var(--fs-s); }
+.zf-facts { display: grid; grid-template-columns: minmax(calc(.36 * var(--column)), 38%) 1fr; grid-gap: var(--sp-1) var(--sp-4); gap: var(--sp-1) var(--sp-4); margin: 0 0 var(--sp-3); }
+.zf-facts dt { font-weight: 600; }
+.zf-facts dd { margin: 0; }
+.zf-fields { display: grid; grid-template-columns: 1fr 1fr; grid-gap: var(--sp-3); gap: var(--sp-3); }
+.zf-fields .zf-wide { grid-column: 1 / -1; }
+.loc-label { display: block; margin-bottom: var(--sp-1); font-size: var(--fs-s); }
+.loc-elevation > .input { flex: 1 1 auto; }
+.loc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); }
+.loc-error { color: var(--danger-text); }
+.loc-haze-limit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: var(--sp-1) 0 var(--sp-2); padding-inline-start: calc(2.5 * var(--sp-4)); }
+.loc-minutes { width: calc(2 * var(--tap)); } /* three digits and the number arrows */
+.loc-body form .check .field-hint { display: block; }
+@media (max-width: 35.99em) { /* as today (Bootstrap's small screens) */
+	.zf-facts { grid-template-columns: 1fr; grid-gap: 0; gap: 0; }
+	.zf-facts dd { margin-bottom: var(--sp-2); }
+}
+
+/* ─── Export ─── */
+.export-block { margin-bottom: var(--sp-4); }
+.export-dates { flex-wrap: wrap; }
+.export-dates > .field { flex: 1 1 calc(.6 * var(--column)); }
+.export-dates input { cursor: pointer; }
+.export-presets { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+#export-data-note { margin: var(--sp-2) 0 0; line-height: 1.6; }
+#export-status { min-height: 1.5em; margin-top: var(--sp-1); }
+.export-tabs { font-size: var(--fs-s); }
+.export-icon { height: 1em; }
+#exportModal .dialog-foot { flex-wrap: wrap; }
+
+/* ─── Notifications: the name on its own line on phones, one row from there ─── */
+.notif-status { flex-wrap: wrap; align-items: center; margin-bottom: var(--sp-3); }
+.notif-place { margin-bottom: var(--sp-3); }
+.notif-place .field-hint { margin-top: 0; }
+.notif-sync { margin-top: var(--sp-2); }
+.notif-sync > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); }
+.notif-others { margin-bottom: var(--sp-3); }
+.notif-others h3 { margin-top: 0; }
+.notif-other { display: flex; align-items: center; gap: var(--sp-2); }
+.notif-other a { color: var(--primary-text); text-decoration: none; }
+.notif-row, .notif-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+.notif-label { flex: 1 1 100%; }
+.notif-col-switch { display: flex; flex: none; justify-content: center; width: calc(1.4 * var(--tap)); padding: 0; }
+.notif-col-minutes { display: flex; flex: 1 1 0%; align-items: center; gap: var(--sp-2); min-width: 0; max-width: calc(.55 * var(--column)); }
+.notif-minutes > .input { flex: 1 1 auto; min-height: calc(.9 * var(--tap)); }
+.notif-minutes > span { flex: none; }
+.notif-head { display: none; }
+@media (min-width: 36em) { /* as today (Bootstrap's small screens) */
+	.notif-label { flex: 1 1 0%; }
+	.notif-head { display: flex; }
+	.notif-head > :first-child { flex: 1 1 0%; }
+}
+#zmanNotificationSettings[data-subscribed="false"] [data-notif-choices] { opacity: .55; }
+[data-notif-choices] > .field-hint { margin-top: var(--sp-2); }
+
+/* ─── The date picker (misc/date-picker.js, which styles itself with Bootstrap's variables): the library's ─── */
+.zy-datepicker {
+	--bs-body-color: var(--text); --bs-body-bg: var(--panel); --bs-border-width: var(--line); --bs-border-color: var(--float-border);
+	--bs-border-radius-lg: var(--r-l); --bs-border-radius: var(--r-s); --bs-box-shadow: var(--shadow-3); --bs-body-font-family: var(--font);
+	--bs-secondary-color: var(--muted); --bs-tertiary-bg: var(--hover); --bs-primary: var(--primary); --bs-white: #fff;
+	--bs-warning: var(--gold); --bs-danger: var(--danger);
+}
+.zy-datepicker .btn { min-height: calc(.8 * var(--tap)); }
+.zy-datepicker .zy-dp-head .btn { width: calc(.8 * var(--tap)); padding: 0; }

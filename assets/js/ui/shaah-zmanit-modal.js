@@ -88,6 +88,9 @@ export default class ShaahZmanitModal {
 			return;
 		this.root.addEventListener("show.bs.modal", () => { this.open = true; this.render(); });
 		this.root.addEventListener("hidden.bs.modal", () => { this.open = false; });
+		// the library's dialog (scripts/ui), whose events bubble
+		this.root.addEventListener("ui:show", (event) => { if (event.target === this.root) { this.open = true; this.render(); } });
+		this.root.addEventListener("ui:hidden", (event) => { if (event.target === this.root) this.open = false; });
 	}
 
 	/** Re-render while open: the calendar calls this whenever it re-renders (new date, data, settings). */

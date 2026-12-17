@@ -176,13 +176,17 @@ export default class zmanimListUpdater extends ZmanimList {
 
 	// ─── Location Modal ───────────────────────────────────────────────────────
 
-	/** The location modal was opened: draw the map and fill in the current data */
-	openLocationModal() {
+	/** The location modal was opened: draw the map and fill in the current data @param {Event} [event] */
+	openLocationModal(event) {
+		// the library's dialog events bubble: a tab inside it sends ui:shown too
+		if (event?.type.startsWith("ui:") && event.target !== event.currentTarget) return;
 		this.locationModalUI.open();
 	}
 
-	/** The location modal was closed: drop the map */
-	closeLocationModal() {
+	/** The location modal was closed: drop the map @param {Event} [event] */
+	closeLocationModal(event) {
+		// the library's dialog events bubble: a tab inside it sends ui:shown too
+		if (event?.type.startsWith("ui:") && event.target !== event.currentTarget) return;
 		this.locationModalUI.close();
 	}
 
@@ -230,6 +234,8 @@ export default class zmanimListUpdater extends ZmanimList {
 		if (locationModal) {
 			locationModal.removeEventListener('shown.bs.modal', this._boundOpenLocationModal);
 			locationModal.removeEventListener('hidden.bs.modal', this._boundCloseLocationModal);
+			locationModal.removeEventListener('ui:shown', this._boundOpenLocationModal);
+			locationModal.removeEventListener('ui:hidden', this._boundCloseLocationModal);
 		}
 	}
 
@@ -242,6 +248,8 @@ export default class zmanimListUpdater extends ZmanimList {
 		if (locationModal) {
 			locationModal.addEventListener('shown.bs.modal', this._boundOpenLocationModal);
 			locationModal.addEventListener('hidden.bs.modal', this._boundCloseLocationModal);
+			locationModal.addEventListener('ui:shown', this._boundOpenLocationModal);
+			locationModal.addEventListener('ui:hidden', this._boundCloseLocationModal);
 		}
 	}
 

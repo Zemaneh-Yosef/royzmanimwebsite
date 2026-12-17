@@ -65,7 +65,7 @@ the ids) are the old page's, so pages/calendar.js and ui/zmanim-list.js (shared 
 	<div id="generic">
 		<h2 class="location-name text-center" data-zfReplace="LocationName"></h2>
 		<p class="text-center" data-zfFind="LocationYerushalayimLine">
-			<a href="#" data-bs-toggle="modal" data-bs-target="#locationModal" data-dialog="#locationModal" aria-label="Location details"><i class="bi bi-info-circle-fill" aria-hidden="true"></i></a>
+			<a href="#" data-dialog="#locationModal" aria-label="Location details"><i class="bi bi-info-circle-fill" aria-hidden="true"></i></a>
 			<span class="lang lang-he">כיוון תפילה: </span>
 			<span class="lang lang-he-Latn">Tefilah Direction: </span>
 			<span class="lang lang-en">Prayer Direction: </span>
@@ -107,13 +107,13 @@ the ids) are the old page's, so pages/calendar.js and ui/zmanim-list.js (shared 
 		<div id="myTabContent">
 			<div id="zemanim-tab-pane" role="tabpanel" aria-labelledby="zemanim-tab" tabindex="0">
 				<div class="zemanimActions">
-					<button type="button" class="btn" data-bs-toggle="modal" data-bs-target="#notificationsModal" data-dialog="#notificationsModal">
+					<button type="button" class="btn" data-dialog="#notificationsModal">
 						<i class="bi bi-bell" aria-hidden="true"></i>
 						<span class="lang lang-en">Notifications</span>
 						<span class="lang lang-he-Latn">Notifications</span>
 						<span class="lang lang-he">התראות</span>
 					</button>
-					<button type="button" class="btn" data-bs-toggle="modal" data-bs-target="#exportModal" data-dialog="#exportModal">
+					<button type="button" class="btn" data-dialog="#exportModal">
 						Export (Digital)
 					</button>
 					<button type="button" class="btn" id="clipboardDownload">
@@ -251,17 +251,17 @@ the ids) are the old page's, so pages/calendar.js and ui/zmanim-list.js (shared 
 					<dl class="list list-split" data-zfFind="shaahZmanit">
 						<div>
 							<dt class="lang lang-he">
-								<a href="#" data-bs-toggle="modal" data-bs-target="#shaahZmanitModal" data-dialog="#shaahZmanitModal" aria-label="הסבר"><i class="bi bi-info-circle-fill" aria-hidden="true"></i></a>
+								<a href="#" data-dialog="#shaahZmanitModal" aria-label="הסבר"><i class="bi bi-info-circle-fill" aria-hidden="true"></i></a>
 								גר"א (װילנער גאון)<br>
 								<small>מהנץ החמה עד שקיעה</small>
 							</dt>
 							<dt class="lang lang-he-Latn">
-								<a href="#" data-bs-toggle="modal" data-bs-target="#shaahZmanitModal" data-dialog="#shaahZmanitModal" aria-label="Explanation"><i class="bi bi-info-circle-fill" aria-hidden="true"></i></a>
+								<a href="#" data-dialog="#shaahZmanitModal" aria-label="Explanation"><i class="bi bi-info-circle-fill" aria-hidden="true"></i></a>
 								GR"A (Vilna Gaon)<br>
 								<small>From Hanetz until Sheqi'a</small>
 							</dt>
 							<dt class="lang lang-en">
-								<a href="#" data-bs-toggle="modal" data-bs-target="#shaahZmanitModal" data-dialog="#shaahZmanitModal" aria-label="Explanation"><i class="bi bi-info-circle-fill" aria-hidden="true"></i></a>
+								<a href="#" data-dialog="#shaahZmanitModal" aria-label="Explanation"><i class="bi bi-info-circle-fill" aria-hidden="true"></i></a>
 								GR"A (Vilna Gaon)<br>
 								<small>From sunrise until sunset</small>
 							</dt>
@@ -616,7 +616,7 @@ the ids) are the old page's, so pages/calendar.js and ui/zmanim-list.js (shared 
 					</ul>
 				</li>
 				<li data-zfFind="Tekufa" style="display: none;">
-					<a href="#" data-bs-toggle="modal" data-bs-target="#tekufaModal" data-dialog="#tekufaModal" aria-label="Tekufa">
+					<a href="#" data-dialog="#tekufaModal" aria-label="Tekufa">
 						<i class="bi bi-info-circle-fill" aria-hidden="true"></i>
 					</a>
 					<span class="lang lang-he">
@@ -655,13 +655,10 @@ the ids) are the old page's, so pages/calendar.js and ui/zmanim-list.js (shared 
 		</div>
 	</div>
 </div>
-{% comment %} The next four are still the old ones, kept out of sight: they move in the calendar's second part {% endcomment %}
-<div hidden>
-{% include modals/shaahZmanit.html %}
-{% include modals/location.html %}
-{% include modals/export.html %}
-{% include modals/notifications.html %}
-</div>
+{% include dialogs/calendar-seasonal-hour.html %}
+{% include dialogs/calendar-location.html %}
+{% include dialogs/calendar-export.html %}
+{% include dialogs/calendar-notifications.html %}
 
 <link rel="stylesheet" href="/assets/libraries/OpenLayers/ol.css" />
 <script src="/assets/js/pages/calendar.js" type="module"></script>

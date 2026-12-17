@@ -1,0 +1,283 @@
+{% comment %} The calendar's location dialog, on the UI library (the old one, modals/location.html, stays for handasi-hazeman.html) {% endcomment %}
+<div class="dialog" id="locationModal" role="dialog" aria-modal="true" aria-labelledby="locationModalTitle" hidden>
+	<div class="dialog-box dialog-l">
+			<div class="dialog-head">
+				<h2 class="dialog-title" id="locationModalTitle">
+					<span class="lang lang-he">מידע על המיקום: </span>
+					<span class="lang lang-he-Latn">Location information for </span>
+					<span class="lang lang-en">Location information for </span>
+					<span data-zfReplace="LocationName"></span>
+				</h2>
+				<button type="button" class="btn btn-close" data-close aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+			</div>
+			<div class="dialog-body loc-body">
+				<div class="tabs loc-tabs" role="tablist" aria-label="Location information">
+					<button id="locModal-direction-tab" data-tab="#locModal-direction" type="button" role="tab" aria-selected="true">
+						<i class="bi bi-compass" aria-hidden="true"></i>
+							<span class="lang lang-he">כיוון התפילה</span>
+							<span class="lang lang-he-Latn">Prayer Direction</span>
+							<span class="lang lang-en">Prayer Direction</span>
+					</button>
+					<button id="locModal-technical-tab" data-tab="#locModal-technical" type="button" role="tab" aria-selected="false">
+						<i class="bi bi-cloud-haze2" aria-hidden="true"></i>
+							<span class="lang lang-he">נתונים טכניים</span>
+							<span class="lang lang-he-Latn">Technical Details</span>
+							<span class="lang lang-en">Technical Details</span>
+					</button>
+					<button id="locModal-edit-tab" data-tab="#locModal-edit" type="button" role="tab" aria-selected="false">
+						<i class="bi bi-pencil-square" aria-hidden="true"></i>
+							<span class="lang lang-he">עריכה</span>
+							<span class="lang lang-he-Latn">Edit</span>
+							<span class="lang lang-en">Edit</span>
+					</button>
+				</div>
+
+				<div class="loc-panes">
+					<!-- ── Tab 1: prayer direction and map ─────────────────────────────── -->
+					<div id="locModal-direction" role="tabpanel" aria-labelledby="locModal-direction-tab" tabindex="0">
+						<div class="loc-bearing">
+							<svg data-zfFind="locationCompass" viewBox="-50 -50 100 100" class="loc-compass" aria-hidden="true">
+								<circle r="46" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="2"></circle>
+								<g stroke="currentColor" stroke-opacity=".5" stroke-width="2">
+									<line y1="-46" y2="-38"></line><line y1="46" y2="38"></line>
+									<line x1="-46" x2="-38"></line><line x1="46" x2="38"></line>
+								</g>
+								<text y="-27" text-anchor="middle" dominant-baseline="middle" font-size="12" font-weight="700" fill="currentColor">N</text>
+								<g data-zfFind="locationCompassNeedle">
+									<path d="M0,-36 L7,4 L0,-2 L-7,4 Z" fill="var(--danger)"></path>
+									<path d="M0,22 L5,4 L0,8 L-5,4 Z" fill="currentColor" fill-opacity=".35"></path>
+								</g>
+								<circle r="3.5" fill="currentColor"></circle>
+							</svg>
+							<div>
+								<div class="text-muted small">
+									<span class="lang lang-he">יש לפנות בתפילה לכיוון</span>
+									<span class="lang lang-he-Latn">Face towards</span>
+									<span class="lang lang-en">Face towards</span>
+								</div>
+								<div class="loc-bearing-value">
+									<span data-zfReplace="locationBearing"></span>
+									<span class="text-muted" data-zfReplace="locationBearingCardinal"></span>
+								</div>
+								<div class="small text-muted">
+									<span class="lang lang-he">מרחק עד הר הבית (קו רומב): </span>
+									<span class="lang lang-he-Latn">Distance to Har HaBayith (rhumb line): </span>
+									<span class="lang lang-en">Distance to the Temple Mount (rhumb line): </span>
+									<span data-zfReplace="locationDistance"></span>
+								</div>
+							</div>
+						</div>
+
+						<div data-zfFind="locationMap" class="loc-map"></div>
+
+						<hr>
+						<p class="lang lang-he">כשמתפללים את העמידה, צריך לחזור פניו כנגד ארץ ישראל, ירושלים, המקדש, והבית קדשי הקדשים (ברכות בבלי 30a, לפי מלכים א' 8:35-48 & דברי הימים ב' 6:32). קביעת הכיוון של זה ניתן לעשות דרך שיטת "קו הרומב", ש"מצייר" קו מהמיקום של אדם לנקודה מסוימת (שבמקרה שלנו, זה יהיה הר הבית). לאחר שהקו מצויר, אתה מצופה להתפלל בכיוון שבו הקו מצויר דרך התאמת הכיוון שלך לזווית המעלות שלו (אפשרי דרך מצפן).</p>
+						<p class="lang lang-he-Latn">When praying the Amidah, one should direct himself towards Israel, Jerusalem, the temple mount and the Kodesh Hakodashim area (Berakhot Bavli 30a, based on Kings I 8:35-48 &amp; Chronicles II 6:32). Determining which direction that is in can be done through the "Rhumb line" method, which "draws" a line from one's location to a specific point (which in our case, would be the Temple mount). Once the line is drawn, you are expected to pray in the direction the line is drawn in through matching your direction with its degree angle (possible via a compass).</p>
+						<p class="lang lang-en">When praying the Amidah, one should direct himself towards Israel, Jerusalem, the temple mount and the Kodesh Hakodashim area (Berakhot Bavli 30a, based on Kings I 8:35-48 &amp; Chronicles II 6:32). Determining which direction that is in can be done through the "Rhumb line" method, which "draws" a line from one's location to a specific point (which in our case, would be the Temple mount). Once the line is drawn, you are expected to pray in the direction the line is drawn in through matching your direction with its degree angle (possible via a compass).</p>
+					</div>
+
+					<!-- ── Tab 2: technical details ────────────────────────────────────── -->
+					<div hidden id="locModal-technical" role="tabpanel" aria-labelledby="locModal-technical-tab" tabindex="0">
+						<h3>
+							<span class="lang lang-he">מיקום</span>
+							<span class="lang lang-he-Latn">Location</span>
+							<span class="lang lang-en">Location</span>
+						</h3>
+						<dl class="zf-facts small">
+							<dt>
+								<span class="lang lang-he">קו רוחב, קו אורך</span>
+								<span class="lang lang-he-Latn">Latitude, longitude</span>
+								<span class="lang lang-en">Latitude, longitude</span>
+							</dt>
+							<dd dir="ltr"><span data-zfReplace="locationLat"></span>, <span data-zfReplace="locationLng"></span></dd>
+
+							<dt>
+								<span class="lang lang-he">גובה הקרקע (שרת)</span>
+								<span class="lang lang-he-Latn">Ground height (server)</span>
+								<span class="lang lang-en">Ground height (server)</span>
+							</dt>
+							<dd data-zfReplace="locationGroundHeight" dir="ltr"></dd>
+
+							<dt>
+								<span class="lang lang-he">אזור זמן</span>
+								<span class="lang lang-he-Latn">Timezone</span>
+								<span class="lang lang-en">Timezone</span>
+							</dt>
+							<dd data-zfReplace="locationTimeZone" dir="ltr"></dd>
+						</dl>
+
+						<h3>
+							<span class="lang lang-he">גובה</span>
+							<span class="lang lang-he-Latn">Elevation</span>
+							<span class="lang lang-en">Elevation</span>
+						</h3>
+						<!-- the ground along the day's sun lines and the heights the times are measured from (ui/elevation-profile.js) -->
+						<div data-zfFind="locationElevProfile" class="loc-profile"></div>
+						<!-- how the picture's two sides are scaled; shown with the base-level picture only (location-modal.js) -->
+						<div class="segmented loc-scale" role="radiogroup" aria-label="Scale" data-zfFind="locationElevScale" style="display: none">
+							<input type="radio" name="locElevScale" id="locModal-elevScale-fit" value="fit" autocomplete="off">
+							<label for="locModal-elevScale-fit">
+								<span class="lang lang-he">כל צד לפי מרחקו</span>
+								<span class="lang lang-he-Latn">Fit each side</span>
+								<span class="lang lang-en">Fit each side</span>
+							</label>
+							<input type="radio" name="locElevScale" id="locModal-elevScale-same" value="same" autocomplete="off">
+							<label for="locModal-elevScale-same">
+								<span class="lang lang-he">קנה מידה אחיד</span>
+								<span class="lang lang-he-Latn">Same scale</span>
+								<span class="lang lang-en">Same scale</span>
+							</label>
+						</div>
+
+						<!-- Climate, haze, humidity, light pollution and the rest, rendered by location-modal.js -->
+						<div data-zfFind="locationTechnical"></div>
+					</div>
+
+					<!-- ── Tab 3: edit ─────────────────────────────────────────────────── -->
+					<div hidden id="locModal-edit" role="tabpanel" aria-labelledby="locModal-edit-tab" tabindex="0">
+						<form data-zfFind="locationEditForm" novalidate>
+							<h3>
+								<span class="lang lang-he">מיקום</span>
+								<span class="lang lang-he-Latn">Location</span>
+								<span class="lang lang-en">Location</span>
+							</h3>
+							<div class="zf-fields">
+								<div class="zf-wide">
+									<label class="loc-label" for="locModal-name">
+										<span class="lang lang-he">שם המקום</span>
+										<span class="lang lang-he-Latn">Location name</span>
+										<span class="lang lang-en">Location name</span>
+									</label>
+									<input type="text" class="input" id="locModal-name" name="locationName" autocomplete="off">
+									<p class="field-hint">
+										<span class="lang lang-he">מיקום בתוך ארץ ישראל מפעיל את לוח ארץ ישראל (אור החיים, גובה).</span>
+										<span class="lang lang-he-Latn">A location inside Eretz Yisrael switches to the Eretz Yisrael luaḥ (Ohr HaḤaim, elevation).</span>
+										<span class="lang lang-en">A location inside Israel switches to the Israel calendar (Ohr HaChaim, elevation).</span>
+									</p>
+								</div>
+								<div>
+									<label class="loc-label" for="locModal-lat">
+										<span class="lang lang-he">קו רוחב</span>
+										<span class="lang lang-he-Latn">Latitude</span>
+										<span class="lang lang-en">Latitude</span>
+									</label>
+									<input type="number" class="input" id="locModal-lat" name="lat" min="-90" max="90" step="any" required dir="ltr">
+								</div>
+								<div>
+									<label class="loc-label" for="locModal-long">
+										<span class="lang lang-he">קו אורך</span>
+										<span class="lang lang-he-Latn">Longitude</span>
+										<span class="lang lang-en">Longitude</span>
+									</label>
+									<input type="number" class="input" id="locModal-long" name="long" min="-180" max="180" step="any" required dir="ltr">
+								</div>
+								<div data-zfFind="locationElevRow" style="display: none">
+									<label class="loc-label" for="locModal-elevation">
+										<span class="lang lang-he">גובה (מטרים)</span>
+										<span class="lang lang-he-Latn">Elevation (metres)</span>
+										<span class="lang lang-en">Elevation (meters)</span>
+									</label>
+									<div class="field-row loc-elevation">
+										<input type="number" class="input" id="locModal-elevation" name="elevation" step="any" dir="ltr">
+										<button class="btn" type="button" data-zfFind="locationUseGround" disabled>
+											<span class="lang lang-he">גובה הקרקע</span>
+											<span class="lang lang-he-Latn">Use ground</span>
+											<span class="lang lang-en">Use ground</span>
+										</button>
+									</div>
+								</div>
+								<div>
+									<label class="loc-label" for="locModal-timeZone">
+										<span class="lang lang-he">אזור זמן</span>
+										<span class="lang lang-he-Latn">Timezone</span>
+										<span class="lang lang-en">Timezone</span>
+									</label>
+									<input type="text" class="input" id="locModal-timeZone" name="timeZone" list="locModal-timeZones" autocomplete="off" required dir="ltr">
+									<datalist id="locModal-timeZones"></datalist>
+								</div>
+							</div>
+							<div class="loc-actions">
+								<button type="submit" class="btn btn-primary">
+									<span class="lang lang-he">פתח לוח למיקום זה</span>
+									<span class="lang lang-he-Latn">Open calendar for this location</span>
+									<span class="lang lang-en">Open calendar for this location</span>
+								</button>
+								<span class="small loc-error" data-zfFind="locationEditError" role="alert"></span>
+							</div>
+						</form>
+
+						<hr>
+
+						<form data-zfFind="atmosphereEditForm" novalidate>
+							<h3>
+								<span class="lang lang-he">מודל האטמוספרה</span>
+								<span class="lang lang-he-Latn">Atmosphere model</span>
+								<span class="lang lang-en">Atmosphere model</span>
+							</h3>
+
+							<label class="check"><input class="switch" role="switch" type="checkbox" id="locModal-hazeTzet" name="hazeTzet"><span><span class="lang lang-he">התאמת צאת הכוכבים לפי האובך</span>
+									<span class="lang lang-he-Latn">Adjust Tzet by degrees for haze</span>
+									<span class="lang lang-en">Adjust nightfall by degrees for haze</span>
+<small class="field-hint"><span class="lang lang-he">ערב אובך יותר מהממוצע מאחר את הצאת, ערב צלול מקדים אותו.</span>
+									<span class="lang lang-he-Latn">A hazier evening than the place's average moves Tzet later; a clearer one, earlier.</span>
+									<span class="lang lang-en">A hazier evening than the place's average moves nightfall later; a clearer one, earlier.</span></small></span></label>
+
+							<div class="loc-haze-limit">
+								<div>
+									<label class="small" for="locModal-hazeMaxDelay">
+										<span class="lang lang-he">הזזה מרבית (דקות)</span>
+										<span class="lang lang-he-Latn">Largest shift (minutes)</span>
+										<span class="lang lang-en">Largest shift (minutes)</span>
+									</label>
+								</div>
+								<div>
+									<input type="number" class="input loc-minutes" id="locModal-hazeMaxDelay" name="hazeMaxDelay" min="0" max="120" step="1" dir="ltr">
+								</div>
+								<div>
+									<label class="check"><input type="checkbox" id="locModal-hazeNoCap" name="hazeNoCap"><span><span class="lang lang-he">ללא הגבלה</span>
+											<span class="lang lang-he-Latn">No limit</span>
+											<span class="lang lang-en">No limit</span></span></label>
+								</div>
+							</div>
+
+							<label class="check"><input class="switch" role="switch" type="checkbox" id="locModal-humidity" name="humidity"><span><span class="lang lang-he">לחות (אדי מים) בחישוב השבירה</span>
+									<span class="lang lang-he-Latn">Humidity (water vapour) in the refraction</span>
+									<span class="lang lang-en">Humidity (water vapor) in the refraction</span>
+<small class="field-hint"><span class="lang lang-he">משנה את הזריחה והשקיעה בשניות ספורות לכל היותר.</span>
+									<span class="lang lang-he-Latn">Moves sunrise and sunset by a few seconds at most.</span>
+									<span class="lang lang-en">Moves sunrise and sunset by a few seconds at most.</span></small></span></label>
+
+							<!-- Sea surface layer: hidden, found unreliable in validation (the code is kept; zmanimSettings.js keeps it off)
+							<label class="check"><input class="switch" role="switch" type="checkbox" id="locModal-seaSurfaceLayer" name="seaSurfaceLayer"><span><span class="lang lang-he">שכבת פני הים (ניסיוני)</span>
+									<span class="lang lang-he-Latn">Sea surface layer (experimental)</span>
+									<span class="lang lang-en">Sea surface layer (experimental)</span>
+<small class="field-hint"><span class="lang lang-he">מדמה את האוויר הסמוך למים כשהשמש עולה או שוקעת מעל הים. טרם אומת.</span>
+									<span class="lang lang-he-Latn">Models the air just above water when the sun rises or sets over the sea. Not yet validated.</span>
+									<span class="lang lang-en">Models the air just above water when the sun rises or sets over the sea. Not yet validated.</span></small></span></label>
+							-->
+
+							<div class="loc-actions">
+								<button type="submit" class="btn btn-primary">
+									<span class="lang lang-he">שמור</span>
+									<span class="lang lang-he-Latn">Save</span>
+									<span class="lang lang-en">Save</span>
+								</button>
+								<button type="button" class="btn" data-zfFind="atmosphereDefaults">
+									<span class="lang lang-he">ברירת מחדל</span>
+									<span class="lang lang-he-Latn">Defaults</span>
+									<span class="lang lang-en">Defaults</span>
+								</button>
+								<button type="button" class="btn" data-zfFind="atmosphereRefresh">
+									<i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+									<span class="lang lang-he">רענן תחזית</span>
+									<span class="lang lang-he-Latn">Refresh forecast</span>
+									<span class="lang lang-en">Refresh forecast</span>
+								</button>
+								<span class="small text-muted" data-zfFind="atmosphereStatus" role="status"></span>
+							</div>
+						</form>
+					</div>
+				</div>
+			</div>
+	</div>
+</div>
