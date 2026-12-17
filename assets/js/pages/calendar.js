@@ -1,7 +1,7 @@
 // @ts-check
 
 /**
- * The calendar (/calendar, /applecal, /handasi-hazeman): the shared list (zmanim-list.js), set up from the
+ * The calendar (/calendar, /handasi-hazeman): the shared list (zmanim-list.js), set up from the
  * visitor's settings, and everything else on the page.
  */
 
