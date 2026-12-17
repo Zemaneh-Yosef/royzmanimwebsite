@@ -62,8 +62,6 @@ Outside of our team above, we've received the official endorsement of [HaRav Yit
 - **[n2words](https://github.com/forzagreen/n2words):** Used to generate Berakha-accurate Hebrew Sefira text
 - **KosherJava (Eliyahu Hershfeld):** Framework to calculate Zemanim, written in Java
   - **KosherZmanim (Aryeh Berman):** Initial port to TS. The code has been greatly modified since, but we still have Hakarat Hatov
-- **Bootstrap:** Web Framework to make initial components
-  - **[mdbootstrap](https://mdbootstrap.com/):** Implementing Google's Design Language into Bootstrap
 - **[Bootstrap Icons](https://icons.getbootstrap.com/)** (MIT): Icons on the site
 - **[CesiumJS](https://cesium.com/platform/cesiumjs/)** (Apache 2.0): The globe and terrain of the 3D horizon view
 - **[OpenLayers](https://openlayers.org/):** Map library used for every map on the site (the location modal and the printouts)
@@ -80,7 +78,6 @@ Outside of our team above, we've received the official endorsement of [HaRav Yit
 
 These libraries are not ideal, and we plan to replace them (either natively or through a rewrite) when possible. Nevertheless, here's our appreciation for them at the current moment
 
-- **[Material Design Web](https://m3.material.io/develop/web):** Replace MDBootstrap's list selector, due to MDBootstrap's being paid.
 - **[pdf.js](https://mozilla.github.io/pdf.js/):** Embedded PDF viewer, because native ones either force the person to download the PDF on page-load or have issues scrolling
 - **[linkedom](https://www.npmjs.com/package/linkedom):** Used to make DOM code for Web Workers, used for the print-out calendar generator
 - **[paged.js](https://pagedjs.org/):** Used as a polyfill for the W3C Print Specifications. Other editors conflict with our static site mentality
