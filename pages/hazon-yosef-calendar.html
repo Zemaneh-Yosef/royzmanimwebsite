@@ -94,7 +94,7 @@ Hazon Yosef, for the Moreshet Maran center: Hebrew only, light only, on the site
 
 		</section>
 		<section class="hy-times">
-			<div class="hy-grid hy-grid-core" data-zfFind="calendarFormatter">
+			<div class="hy-grid hy-grid-core shimmer-times loading" data-zfFind="calendarFormatter">
 				{% for item in site.data.hazon-yosef.zmanList.core %}
 				<div class="hy-zman" data-zmanid="{{ item.id }}"
 					{% if item.timeGetter %}data-timeGetter="{{ item.timeGetter }}"{% endif %}
@@ -114,7 +114,7 @@ Hazon Yosef, for the Moreshet Maran center: Hebrew only, light only, on the site
 				</div>
 				{% endfor %}
 			</div>
-			<div class="hy-grid hy-grid-calc" data-zfFind="calendarFormatter">
+			<div class="hy-grid hy-grid-calc shimmer-times loading" data-zfFind="calendarFormatter">
 				{% for item in site.data.hazon-yosef.zmanList.calculations %}
 				<div class="hy-zman" data-zmanid="{{ item.id }}"
 					{% if item.timeGetter %}data-timeGetter="{{ item.timeGetter }}"{% endif %}
@@ -137,7 +137,7 @@ Hazon Yosef, for the Moreshet Maran center: Hebrew only, light only, on the site
 
 			<div class="hy-poalim">
 				<div class="hy-poalim-title">מניין<br>פועלים</div>
-				<ul class="card card-flush list list-split hy-poalim-list" id="poalimZmanimCard" data-zfFind="calendarFormatter">
+				<ul class="card card-flush list list-split hy-poalim-list shimmer-times loading" id="poalimZmanimCard" data-zfFind="calendarFormatter">
 					{% for item in site.data.hazon-yosef.zmanList.poalim %}
 					<li data-zmanid="{{ item.id }}"
 						{% if item.timeGetter %}data-timeGetter="{{ item.timeGetter }}"{% endif %}

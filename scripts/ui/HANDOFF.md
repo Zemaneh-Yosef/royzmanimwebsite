@@ -244,6 +244,13 @@ dark, phone and desktop, before going on; ask before every push.
     thought missing, works: it is `core.css`'s (the list never had the `accordian` class); the dead
     `:not(.accordian)` in `core.css` and the wrong comments are gone. Checked: the shimmer the same as before on
     the calendar and Hazon Yosef's three lists; Hazon Yosef's test passes, picking now included.
+  - Hazon Yosef's own shimmer (the user, 2026-12-17: titles and icons show, only the times shimmer until they are
+    calculated): its three lists carry `shimmer-times` and start as `loading`; `core.css` then skips the overlay
+    over the whole list and draws each time as a shimmering pill (3em, `--r-full`) hiding the time under it, at the
+    first paint and again whenever a place change takes longer than `LOADING_DELAY_MS`. The calendar keeps the
+    overlay. Checked: first paint, loading, done (screenshots); the calendar's overlay as before; the test passes.
+  - Testing note: block weather hosts by host (`^https://[^/]*open-meteo\.com/`), not by `/open-meteo/`, which
+    also matches the site's own `assets/js/astro/open-meteo-*.js` and stops the page.
 - [ ] **Left: the user's review** of the simpler pages, Handasi and Hazon Yosef, then the merge into `main` (the user's
   decision; the live site changes then).
 
