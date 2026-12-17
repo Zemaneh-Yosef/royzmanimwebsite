@@ -12,7 +12,12 @@ defaults:
       type: pages
     values:
       permalink: /:basename:output_ext
-      layout: "default"
+      layout: "site"
+  # The flyers: their own layout, without the site's sidebar and header (each flyer hides them)
+  - scope:
+      path: "pages/flyers"
+    values:
+      layout: "flyer"
 
 # Jekyll's defaults, plus the build scripts for older browsers (see _plugins/legacy-browsers.rb)
 exclude:

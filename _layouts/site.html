@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="{{ site.lang | default: 'en-US' }}">
+	<head>
+		<meta charset="utf-8">
+		<meta http-equiv="X-UA-Compatible" content="IE=Edge" />
+		<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+		<meta name="viewport" id="meta-zoom" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, minimum-scale=1.0">
+		{% if page.noindex %}<meta name="robots" content="noindex">{% endif %}
+
+		<title>{% if page.title and site.title != page.title %}{{ page.title }} | {% endif %}{{ site.title }}</title>
+		<meta name="description" content="The online Zemanim (Halachic Times) calendar according to Rabbi Ovadiah Yosef Zt'l for everywhere in the world." />
+		<meta name="keywords" content="Shema, Amidah, Hatzot, Chatzot, Midday, Plag, Mincha, Misheyakir, Alot Hashachar, Maran, Shulchan Aruch, Ben Ish Hai, Ben Ish Chai, Ohr Letzion, Rambam, Maimonides, Rabbi, Ovadia, Ovadiah, Yosef, Calendar, Zmanim, Daven, Davening, Zemaneh, Zemanim, זמנים, זמני, יוסף, zmanei yosef, sephardi, sfardi, sefardi, sepharadi, sephardic, sfardic" />
+
+		{% comment %} The site's own UI library (scripts/ui) in place of Bootstrap and MDB; core.css hides the other languages {% endcomment %}
+		<link rel="stylesheet" href="/assets/libraries/ui/ui.css" />
+		<link rel="stylesheet" href="/assets/css/core.css" />
+		<link href="/favicon.ico" rel="icon" type="image/x-icon" />
+		<script type="module" src="/assets/libraries/ui/ui.js"></script>
+{% include pwa.html %}
+	</head>
+	<body class="shell">
+		{% include polyfills.html %}
+		{% include dialogs/not-supported.html %}
+		<script src="/assets/libraries/supValuesOf.js"></script>
+		<script src="/assets/js/settings/docLoadBlock.js"></script>
+		<nav class="sidebar" id="sidebar" aria-label="Zemaneh Yosef">
+			<a href="/" class="sidebar-logo" data-tip="Zemaneh Yosef - Rabbi Ovadiah Yosef Calendar" data-tip-side="end">
+				{% include image.html name="icon-text" sizes="72px" class="sidebar-slim-only" alt="Zemaneh Yosef Icon" %}
+				{% include image.html name="logo" sizes="235px" class="sidebar-wide-only" alt="Zemaneh Yosef - Rabbi Ovadiah Yosef Calendar" %}
+			</a>
+			<div class="sidebar-actions sidebar-slim-only">
+				<button type="button" class="sidebar-link" data-dialog="#placesModal" data-tip="Your Places" data-tip-side="end" aria-label="Your Places">
+					<i class="bi bi-geo-alt" aria-hidden="true"></i>
+				</button>
+			</div>
+			<section class="sidebar-places sidebar-wide-only" aria-labelledby="sidebarPlacesHeading">
+				<h2 class="sidebar-heading" id="sidebarPlacesHeading">
+					<span class="lang lang-he">המקומות שלי</span>
+					<span class="lang lang-he-Latn">Your Places</span>
+					<span class="lang lang-en">Your Places</span>
+				</h2>
+				{% include ui/places-list.html %}
+			</section>
+			<div class="sidebar-actions sidebar-end">
+				<button type="button" class="sidebar-link" data-dialog="#mobileModal" data-tip="Mobile App Download" data-tip-side="end">
+					<i class="bi bi-phone" aria-hidden="true"></i>
+					<span class="sidebar-label">
+						<span class="lang lang-he">הורדת האפליקציה</span>
+						<span class="lang lang-he-Latn">Mobile App</span>
+						<span class="lang lang-en">Mobile App</span>
+					</span>
+				</button>
+				<button type="button" class="sidebar-link" data-dialog="#settingsModal" data-tip="Settings" data-tip-side="end">
+					<i class="bi bi-wrench-adjustable" aria-hidden="true"></i>
+					<span class="sidebar-label">
+						<span class="lang lang-he">תְצוּרָה</span>
+						<span class="lang lang-he-Latn">Settings</span>
+						<span class="lang lang-en">Settings</span>
+					</span>
+				</button>
+				<button type="button" class="sidebar-link" data-menu="#aboutMenu" aria-expanded="false" data-tip="About" data-tip-side="end">
+					<i class="bi bi-question-circle-fill" aria-hidden="true"></i>
+					<span class="sidebar-label">
+						<span class="lang lang-he">מידע</span>
+						<span class="lang lang-he-Latn">About</span>
+						<span class="lang lang-en">About</span>
+					</span>
+					<i class="bi bi-chevron-down sidebar-label" aria-hidden="true"></i>
+				</button>
+				<button type="button" class="sidebar-link" data-sidebar-toggle data-tip="Wider sidebar" data-tip-side="end" aria-label="Wider sidebar">
+					<i class="bi bi-chevron-double-right sidebar-toggle-icon" aria-hidden="true"></i>
+					<span class="sidebar-label">
+						<span class="lang lang-he">צמצם</span>
+						<span class="lang lang-he-Latn">Collapse</span>
+						<span class="lang lang-en">Collapse</span>
+					</span>
+				</button>
+			</div>
+		</nav>
+		<div class="menu" id="aboutMenu" hidden>
+			<button type="button" class="menu-item" data-dialog="#aboutModal">
+				<span class="lang lang-he">על אודות</span>
+				<span class="lang lang-he-Latn">About</span>
+				<span class="lang lang-en">About</span>
+			</button>
+			<button type="button" class="menu-item" data-dialog="#creditModal">
+				<span class="lang lang-he">נקודות זכות</span>
+				<span class="lang lang-he-Latn">Credits</span>
+				<span class="lang lang-en">Credits</span>
+			</button>
+			<button type="button" class="menu-item" data-dialog="#haskamotModal">
+				<span class="lang lang-he">הסכמות</span>
+				<span class="lang lang-he-Latn">Haskamot</span>
+				<span class="lang lang-en">Approbations</span>
+			</button>
+			<hr>
+			<a class="menu-item" href="https://github.com/Zemaneh-Yosef/royzmanimwebsite">Source Code</a>
+		</div>
+		<div class="shell-main">
+			<header class="site-head">
+				<div class="site-head-bar">
+					<a href="/">
+						{% include image.html name="logo" sizes="208px" id="logoNavbar" alt="Link to the Home Page" %}
+					</a>
+					<button class="btn btn-icon" type="button" data-collapse="#siteNav" aria-controls="siteNav" aria-expanded="false" aria-label="Toggle navigation">
+						<i class="bi bi-list" aria-hidden="true"></i>
+					</button>
+				</div>
+				<nav class="site-nav collapse" id="siteNav">
+					<button type="button" class="menu-item" data-dialog="#placesModal">
+						<span class="lang lang-he">המקומות שלי</span>
+						<span class="lang lang-he-Latn">Your Places</span>
+						<span class="lang lang-en">Your Places</span>
+					</button>
+					<button type="button" class="menu-item" data-dialog="#settingsModal">
+						<span class="lang lang-he">תְצוּרָה</span>
+						<span class="lang lang-he-Latn">Settings</span>
+						<span class="lang lang-en">Settings</span>
+					</button>
+					<button type="button" class="menu-item" data-dialog="#aboutModal">
+						<span class="lang lang-he">על אודות</span>
+						<span class="lang lang-he-Latn">About</span>
+						<span class="lang lang-en">About</span>
+					</button>
+					<button type="button" class="menu-item" data-dialog="#creditModal">
+						<span class="lang lang-he">נקודות זכות</span>
+						<span class="lang lang-he-Latn">Credits</span>
+						<span class="lang lang-en">Credits</span>
+					</button>
+					<button type="button" class="menu-item" data-dialog="#haskamotModal">
+						<span class="lang lang-he">הסכמות</span>
+						<span class="lang lang-he-Latn">Haskamot</span>
+						<span class="lang lang-en">Approbations</span>
+					</button>
+				</nav>
+			</header>
+			<main class="container">
+				{{ content }}
+			</main>
+		</div>
+		{% capture about %}{% include about.md %}{% endcapture %}
+		{% include dialogs/text.html id="aboutModal" title="About Our Website" size="dialog-xl" body=about %}
+		{% capture credits %}{% include credits.md %}{% endcapture %}
+		{% include dialogs/text.html id="creditModal" title="Credits" size="dialog-xl" body=credits %}
+		{% include dialogs/haskamot.html %}
+		{% include dialogs/settings.html %}
+		{% include dialogs/mobile.html %}
+		{% include dialogs/places.html %}
+		<script src="/assets/js/settings/siteLoad.js" type="module"></script>
+	</body>
+</html>

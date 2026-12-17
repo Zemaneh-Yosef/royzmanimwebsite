@@ -25,13 +25,14 @@ body.lang-en .lang:not(.lang-en) {
 }
 /*
  * Loading shimmer over a zemanim list while its stored data is read (list-loading.js adds the class after a
- * short delay; rendering the list removes it). The accordian list has its own in accordian.css.
+ * short delay; rendering the list removes it). A list marked .shimmer-times (Hazon Yosef) shows its titles and
+ * icons and shimmers only each time, until it is calculated (below).
  */
-[data-zfFind="calendarFormatter"].loading:not(.accordian) {
+[data-zfFind="calendarFormatter"].loading:not(.shimmer-times) {
 	position: relative;
 }
 
-[data-zfFind="calendarFormatter"].loading:not(.accordian)::before {
+[data-zfFind="calendarFormatter"].loading:not(.shimmer-times)::before {
 	content: '';
 	position: absolute;
 	inset: 0;
@@ -48,9 +49,29 @@ body.lang-en .lang:not(.lang-en) {
 }
 
 /* the times still on screen belong to the previous place until the list renders */
-[data-zfFind="calendarFormatter"].loading .timeDisplay {
+[data-zfFind="calendarFormatter"].loading:not(.shimmer-times) .timeDisplay {
 	opacity: .45;
 	transition: opacity .15s;
+}
+
+/* each time a shimmering pill: the time on screen (none yet, or the previous place's) is hidden under it */
+.shimmer-times.loading .timeDisplay > :last-child {
+	display: inline-block;
+	min-width: 3em;
+	height: 1em;
+	vertical-align: middle;
+	border-radius: var(--r-full);
+	color: transparent;
+	background:
+		linear-gradient(90deg, transparent, rgb(255 255 255 / .6), transparent) left -2.5em top 0 / 2.5em 100% no-repeat,
+		color-mix(in srgb, var(--text) 12%, transparent);
+	animation: zy-time-shine 1s ease infinite;
+}
+
+@keyframes zy-time-shine {
+	to {
+		background-position: right -2.5em top 0, 0 0;
+	}
 }
 
 @keyframes zy-list-shine {
@@ -60,7 +81,8 @@ body.lang-en .lang:not(.lang-en) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-	[data-zfFind="calendarFormatter"].loading::before {
+	[data-zfFind="calendarFormatter"].loading::before,
+	.shimmer-times.loading .timeDisplay > :last-child {
 		animation: none;
 	}
 }

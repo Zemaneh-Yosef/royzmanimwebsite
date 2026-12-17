@@ -25,7 +25,7 @@ import { horizonHasBase } from "../core/zmanimSettings.js";
 
 /**
  * Tell the settings modal whether this place's horizon arrived with its base level: the elevation toggle's
- * default follows it (settings/docLoad.js). null: not known yet (a new place).
+ * default follows it (settings/settingsDialog.js). null: not known yet (a new place).
  * @param {boolean | null} hasBase
  */
 function announceHorizon(hasBase) {
@@ -200,6 +200,9 @@ export default class ZmanimList {
 	 */
 	// eslint-disable-next-line no-unused-vars
 	upcomingRows(rows) {}
+
+	/** The rows were filled in again, or a zman passed (the "up next" marker moved) */
+	listChanged() {}
 
 	/**
 	 * Whether a row gets the "up next" marker
@@ -586,6 +589,7 @@ export default class ZmanimList {
 			}
 			calendarContainer.classList.remove("loading");
 		}
+		this.listChanged();
 	}
 
 	// ─── Next Upcoming Zman ───────────────────────────────────────────────────
@@ -648,6 +652,7 @@ export default class ZmanimList {
 
 		for (const [upNextElem, zmanId, info] of this._upNextMarks)
 			this._showUpNext(upNextElem, zmanId, info);
+		this.listChanged();
 	}
 
 	/** @param {HTMLElement} upNextElem @param {string} zmanId @param {ZmanInfo} info */

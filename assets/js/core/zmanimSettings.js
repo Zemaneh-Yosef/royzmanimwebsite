@@ -95,7 +95,7 @@ export function zemanimSettings(source, options = {}) {
 		humidity: () => withDefault("refrHumidity", "false") == "true",
 		/**
 		 * model the sea surface layer over water: off, whatever was saved. Validation found it unreliable, so its
-		 * switch is hidden (_includes/modals/location.html) and a visitor who had turned it on can't be left with it.
+		 * switch is hidden (_includes/dialogs/calendar-location.html) and a visitor who had turned it on can't be left with it.
 		 * The code behind it is kept; to offer it again, read the setting as before.
 		 */
 		seaSurfaceLayer: () => false,

@@ -1,0 +1,42 @@
+<div class="dialog" id="mobileModal" role="dialog" aria-modal="true" aria-labelledby="mobileModalLabel" hidden>
+	<div class="dialog-box dialog-xl">
+		<div class="dialog-head">
+			<h2 class="dialog-title" id="mobileModalLabel">Mobile App downloads</h2>
+			<button type="button" class="btn btn-close" data-close aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+		</div>
+		<div class="dialog-body">
+			<p>Get <i>Zemanim</i> on the go with our mobile app, available for Android and iOS devices!</p>
+			<div class="app-badges">
+				<a href="https://apps.apple.com/app/rabbi-ovadiah-yosef-calendar/id6448838987"><img src="/assets/images/Download_on_the_App_Store_Badge_US-UK_RGB_blk_092917.svg" alt="Download on the App Store" loading="lazy"></a>
+				<a href="https://play.google.com/store/apps/details?id=com.EJ.ROvadiahYosefCalendar"><img src="/assets/images/google-play-store-8-1-73-apk.png" alt="Get it on Google Play" loading="lazy"></a>
+			</div>
+			<div class="app-badges" style="margin-top: var(--sp-1);">
+				<a href="https://apps.apple.com/app/rabbi-ovadiah-yosef-calendar/id6448838987" style="display: block; border-radius: var(--r-s); background: black; color: white; padding: var(--sp-2); text-decoration: none;">
+					<div style="border-radius: var(--r-s); background: white;">
+						<img src="/assets/images/app-store.svg" style="width: 100%" alt="" loading="lazy">
+					</div>
+					App Store
+				</a>
+				<a href="https://play.google.com/store/apps/details?id=com.EJ.ROvadiahYosefCalendar" style="display: block; border-radius: var(--r-s); background: black; color: white; padding: var(--sp-2); text-decoration: none;">
+					<div style="border-radius: var(--r-s); background: white;">
+						<img src="/assets/images/play-store.svg" style="width: 100%" alt="" loading="lazy">
+					</div>
+					Play Store
+				</a>
+			</div>
+			{% comment %} misc/pwa.js shows one part, by the d-none class {% endcomment %}
+			<div id="pwaInstall" class="pwa-install d-none">
+				<div data-pwa-state="prompt" class="d-none">
+					<p>Or install this website as an app, with no download from a store needed:</p>
+					<button type="button" class="btn btn-primary" id="pwaInstallButton"><i class="bi bi-download" aria-hidden="true"></i> Install web app</button>
+				</div>
+				<div data-pwa-state="ios" class="d-none">
+					<p>Or add this website to your Home Screen as an app: tap <i class="bi bi-box-arrow-up" aria-hidden="true"></i> <b>Share</b>, then <b>Add to Home Screen</b>.</p>
+				</div>
+				<div data-pwa-state="installed" class="d-none">
+					<p><i class="bi bi-check-circle-fill" aria-hidden="true"></i> You're using the installed web app.</p>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>

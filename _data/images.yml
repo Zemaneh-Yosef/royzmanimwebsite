@@ -14,5 +14,5 @@ icon-text:
   widths: [72, 144, 216]
 icon-bg:
   src: /assets/images/icon-bg.png
-  # sidebar logo background (assets/css/style.css), up to 256px wide
+  # sidebar logo background (scripts/ui/css/shell.css), up to 256px wide
   widths: [512]
