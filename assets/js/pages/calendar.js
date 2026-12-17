@@ -757,11 +757,12 @@ export default class zmanimListUpdater extends ZmanimList {
 	}
 
 	/** The letterhead a print of the page has (hidden on screen): the place, then the day in English and in Hebrew,
-	 * as "Thursday, December 17th, 2026 - ז' טבת, תשפ"ז" */
+	 * as "Thursday, December 17th, 2026 - ז' טבת, תשפ"ז"; for a visitor reading in Hebrew, the Hebrew date first */
 	_renderPrintHead() {
 		const place = this.geoLocation.getLocationName() || "";
-		const day = `${this.jCal.formatFancyDate({ monthLength: 'long', dayLength: 'long', ordinal: true }).en}, ${this.jCal.getDate().year}`
-			+ ` - <bdi lang="he">${this.jCal.formatJewishFullDate().hebrew}</bdi>`;
+		const civil = `${this.jCal.formatFancyDate({ monthLength: 'long', dayLength: 'long', ordinal: true }).en}, ${this.jCal.getDate().year}`;
+		const jewish = `<bdi lang="he">${this.jCal.formatJewishFullDate().hebrew}</bdi>`;
+		const day = settings.language() === "he" ? `${jewish} - <bdi lang="en">${civil}</bdi>` : `${civil} - ${jewish}`;
 		if (this.lastData.printHead === place + day) return;
 		this.lastData.printHead = place + day;
 		for (const elem of queryAllElements('[data-zfReplace="PrintLocation"]')) elem.textContent = place;

@@ -274,13 +274,16 @@ dark, phone and desktop, before going on; ask before every push.
   - **The calendar's print** (calendar and Handasi; the user's design, 2026-12-17, from mockup A, `calendar.css` print
     block): a letterhead (the printouts' black logo, `assets/images/print/ZY-bw-banner-700w.webp`, made from
     `ZY-b&w-banner.png`; at its right the place, under it "Thursday, December 17th, 2026 - ז' טבת, תשפ"ז", from
-    `_renderPrintHead()` in `calendar.js`), the times in two columns, the parasha and moon side by side, the day's
+    `_renderPrintHead()` in `calendar.js`; a visitor reading in Hebrew gets the Hebrew date first, the user's
+    choice), the times in two columns (the time column as wide as a printed time, 5em, a single time one column wide
+    at the row's end, so no name wraps; the user asked to drop the room on the right), the parasha and moon side by side, the day's
     notes, a footer; Spectral (as the printouts, self-hosted in `assets/fonts/spectral/`, Latin and Latin Extended,
     OFL) and black ink only; square corners, hairlines; one Letter sheet. The user chose that the logo and the font
     load only once the page prints (`data-print-src`, and fonts load on use): a first print may come out in the
     system's serif (`font-display: swap`: `block` printed blank text), the next in Spectral. Library: `.print-only`
     (hidden on screens), `img[data-print-src]`. Checked: first and second print of both pages, nothing fetched
-    before printing, the letterhead hidden on screen.
+    before printing, the letterhead hidden on screen. Handasi's "for debugging" notice prints (the user's choice).
+  - The FAQ's 15 answers open for the print (`data-print-open`, the user's choice) and close after it.
   - `data-fixed-look` on `<html>` (layouts `nothing`, `nothing_forceHB`, `flyer`: the walls, the printouts, the flyers
     and Hazon Yosef) turns the contrast boost, the print sheet and print-light off: they keep the look they were made
     with (checked: a wall's tokens are the same with more contrast).
@@ -384,7 +387,9 @@ everywhere; themes are variables, never a branch on the theme's name.
   calendar's density ("in between": the spacing steps without their wide-screen growth, rows `.5em` top and
   bottom); the left cards spread over the height of the times as on the old page (four rows sharing it); Haftara
   and Makam names start-aligned (the four rows `auto`, each only as tall as its card, so the grid is never taller
-  than the taller side). In `assets/css/calendar.css`, so Handasi has them too. Points 3 and 5, in the
+  than the taller side). In `assets/css/calendar.css`, so Handasi has them too. The Haftara row doesn't open
+  (2026-12-17, the user: it opened with nothing in it): a `div.shabbat-row` laid out as a fold's summary, a spacer
+  where the arrow would be; only the Makam is a `<details>` (the Liquid loop in both pages). Points 3 and 5, in the
   library and in dark only: the sidebar is solid `--panel-2` (`--rail-bg`), lighter than the page and the cards as
   the old site's was; every `.card-head` has `--head-bg`, a step between `--panel` and `--panel-2` (light keeps
   both as they were). The walls keep their own heads (`plain.css` sets `--card-cap`).

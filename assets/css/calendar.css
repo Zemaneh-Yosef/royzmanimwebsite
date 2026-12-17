@@ -52,6 +52,10 @@ dl.accordianContent dd { margin: 0; text-align: end; }
 .handleSvg svg { width: 1em; height: 1em; fill: currentColor; }
 .noContent > summary::before { visibility: hidden; }
 .shabbat-learning summary { justify-content: space-between; }
+/* a row with nothing more to show (the Haftara): laid out as a fold's summary, its name in line with the Makam's */
+.shabbat-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.shabbat-row::before { content: ""; flex: none; width: .45em; }
+.shabbat-row > .accordianText { flex: 1 1 auto; text-align: start; }
 /* the name at the start of the row, as on the old calendar */
 .shabbat-learning summary > .accordianText { flex: 1 1 auto; text-align: start; }
 
@@ -369,6 +373,12 @@ span.levanaStruck, s.levanaStruck { text-decoration: line-through; }
 	#zemanim-tab-pane > .card > .list { columns: 2; column-gap: var(--sp-6); column-rule: var(--line) solid #000; }
 	#zemanim-tab-pane > .card > .list > * { break-inside: avoid; border-color: #aaa; }
 	#zemanim-tab-pane > .card > .list > :last-child { border-bottom: 0; }
+	/* the time column only as wide as a printed time (the widest, "12:22 PM", is about 4.4em in Spectral), and a
+	   single time one time wide at the row's end, in line with a pair's second time: the names have the room */
+	#zemanim-tab-pane .time, #zemanim-tab-pane .times { --part: 5em; }
+	#zemanim-tab-pane .time { width: var(--part); }
+	.solarIcons { display: none; } /* its icons don't print; their room went before the name */
+	.shabbat-row::before { content: none; } /* the Makam's arrow doesn't print either */
 	.list-times summary { padding-block: .3em; }
 	.list-times .timeDisplay, .list-times .time-part { font-variant-numeric: tabular-nums; }
 	.list-times .leftBorderForShita { border-color: #aaa; }

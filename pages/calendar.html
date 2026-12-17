@@ -56,16 +56,24 @@ upNextText, subShita, data-subZmanId, the ids) are the old page's: ui/zmanim-lis
 			</div>
 			<div class="list shabbat-learning">
 			{% for learning in site.data.learning.shabbat %}
-			<details class="noContent fold" data-zfFind="{{ learning.limud }}">
-				<summary>
+			{%- comment -%} Only the Makam has more to show (pages/calendar.js fills it); the other rows, such as the Haftara, don't open {%- endcomment -%}
+			{%- capture row -%}
 					<div class="accordianText">
 						<span class="lang lang-he">{{ learning.text.he.full }}</span>
 						<span class="lang lang-he-Latn">{{ learning.text.he-Latn.full }}</span>
 						<span class="lang lang-en">{{ learning.text.en.full }}</span>
 					</div>
 					<span data-zfReplace="{{ learning.limud }}"></span>
+			{%- endcapture %}
+			{% if learning.limud == "makamot" -%}
+			<details class="noContent fold" data-zfFind="{{ learning.limud }}">
+				<summary>{{ row }}
 				</summary>
 			</details>
+			{%- else -%}
+			<div class="shabbat-row" data-zfFind="{{ learning.limud }}">{{ row }}
+			</div>
+			{%- endif %}
 			{% endfor %}
 			</div>
 		</div>
