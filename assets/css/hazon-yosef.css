@@ -1,0 +1,98 @@
+/* Hazon Yosef (pages/hazon-yosef-calendar.html), on the site's UI library with the look it was made with: white
+   cards on light grey, the Polin font, flat buttons with a ripple (.btn-flat), light only (the layout sets
+   data-theme="light"). Its colours are the library's tokens, set here for this page alone. */
+:root {
+	--font: "Polin", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	--bg: #f3f4f6; --panel: #fff; --panel-2: #f8f9fa; --field: #fff;
+	--border: #dee2e6; --text: #212529; --muted: #4b5563;
+	--hover: rgba(0, 0, 0, .05);
+	--accent: #3b71ca; /* the focus ring: the page's blue, not the zmanim site's gold */
+	--glass-sheen: linear-gradient(transparent, transparent);
+	--glass-edge: 0 0 transparent;
+	--glass-border: transparent;
+	--glass-float: #fff; --glass-solid: #fff; --glass-blur: none;
+	--float-border: rgba(0, 0, 0, .175);
+	--shadow-1: 0 .0625rem .125rem rgba(0, 0, 0, .05);
+	--shadow-2: 0 .25rem .375rem -.0625rem rgba(0, 0, 0, .1), 0 .125rem .25rem -.125rem rgba(0, 0, 0, .1);
+	--shadow-3: 0 1.25rem 1.5625rem -.3125rem rgba(0, 0, 0, .1), 0 .5rem .625rem -.375rem rgba(0, 0, 0, .1);
+	/* Tailwind's greys, which the page was drawn with */
+	--hy-gray-50: #f9fafb; --hy-gray-100: #f3f4f6; --hy-gray-200: #e5e7eb; --hy-gray-800: #1f2937; --hy-gray-900: #111827;
+}
+
+.hy-page { max-width: var(--page); margin: 0 auto; padding: var(--sp-5); }
+
+.hy-header { margin-bottom: var(--sp-5); text-align: center; }
+.hy-header h1 { margin-bottom: var(--sp-2); color: var(--hy-gray-900); font-size: 1.875rem; font-weight: 700; }
+.hy-header p { margin: 0; color: var(--muted); font-size: var(--fs-s); }
+
+.hy-main { padding: var(--sp-4); border-radius: var(--r-s); background: var(--panel); box-shadow: var(--shadow-1); }
+@media (min-width: 48em) { .hy-main { padding: var(--sp-6); } }
+
+.hy-title { text-align: center; }
+#parashaTitle { font-size: var(--fs-3xl); font-weight: 700; }
+.hy-title p { color: var(--muted); }
+
+/* the place: search for one, the list, share */
+.hy-place { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-5); }
+.hy-place > .field { flex: 0 1 auto; min-width: calc(.6 * var(--column)); margin-top: 0; }
+.hy-place-field > select { border-radius: var(--r-full); }
+.hy-round { border-radius: 50%; }
+
+/* the week: a row of seven from 62em, else three to a row with Shabbat centred */
+.hy-week { display: flex; align-items: center; justify-content: center; gap: var(--sp-4); margin-bottom: var(--sp-4); }
+.week-strip { display: grid; grid-template-columns: repeat(3, auto); justify-items: center; gap: var(--sp-4); }
+.day-box:last-child { grid-column: 2; }
+@media (min-width: 62em) {
+	.week-strip { grid-template-columns: repeat(7, auto); }
+	.day-box:last-child { grid-column: auto; }
+}
+.day-box {
+	min-width: 5em; padding: .75rem .5rem; border: .125rem solid var(--border); border-radius: var(--r-l);
+	background: var(--panel); text-align: center; cursor: pointer;
+}
+.day-box.current { border-color: #000; }
+.day-box .gregorian { font-size: 1.1rem; font-weight: 700; }
+.day-box .weekday { font-size: .95rem; }
+.day-box .hebrew-date { color: #666; font-size: .85rem; }
+
+/* the holiday, fast and Shabbat cards (hazon-yosef/cards.js) */
+.hy-week-special { display: flex; flex-direction: column; align-items: center; }
+@media (min-width: 62em) { .hy-week-special { flex-direction: row; justify-content: space-around; } }
+
+/* the times */
+.hy-times { padding: var(--sp-5); border-radius: var(--r-m); background: var(--hy-gray-50); }
+@media (min-width: 62em) { .hy-times { padding: var(--sp-4); } }
+.hy-grid { display: grid; gap: .8rem; margin-bottom: var(--sp-5); }
+.hy-grid-core { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-bottom: var(--sp-5); border-bottom: var(--line) solid #000; }
+.hy-grid-calc { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 62em) {
+	.hy-grid-core { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+	.hy-grid-calc { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.hy-zman {
+	padding: .8rem; border: var(--line) solid var(--hy-gray-100); border-radius: var(--r-m);
+	background: var(--panel); box-shadow: var(--shadow-1); text-align: center; transition: box-shadow .2s cubic-bezier(.4, 0, .2, 1);
+}
+.hy-zman:hover { box-shadow: var(--shadow-2); }
+.hy-zman > img { width: 2rem; height: 2rem; margin-bottom: var(--sp-2); }
+.timeDisplay:not(.noBold) > :last-child, .hy-poalim .zmanTitleText { font-weight: 700; }
+
+/* the workers' minyan */
+.hy-poalim {
+	display: flex; flex-direction: column; align-items: center; padding: var(--sp-4);
+	border-radius: var(--r-m); background: var(--hy-gray-200); color: var(--hy-gray-800);
+}
+@media (min-width: 62em) { .hy-poalim { flex-direction: row; justify-content: space-between; } }
+.hy-poalim-title { margin-bottom: var(--sp-4); font-size: 3.65rem; font-weight: 700; line-height: 1.3; text-align: center; }
+@media (min-width: 62em) { .hy-poalim-title { margin-bottom: 0; } }
+.hy-poalim-list { width: fit-content; box-shadow: none; border-radius: var(--r-s); }
+.hy-poalim-list .zmanTitleText { margin-inline-end: 3rem; }
+
+.hy-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+
+.hy-credit { padding-bottom: var(--sp-4); text-align: center; }
+.hy-credit img { height: 1.75ch; }
+
+/* the search dialog (the box itself: location-search.css) */
+.hy-search { display: flex; flex-direction: column; gap: var(--sp-3); }
+.hy-search > *, .hy-search-help > :last-child { margin: 0; }
