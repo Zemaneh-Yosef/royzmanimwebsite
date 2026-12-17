@@ -866,6 +866,11 @@ upNextText, subShita, data-subZmanId, the ids) are the old page's: ui/zmanim-lis
 			const current = this.timeRange.current;
 			current.sunrise = this.coreZC.isUseElevation() ? this.coreZC.getSunrise() : this.coreZC.getSeaLevelSunrise();
 			current.sunset = this.coreZC.isUseElevation() ? this.coreZC.getSunset() : this.coreZC.getSeaLevelSunset();
+			// No base levels here: the listed pair is the hours' pair, as ZemanFunctions has it without them (getNetz,
+			// candle lighting and the Levana card read the listed pair)
+			current.listedSunrise = current.sunrise;
+			current.listedSunset = current.sunset;
+			current.base = null;
 			current.ranges.gra = current.sunrise.until(current.sunset);
 			current.hatzoth = this.coreZC.getSunTransit();
 

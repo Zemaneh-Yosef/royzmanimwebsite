@@ -135,10 +135,11 @@ dark, phone and desktop, before going on; ask before every push.
     (before, only on Bootstrap's `shown.bs.tab`, so not at all on the calendar).
   - Checked: build diff (only Handasi's page and those four files; Hazon Yosef byte-identical); the calendar's location
     dialog pixel-identical before and after (direction and technical tabs), its sunrise note the same colour; Handasi
-    desktop and phone, light and dark, its elevation switch in the dialog. **Handasi shows no times here, before and
-    after alike**: `ROYZmanim.js` `getNetz` throws (`ZonedDateTime argument must be object or string`, from
-    `later()`), and the Levana card fails (`levanaWeb.js` `monthContext`). Not this branch's; told the user, not
-    fixed unasked. So Handasi's times list, haze notice and copy button are unchecked.
+    desktop and phone, light and dark, its elevation switch in the dialog. Handasi showed no times, before and after alike: its `setDate` never set `listedSunrise`/`listedSunset`,
+    which `getNetz`, candle lighting and the Levana card read. Fixed at the user's request (2026-12-17) by setting
+    them to its own sunrise and sunset, as ZemanFunctions does without base levels. Now checked: the times, the
+    Levana card and "Copy to clipboard" for Jerusalem, no console errors. Not checked: the haze notice (the haze
+    servers are blocked here).
   - Seen: `calendar.js` toggles `mb-0` on the Omer text, which nothing styles on the library (calendar too).
 - [ ] Ask the user whether to delete `_layouts/default.html`: no page uses it any more (the flyers have `flyer.html`).
 - [ ] Clean-up, and comparison of Hazon Yosef, flyers, shul-walls and printouts with `main`: delete
