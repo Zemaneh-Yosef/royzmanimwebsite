@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="{{ site.lang | default: 'en-US' }}">
+	<head>
+		<meta charset="utf-8">
+		<meta http-equiv="X-UA-Compatible" content="IE=Edge" />
+		<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+		<meta name="viewport" id="meta-zoom" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, minimum-scale=1.0">
+		{% if page.noindex %}<meta name="robots" content="noindex">{% endif %}
+
+		<title>{% if page.title and site.title != page.title %}{{ page.title }} | {% endif %}{{ site.title }}</title>
+		<meta name="description" content="The online Zemanim (Halachic Times) calendar according to Rabbi Ovadiah Yosef Zt'l for everywhere in the world." />
+		<meta name="keywords" content="Shema, Amidah, Hatzot, Midday, Plag, Mincha, Misheyakir, Alot Hashachar, Maran, Shulchan Aruch, Ben Ish Hai, Ohr Letzion, Rambam, Maimonides, Rabbi, Ovadia, Ovadiah, Yosef, Calendar, Zmanim, Daven, Davening, Zemaneh, Zemanim, זמנים, זמני, יוסף" />
+
+		{% comment %}
+			The home page's frame, on the site's UI library (scripts/ui): the home page keeps its own bar across the top
+			(the user's choice, 2026-12-17), where the other pages have the sidebar (_layouts/site.html). It replaced landing.html.
+		{% endcomment %}
+		<link rel="stylesheet" href="/assets/libraries/ui/ui.css" />
+		<link rel="stylesheet" href="/assets/css/core.css" />
+		<link rel="stylesheet" href="/assets/css/location-search.css" />
+		<link rel="stylesheet" href="/assets/css/home.css" />
+		<link href="/favicon.ico" rel="icon" type="image/x-icon" />
+		<script type="module" src="/assets/libraries/ui/ui.js"></script>
+{% include pwa.html %}
+	</head>
+	<body>
+		{% include polyfills.html %}
+		{% include dialogs/not-supported.html %}
+		<script src="/assets/libraries/supValuesOf.js"></script>
+		<script src="/assets/js/settings/docLoadBlock.js"></script>
+		{{ content }}
+		{% capture credits %}{% include credits.md %}{% endcapture %}
+		{% include dialogs/text.html id="creditModal" title="Credits" size="dialog-xl" body=credits %}
+		{% include dialogs/settings.html %}
+		<script src="/assets/js/settings/siteLoad.js" type="module"></script>
+	</body>
+</html>
