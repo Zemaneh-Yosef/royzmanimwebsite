@@ -34,8 +34,6 @@ main.container { container-type: inline-size; }
 	.shabbat-wide { display: flex; }
 	.shabbat-narrow { display: none; }
 }
-/* an empty card holder takes no gap */
-#levana:not(:has(> .card:not([style*="none"]))) { display: none; }
 
 /* ─── Sunrise and sunset: which one it is and the air behind it (ui/solar-icons.js) ─── */
 .solarIcons { display: inline-flex; gap: var(--sp-1); margin-inline-end: var(--sp-1); font-size: .8em; opacity: .75; vertical-align: baseline; }
