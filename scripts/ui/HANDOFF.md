@@ -15,7 +15,7 @@ Start by pulling the branch and reading this file. Before stopping, commit, and 
 without a push the other instance won't see it.
 
 **To carry on:** `git checkout ui-library && git pull`, read this file and `GUIDELINES.md`, then take the first
-unticked step under "Progress" (now: the review of the simpler pages and Handasi, then the clean-up). Show the user each checkpoint with screenshots in light and
+unticked step under "Progress" (now: only the user's review and the merge are left). Show the user each checkpoint with screenshots in light and
 dark, phone and desktop, before going on; ask before every push.
 
 ## Progress
@@ -36,7 +36,7 @@ dark, phone and desktop, before going on; ask before every push.
     load `docLoadBlock.js`, whose change only acts on the new dialog, which they don't have. In the browser: wide and
     slim sidebar, About menu, every dialog, Hebrew right to left, light and dark, phone width with the menu, no
     console errors. Not checked: real old browsers, the not-supported dialog in one.
-  - Moving a page onto it: `layout: site`, and the library's markup for the page itself. Delete `pages/layout-preview.html` at the clean-up.
+  - Moving a page onto it: `layout: site`, and the library's markup for the page itself.
 - [x] Calendar: approved by the user 2026-12-16 (the page, then the four dialogs), and swapped in: `/calendar` is
   on the library. `pages/calendar.html` (layout `site`) and `assets/css/calendar.css`.
   - The page was converted by a script from the old one, every hook kept, so `calendar.js` and `zmanim-list.js`
@@ -166,9 +166,14 @@ dark, phone and desktop, before going on; ask before every push.
     browsers. The GPS buttons aren't green, though the help text calls the icon green (on home too).
 - [x] `_layouts/default.html` deleted at the user's request (2026-12-17); `_config.yml`'s default layout for `pages/`
   is now `site` (the flyers keep `flyer.html`). Built site identical before and after.
-- [ ] Clean-up, and comparison of Hazon Yosef, flyers, shul-walls and printouts with `main`: delete
-  `pages/layout-preview.html` and `_includes/toasts/fail-toast-ui.html` if still unused; update the credits dialog (Bootstrap/MDB/Material credits for pages that no longer use
-  them); a full build and a before/after comparison with `main`.
+- [x] Clean-up (2026-12-17): `pages/layout-preview.html` and `_includes/toasts/fail-toast-ui.html` deleted (nothing
+  used them); the credits dialog (`_includes/credits.md`) says Bootstrap is for the flyers, printouts and TVs and MDB
+  for the flyers, and no longer lists Material Web. Full build compared with `main` (which hasn't moved since the
+  branch began): the flyers differ only in the polyfill check line and the credits text; the printouts and
+  shul-walls only in the polyfill line; Hazon Yosef and the interactive pages as intended. The other script
+  differences are this branch's own: the forecast fallback commits (`d1e3771`, `135ce86`) and the migration.
+- [ ] **Left: the user's review** of the simpler pages, Handasi and Hazon Yosef, then the merge into `main` (the user's
+  decision; the live site changes then).
 
 ## Waiting for the user
 
@@ -181,7 +186,8 @@ dark, phone and desktop, before going on; ask before every push.
 
 - The library is built (`scripts/ui/`, outputs in `assets/libraries/ui/`) and every component is on `/ui-sample`.
 - **Pages on the new layout:** `/` (its own layout, `home.html`), `/calendar`, `/parasha-kiddush`, `/404`, `/offline`,
-  `/shaul-niyazov`, `/FAQ`, `/sunrise-test`, `/horizon-3d`, `/handasi-hazeman` (awaiting review). `default.html` is deleted, and `/layout-preview` (delete at the clean-up).
+  `/shaul-niyazov`, `/FAQ`, `/sunrise-test`, `/horizon-3d`, `/handasi-hazeman`, `/hazon-yosef-calendar` (awaiting review). `default.html` and
+  `/layout-preview` are deleted.
 - `/applecal` was deleted at the user's request, with no redirect.
 
 ## The goal
@@ -281,8 +287,7 @@ everywhere; themes are variables, never a branch on the theme's name.
 2. Calendar: done (`/calendar` on the library).
 3. Home: done (`/` on the library, `_layouts/home.html`).
 4. The simpler pages and Handasi: done, awaiting review.
-5. Remove Bootstrap/MDB/Material from migrated pages only; update the credits dialog; compare Hazon Yosef, the flyers,
-   shul-walls and printouts before and after; full build.
+5. Clean-up: done (2026-12-17). Left: the user's review, then the merge.
 
 Watch for:
 
