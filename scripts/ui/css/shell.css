@@ -70,7 +70,7 @@ html.sidebar-wide [dir="rtl"] .sidebar-toggle-icon { transform: none; }
 /* ─── The saved places (_includes/ui/places-list.html, features/placesList.js): in the wide sidebar, the Places
    dialog and on the home page ─── */
 .places-list { margin: 0; padding: 0; list-style: none; }
-.places-item { display: flex; align-items: center; border-radius: var(--r-s); }
+.places-item { display: flex; align-items: center; border-radius: var(--r-in, var(--r-s)); }
 .places-item:hover, .places-item:focus-within { background: var(--hover); }
 .places-item.active { background: rgba(var(--primary-text-rgb), .18); }
 .places-link { display: flex; flex: 1 1 auto; align-items: center; gap: var(--sp-2); min-width: 0; min-height: var(--tap); padding: .4em .5em; color: inherit; text-decoration: none; }

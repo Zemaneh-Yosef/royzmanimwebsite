@@ -341,6 +341,13 @@ everywhere; themes are variables, never a branch on the theme's name.
   and the instructions move below; no text is removed. **It keeps its own bar across the top** (2026-12-17), not the
   sidebar; approved and swapped in 2026-12-17.
 - **Rounded shapes (2026-12-16):** a circle or a clear pill, never "almost a circle": measure width against height.
+- **Concentric corners (2026-12-17, the user's choice: Material's scale plus Liquid Glass's concentric rule):** a
+  container (`.card`, `.card-ticket`, `.alert`, `.menu`, `.dialog-body`) gives what is inside it `--r-in`, its own
+  radius less its padding, never below `--r-xs`; box-shaped things inside (`.btn-box`, `.btn-flat`, `.field` and its
+  input, `.menu-item`, `.places-item`) use `var(--r-in, var(--r-s))`. Pills and circles keep their shape; a container
+  inside a container keeps its usual radius (a container can't read its parent's value without a cycle). With
+  today's tokens: fields in cards and dialogs 4px (were 8px), menu rows about 10px (were 8px). Checked: the radii
+  on the sample page, calendar, home and Hazon Yosef; Hazon Yosef's test passes.
 - **Themes:** both, following the device. Dark is navy and gold. Light takes its *colors* from parchment: nothing
   drawn (no scrolls, books, ornaments), no background patterns, and little contrast between cards and page.
 - **Text:** system fonts only; light text is Bootstrap's `#212529`.

@@ -18,7 +18,7 @@
 .btn-lg { min-height: calc(1.25 * var(--tap)); font-size: var(--fs-l); }
 .btn-block { display: flex; width: 100%; }
 /* tiles, thumbnails, menu rows */
-.btn-box { border-radius: var(--r-s); box-shadow: none; }
+.btn-box { border-radius: var(--r-in, var(--r-s)); box-shadow: none; }
 .btn-icon { width: var(--tap); padding: 0; flex: none; }
 .btn-icon.btn-sm { width: calc(.8 * var(--tap)); }
 .btn-text, .btn-close { border-color: transparent; background: transparent; box-shadow: none; }
@@ -27,7 +27,7 @@
 .btn-close { width: var(--tap); padding: 0; flex: none; }
 /* Flat: no glass, no edge, no shadow; a ripple spreads from where it is pressed (js/small.js). Only Hazon Yosef's
    page uses it, which keeps the look it was made with; the rest of the site is glass. */
-.btn-flat { position: relative; overflow: hidden; border-color: transparent; border-radius: var(--r-s); background: var(--panel-2); box-shadow: none; }
+.btn-flat { position: relative; overflow: hidden; border-color: transparent; border-radius: var(--r-in, var(--r-s)); background: var(--panel-2); box-shadow: none; }
 .btn-flat:hover { filter: brightness(.96); }
 .ripple {
 	position: absolute; border-radius: 50%; background: currentColor; opacity: .2; pointer-events: none;
@@ -47,10 +47,10 @@
 
 /* ─── Fields: <label class="field"><input placeholder=" "><span class="field-label">Name</span></label> ───
    The label follows its control, so a sibling selector is enough and older browsers float it too. */
-.field { display: flex; position: relative; min-width: 0; margin-top: .5rem; border-radius: var(--r-s); }
+.field { display: flex; position: relative; min-width: 0; margin-top: .5rem; border-radius: var(--r-in, var(--r-s)); }
 .field > input, .field > select, .field > textarea, .input {
 	width: 100%; min-width: 0; min-height: calc(1.1 * var(--tap)); padding: .55em .625em;
-	border: var(--line) solid var(--border); border-radius: var(--r-s);
+	border: var(--line) solid var(--border); border-radius: var(--r-in, var(--r-s));
 	background-color: var(--field); color: var(--text);
 }
 .field > input::placeholder { color: transparent; }

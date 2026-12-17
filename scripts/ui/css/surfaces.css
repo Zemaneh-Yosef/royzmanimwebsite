@@ -1,4 +1,13 @@
 /* ─── Solid: cards, lists, notices ─── */
+/* Concentric corners: a container gives what is inside it --r-in, its own radius less its padding (never below
+   --r-xs), so a box-shaped thing inside (a box or flat button, a field, a menu row, a saved place) curves parallel
+   to the container's corner. Pills and circles keep their shape. Not set on the container's own corners, so a
+   container inside a container keeps its usual radius. */
+.card { --r-in: max(var(--r-xs), calc(var(--r-l) - var(--pad))); }
+.card-ticket { --r-in: max(var(--r-xs), calc(var(--r-xl) - var(--sp-5))); }
+.alert { --r-in: max(var(--r-xs), calc(var(--r-m) - var(--sp-3))); }
+.menu { --r-in: max(var(--r-xs), calc(var(--r-l) - .375rem)); }
+.dialog-body { --r-in: max(var(--r-xs), calc(var(--r-xl) - var(--sp-2) - var(--pad))); }
 .card {
 	padding: var(--pad); border: var(--line) solid var(--border); border-radius: var(--r-l);
 	background: var(--panel); box-shadow: var(--shadow-1);
@@ -45,7 +54,7 @@
 .menu hr { margin: .375rem .5rem; }
 .menu-item {
 	display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: var(--tap); padding: .5em .75em;
-	border: 0; border-radius: var(--r-s); background: transparent; color: var(--text); text-align: start; text-decoration: none; cursor: pointer;
+	border: 0; border-radius: var(--r-in, var(--r-s)); background: transparent; color: var(--text); text-align: start; text-decoration: none; cursor: pointer;
 }
 .menu-item:hover, .menu-item.is-current { background: var(--hover); }
 .menu-item.is-current { box-shadow: inset 0 0 0 .125rem var(--primary-text); }
