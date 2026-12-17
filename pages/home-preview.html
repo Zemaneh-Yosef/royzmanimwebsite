@@ -1,0 +1,296 @@
+---
+permalink: /home-preview
+layout: home
+noindex: true
+---
+{% comment %}
+The home page on the site's UI library, being built (scripts/ui/HANDOFF.md): it replaces index.html once the user has
+approved it. The ids location.js reads (Main, searchIcon, manualHelp, cityInput, tz, elevationInput, leafletMap, error,
+offlineText, notEnoughChar) are the old page's; landing.js's logo and bar are home-bar.js here.
+{% endcomment %}
+
+<header class="home-bar" id="mainNav">
+	<div class="home-bar-inner">
+		<button class="btn btn-icon home-bar-toggle" type="button" data-collapse="#navbarResponsive"
+			aria-controls="navbarResponsive" aria-expanded="false" aria-label="Toggle navigation">
+			<i class="bi bi-list" aria-hidden="true"></i>
+		</button>
+		<nav class="home-bar-links collapse" id="navbarResponsive" aria-label="This page">
+			<a class="home-bar-link" href="#services">About</a>
+			<a class="home-bar-link" href="#portfolio">Download</a>
+			<a class="home-bar-link" href="#socialMedia">Social Media</a>
+		</nav>
+		<div class="home-bar-end">
+			<button type="button" class="home-bar-link" data-dialog="#settingsModal">
+				<span class="lang lang-he">תְצוּרָה</span>
+				<span class="lang lang-he-Latn">Settings</span>
+				<span class="lang lang-en">Settings</span>
+			</button>
+			<a class="home-bar-link" href="https://github.com/Zemaneh-Yosef/royzmanimwebsite">Source Code</a>
+		</div>
+	</div>
+</header>
+{% include image.html name="logo" sizes="(max-width: 59.99rem) 85vw, 65vw" alt="Zemaneh Yosef - Rabbi Ovadiah Yosef Calendar" id="logo" %}
+<img src="/assets/images/splash.jpg" id="heroImage" alt="" />
+<div id="heroBanner">
+	<div id="fakeLogo"></div>
+	<h2 id="subtitle">
+		<span class="lang lang-en lang-he-Latn">
+			Worldwide Halachic Times<br>
+			according to our Sepharadic Tradition.
+		</span>
+		<span class="lang lang-he">את כל זמני הלכתי, בכול העולם - על פי מרן זצ"ל</span>
+	</h2>
+	<a class="btn btn-primary btn-lg" href="#getStarted">Get Started!</a>
+</div>
+
+<main>
+	<section class="card home-search" id="getStarted" aria-labelledby="getStartedHeading">
+		<h1 class="card-head" id="getStartedHeading">Search for your location! | חפש את המיקום שלך!</h1>
+		<div class="home-search-body">
+			<section class="places-chips d-none" data-places-section aria-labelledby="homePlacesHeading">
+				<h2 class="home-subheading" id="homePlacesHeading">
+					<span class="lang lang-he">המקומות שלי</span>
+					<span class="lang lang-he-Latn">Your Places</span>
+					<span class="lang lang-en">Your Places</span>
+				</h2>
+				{% include ui/places-list.html links_only=true %}
+			</section>
+			<div class="home-search-row">
+				<label class="field has-icon">
+					<input autocomplete="off" type="search" id="Main" placeholder=" " />
+					<span class="field-label">Insert coordinates/location name/ZIP code</span>
+					<span class="field-icon home-search-icons" data-search-icons>
+						<i class="bi bi-search" aria-hidden="true" id="searchIcon"></i>
+						<span class="spinner" style="display: none;" role="status"><span class="visually-hidden">Loading...</span></span>
+						<i class="bi bi-x-circle-fill" style="display: none" aria-hidden="true"></i>
+					</span>
+				</label>
+				<button type="button" class="btn btn-icon home-gps-wide" aria-label="Use my device location" data-tip="Use my device location">
+					<i class="bi bi-pin-map" aria-hidden="true"></i>
+				</button>
+			</div>
+			<div class="menu floating" id="locationMenu" hidden></div>
+			<button type="button" class="btn btn-block home-gps-narrow">
+				<i class="bi bi-pin-map" aria-hidden="true"></i> Use my device location
+			</button>
+			<div id="notEnoughChar" class="field-hint home-warn" style="display: none;">Not enough characters. Please try again
+				with a minimum of three characters</div>
+			<div id="offlineText" class="alert alert-warn" style="display: none;">Seems like you're disconnected from the
+				internet! Searching by location name/ZIP code requires an internet connection, but you can insert your
+				coordinates manually.</div>
+			<p class="alert alert-danger" id="error" style="display: none">
+				<!--Hidden until shown-->
+			</p>
+			<div id="manualHelp" class="d-none">
+				<div id="leafletMap"></div>
+				<div id="manualContainer" class="home-manual">
+					<label class="field">
+						<select id="tz"><option value="" selected aria-label="blank"></option></select>
+						<span class="field-label">Timezone</span>
+					</label>
+					<label class="field">
+						<input type="text" id="cityInput" placeholder=" " />
+						<span class="field-label">Location Name</span>
+					</label>
+					<label class="field">
+						<input type="number" id="elevationInput" placeholder=" " />
+						<span class="field-label">Elevation</span>
+					</label>
+				</div>
+			</div>
+			{% capture hebrewLocationText %}{% include location-find/hebrew.md %}{% endcapture %}
+			{% capture englishLocationText %}{% include location-find/english.md %}{% endcapture %}
+			<div class="home-instructions">
+				<div class="lang lang-he">{{ hebrewLocationText | markdownify }}</div>
+				<div class="lang lang-he-Latn">{{ englishLocationText | markdownify }}</div>
+				<div class="lang lang-en">{{ englishLocationText | markdownify }}</div>
+			</div>
+			<p class="small text-muted home-disclaimer">
+				<span class="lang lang-he"><b>כתב ויתור</b>: התוצאות של סרגל חיפוש זה מבוססות על אתר אינטרנט של צד
+					שלישי, ואינן מובטחות להתאים למה שאתה מחפש. אם אינך בטוח לגבי התוצאות, אנא השתמש בלחצן המיקום
+					הידני.</span>
+				<span class="lang lang-he-Latn"><b>Disclaimer</b>: The results of this search bar are based on a
+					3<sup>rd</sup> party website and are not guaranteed to match what you are looking for. If you are
+					not sure about the results, please use the manual location button.</span>
+				<span class="lang lang-en"><b>Disclaimer</b>: The results of this search bar are based on a
+					3<sup>rd</sup> party website and are not guaranteed to match what you are looking for. If you are
+					not sure about the results, please use the manual location button.</span>
+			</p>
+		</div>
+	</section>
+
+	<!-- Services-->
+	<section class="home-section home-about" id="services">
+		<div class="home-about-seal"><img src="/assets/og-roy-haskama.png" alt="" loading="lazy"></div>
+		<div class="home-about-text">
+			<h1>About זמני יוסף</h1>
+			<video controls preload="metadata" poster="https://zemaneh-yosef.github.io/.github/resize-thumbnail.png">
+				<source src="https://zemaneh-yosef.github.io/.github/trailer.mp4" type="video/mp4" />
+			</video>
+			{% capture englishAboutText %}{% include about/english.md %}{% endcapture %}
+			{% capture hebrewAboutText %}{% include about/hebrew.md %}{% endcapture %}
+			<div class="lang lang-he">{{ hebrewAboutText | markdownify }}</div>
+			<div class="lang lang-he-Latn">{{ englishAboutText | markdownify }}</div>
+			<div class="lang lang-en">{{ englishAboutText | markdownify }}</div>
+		</div>
+		<div class="home-about-haskamot">
+			<div class="m3carcontainer">
+				<div class="item item1"></div>
+				<div class="item item2"></div>
+				<div class="item item3"></div>
+				<div class="item item4"></div>
+				<div class="item item5"></div>
+			</div>
+		</div>
+	</section>
+	<!-- Portfolio Grid-->
+	<section class="home-section home-split" id="portfolio">
+		<div>
+			<h1>Download the mobile apps</h1>
+			<p>Need Zemanim on the go? Our apps are made for just that!</p>
+			<ul>
+				<li>Siddur text tailored to the day</li>
+				<li>Customizable Notifications, to stay on top of Shema & co.</li>
+				<li>Visible Sunrise, with countdown</li>
+				<li>Home-Screen Widgets</li>
+			</ul>
+			<div class="app-badges">
+				<a href="https://apps.apple.com/app/rabbi-ovadiah-yosef-calendar/id6448838987"><img
+						src="/assets/images/Download_on_the_App_Store_Badge_US-UK_RGB_blk_092917.svg" alt="Download on the App Store" loading="lazy"></a>
+				<a href="https://play.google.com/store/apps/details?id=com.EJ.ROvadiahYosefCalendar"><img
+						src="/assets/images/google-play-store-8-1-73-apk.png" alt="Get it on Google Play" loading="lazy"></a>
+			</div>
+			<div class="app-badges store-tiles store-tiles-wide">
+				<a href="https://apps.apple.com/app/rabbi-ovadiah-yosef-calendar/id6448838987">
+					<span><img src="/assets/images/app-store.svg" alt="" loading="lazy"></span>
+					App Store
+				</a>
+				<a href="https://play.google.com/store/apps/details?id=com.EJ.ROvadiahYosefCalendar">
+					<span><img src="/assets/images/play-store.svg" alt="" loading="lazy"></span>
+					Play Store
+				</a>
+			</div>
+		</div>
+		<div id="phoneImgCont">
+			<img src="/assets/images/landing/phonescreen.png" alt="The app on a phone" loading="lazy">
+		</div>
+	</section>
+	<section class="home-section home-split" id="socialMedia">
+		<div>
+			<h1>Zemanim Images for the community</h1>
+			<p>Own a community somewhere in the world and want to have Zemanim to send out weekly on social media?
+				We will generate images for you weekly/before every YT to send out to the community at large!</p>
+			<ul>
+				<li>Shabbat Zemanim Flyer: 10 USD</li>
+				<li>Yom Tov Zemanim Flyer: 25 USD</li>
+			</ul>
+			<p>All generated by <b>AK Graphics</b>. Contact us for more information: +1 (917) 549-5138</p>
+			<hr>
+			<p>Communities already partnered for these flyers include:</p>
+			<ul>
+				<li><a href="https://chat.whatsapp.com/IAdb7js5Hdl0MYkrc8OhIj">Great Neck, NY, USA</a></li>
+				<li><a href="https://chat.whatsapp.com/Dh2FgfkJrlI7Cwf9eF1mIA">Rabbi Elbaz' Shiurim</a>
+					(multi-location)</li>
+				<li><a href="https://chat.whatsapp.com/H9xGEouy02VLCanxrPTSOw">Daily Halacha with Rabbi Yaakov
+						Rahimi</a> (multi-location)</li>
+				<li><a href="https://www.shulspace.org/kehillat-sephardim-of-pomona">Kehillat Sephardim of Pomona,
+						NY, USA (Rabbi Gavriel Shimunov)</a></li>
+			</ul>
+		</div>
+		<div class="carousel home-flyers" id="akGraphics">
+			<div class="carousel-track">
+				<img src="/assets/images/landing/akgraphics-rh.jpeg" alt="Demo of AK-Graphics Rosh Hashana" loading="lazy">
+				<img src="/assets/images/landing/akgraphics-shabbat.jpeg" alt="Demo of AK-Graphics Shabbat" loading="lazy">
+				<img src="/assets/images/landing/akgraphics-sukkot.jpeg" alt="Demo of AK-Graphics Sukkot" loading="lazy">
+			</div>
+			<div class="carousel-bar">
+				<button type="button" class="btn btn-icon btn-sm" data-go="prev" aria-label="Previous"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+				<button type="button" class="carousel-dot" data-go="0" aria-current="true" aria-label="Demo of AK-Graphics Rosh Hashana"></button>
+				<button type="button" class="carousel-dot" data-go="1" aria-label="Demo of AK-Graphics Shabbat"></button>
+				<button type="button" class="carousel-dot" data-go="2" aria-label="Demo of AK-Graphics Sukkot"></button>
+				<button type="button" class="btn btn-icon btn-sm" data-go="next" aria-label="Next"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+			</div>
+		</div>
+	</section>
+
+	<p class="home-made-by">Made by Elyahu Jacobi, Maor Na'im <a href="#creditModal" data-dialog="#creditModal">& co.</a></p>
+</main>
+
+{% capture tekufaEng %}{% include zmanDescription/tekufa/english.md %}{% endcapture %}
+{% capture tekufaHeb %}{% include zmanDescription/tekufa/hebrew.md %}{% endcapture %}
+<div class="dialog" id="tekufaModal" role="dialog" aria-modal="true" aria-labelledby="tekufaModalLabel" hidden>
+	<div class="dialog-box dialog-xl">
+		<div class="dialog-head">
+			<h2 class="dialog-title" id="tekufaModalLabel">Tekufa</h2>
+			<button type="button" class="btn btn-close" data-close aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+		</div>
+		<div class="dialog-body">
+			<div class="lang lang-he">
+				{{ tekufaHeb | markdownify }}
+				<hr>
+				אתה יכול להשתמש ב-<b>זמני יוסף</b> כדי ללמוד עוד על התקופות ומידע אחר של זמנים!
+				יציאה ממודל זה כדי להשתמש בגרסת האתר, או להוריד את האפליקציה שלנו ל-iOS ו-Android בחנויות המתאימות.
+			</div>
+			<div class="lang lang-he-Latn">
+				{{ tekufaEng | markdownify }}
+				<hr>
+				You can use <b>Zemaneh Yosef</b> to learn more about the Tekufot & other Zemanim information!
+				Exit this modal to use the website version, or download our iOS and Android app on their respective
+				stores.
+			</div>
+			<div class="lang lang-en">
+				{{ tekufaEng | markdownify }}
+				<hr>
+				You can use <b>Zemaneh Yosef</b> to learn more about the Tekufot & other Zemanim information!
+				Exit this modal to use the website version, or download our iOS and Android app on their respective
+				stores.
+			</div>
+			<div class="app-badges">
+				<a href="https://apps.apple.com/app/rabbi-ovadiah-yosef-calendar/id6448838987"><img
+						src="/assets/images/Download_on_the_App_Store_Badge_US-UK_RGB_blk_092917.svg" alt="Download on the App Store" loading="lazy"></a>
+				<a href="https://play.google.com/store/apps/details?id=com.EJ.ROvadiahYosefCalendar"><img
+						src="/assets/images/google-play-store-8-1-73-apk.png" alt="Get it on Google Play" loading="lazy"></a>
+			</div>
+			<div class="app-badges store-tiles">
+				<a href="https://apps.apple.com/app/rabbi-ovadiah-yosef-calendar/id6448838987">
+					<span><img src="/assets/images/app-store.svg" alt="" loading="lazy"></span>
+					App Store
+				</a>
+				<a href="https://play.google.com/store/apps/details?id=com.EJ.ROvadiahYosefCalendar">
+					<span><img src="/assets/images/play-store.svg" alt="" loading="lazy"></span>
+					Play Store
+				</a>
+			</div>
+		</div>
+	</div>
+</div>
+
+<script src="/assets/js/pages/home-bar.js" type="module"></script>
+<script src="/assets/js/pages/home.js" type="module"></script>
+<script>
+	// The rabbis' approbations: a tap widens one (as today)
+	const items = document.querySelectorAll('.m3carcontainer .item');
+
+	items.forEach((item) => {
+		item.addEventListener('click', () => {
+			items.forEach((otherItem) => {
+				if (otherItem !== item) {
+					otherItem.classList.remove('clicked');
+				}
+			});
+			item.classList.toggle('clicked');
+			updateParallax();
+		});
+	});
+
+	function updateParallax() {
+		const container = document.getElementsByClassName('m3carcontainer')[0];
+		const scrollPosition = container.scrollLeft;
+
+		for (const item of items) {
+			const backgroundPosition = scrollPosition * 0.5;
+			item.style.backgroundPositionX = `${backgroundPosition}px`;
+		}
+	}
+</script>

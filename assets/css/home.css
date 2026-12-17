@@ -1,0 +1,156 @@
+/* The home page on the site's UI library (pages/home-preview.html, _layouts/home.html). Its own bar across the top,
+   the hero photo with the gold logo that shrinks into the bar, the location search, then About, the apps and the
+   community flyers: in the old page's order (landing.css, style.css), restyled. Sizes are the library's tokens.
+   "Wide" is from 60em, where the other pages show the sidebar (--with-sidebar); today it was 992px. */
+
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+[id] { scroll-margin-top: calc(var(--tap) + 2 * var(--sp-3)); } /* under the bar */
+
+/* ─── The bar: see-through over the photo, the header's colours once the page scrolls (home-bar.js) ─── */
+.home-bar {
+	--text: var(--on-cover); --muted: var(--cover-muted); --border: var(--cover-line); --hover: var(--cover-hover);
+	--primary-text: var(--cover-link);
+	position: fixed; top: 0; right: 0; left: 0; z-index: calc(var(--z-dialog) - 2);
+	padding: var(--sp-2) 0; color: #fff; transition: background-color .2s, box-shadow .2s;
+}
+.home-bar.is-solid {
+	background: linear-gradient(180deg, var(--cover), var(--cover-2)); color: var(--on-cover);
+	border-bottom: calc(2 * var(--line)) solid var(--cover-edge); box-shadow: var(--shadow-2);
+}
+.home-bar-inner {
+	display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2);
+	max-width: var(--page); margin: 0 auto; padding: 0 var(--sp-5);
+}
+.home-bar .btn-icon { color: inherit; }
+.home-bar-links, .home-bar-end { display: flex; gap: var(--sp-1); }
+.home-bar-links { flex-direction: column; flex-basis: 100%; order: 2; padding: var(--sp-2) 0; }
+.home-bar-end { display: none; margin-inline-start: auto; }
+.home-bar-link {
+	display: flex; align-items: center; min-height: var(--tap); padding: 0 var(--sp-3);
+	border: 0; border-radius: var(--r-full); background: transparent; color: inherit;
+	font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+.home-bar:not(.is-solid) .home-bar-link { text-shadow: 0 .0625rem .25rem rgba(0, 0, 0, .8); }
+.home-bar-link:hover { background: var(--hover); }
+.home-bar:not(.is-solid) .home-bar-link:hover { background: rgba(255, 255, 255, .15); }
+.home-bar-link[aria-current="true"] { box-shadow: inset 0 calc(-2 * var(--line)) 0 currentColor; border-radius: 0; }
+
+@media (min-width: 60em) {
+	.home-bar { padding: var(--sp-3) 0; }
+	.home-bar-toggle { display: none; }
+	.home-bar-links.collapse { display: flex; flex-direction: row; flex-basis: auto; order: 0; padding: 0; }
+	.home-bar-end { display: flex; }
+}
+
+/* ─── The hero: the photo, fading into the page; the logo, which shrinks into the bar as the page scrolls ─── */
+#heroImage {
+	position: absolute; top: 0; z-index: -1; width: 100%; max-width: 100vw; min-height: 27.5vh;
+	aspect-ratio: 1622 / 882; object-fit: cover; object-position: bottom;
+	-webkit-mask-image: linear-gradient(to bottom, black 75%, transparent); mask-image: linear-gradient(to bottom, black 75%, transparent);
+}
+
+/* Only its transform changes, so the compositor runs it; --logo-end-scale (end width / start width) is set by
+   home-bar.js, since CSS cannot divide 16em by 65vw. */
+@keyframes logoShrink {
+	from { transform: translate(-50%, 0) scale(1); }
+	40% { transform: translate(-50%, -5em) scale(calc(1 - .4 * (1 - var(--logo-end-scale, 1)))); }
+	to { transform: translate(-50%, -5em) scale(var(--logo-end-scale, 1)); }
+}
+#logo, #fakeLogo { --logo-top: 5.5em; } /* the big logo's place below the bar; the space kept for it below that */
+#logo {
+	--logo-start-width: 85vw;
+	--logo-end-width: 10em; /* read by home-bar.js */
+	position: fixed; top: var(--logo-top); left: 50%; z-index: calc(var(--z-dialog) - 1);
+	width: var(--logo-start-width); height: auto; object-fit: contain;
+	transform-origin: top center; will-change: transform;
+	filter: drop-shadow(0 .125rem .375rem rgba(0, 0, 0, .8));
+	/* browsers without scroll-driven animations: home-bar.js sets --scroll-ratio while scrolling */
+	transform: translate(-50%, calc(-5em * var(--scroll-ratio, 0))) scale(calc(1 - (1 - var(--logo-end-scale, 1)) * var(--scroll-ratio, 0)));
+}
+@supports (animation-timeline: scroll()) {
+	#logo { animation: logoShrink linear both; animation-timeline: scroll(); animation-range: 0 25rem; }
+}
+#logo.nav-open { top: .5em; width: 30vw; transform: translateX(-50%); animation: none; } /* the menu is open (phones) */
+@media (min-width: 60em) {
+	#logo { --logo-start-width: 65vw; --logo-end-width: 16em; }
+}
+
+#heroBanner {
+	display: flex; flex-direction: column; align-items: center; gap: var(--sp-4);
+	min-height: 40vh; aspect-ratio: 1622 / 500; max-width: 100%; padding: 0 var(--sp-5) var(--sp-5); text-align: center;
+}
+#fakeLogo { width: 85vw; aspect-ratio: 2000 / 461; margin-bottom: calc(var(--logo-top) + var(--sp-2) - var(--sp-4)); } /* less the banner's gap */
+@media (min-width: 60em) { #fakeLogo { width: 65vw; } }
+#subtitle {
+	margin: 0; color: #fff; font-size: var(--fs-2xl); font-weight: 600; letter-spacing: .0625rem;
+	filter: drop-shadow(0 .3125rem .25rem #000);
+}
+
+/* ─── The page: one column, as wide as the other pages ─── */
+main { max-width: var(--page); margin: 0 auto; padding: var(--sp-5) var(--sp-5) var(--sp-6); }
+.home-section { margin-top: var(--sp-6); }
+.home-section h1 { text-align: center; }
+
+/* ─── The location search: saved places and the search first, then the instructions (the user's choice) ─── */
+.home-search > .card-head { margin: 0; font-size: var(--fs-l); text-align: center; }
+.home-search-body { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--pad); }
+.home-search-body > * { margin: 0; }
+.home-subheading { margin-bottom: var(--sp-2); font-size: var(--fs-m); }
+.home-search-row { display: flex; align-items: flex-end; gap: var(--sp-2); }
+.home-search-row > .field { flex: 1 1 auto; }
+.home-search-row > .field > input { min-height: calc(1.25 * var(--tap)); font-size: var(--fs-l); }
+.home-search-icons { height: calc(1.25 * var(--tap)); }
+.home-search-icons > #searchIcon { pointer-events: auto; cursor: pointer; } /* a tap searches, as Enter does */
+#Main.is-warning { border-color: var(--warn-text); }
+#Main.is-warning ~ .field-label, .home-warn { color: var(--warn-text); }
+.home-gps-wide { display: none; height: calc(1.25 * var(--tap)); width: calc(1.25 * var(--tap)); }
+@media (min-width: 60em) {
+	.home-gps-wide { display: inline-flex; }
+	.home-gps-narrow { display: none; }
+}
+#leafletMap { aspect-ratio: 16 / 9; margin-bottom: var(--sp-2); border-radius: var(--r-l); overflow: hidden; }
+.home-manual { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(.6 * var(--column))), 1fr)); grid-gap: var(--sp-2); gap: var(--sp-2); }
+.home-instructions > * > :last-child, .home-disclaimer { margin-bottom: 0; }
+
+/* ─── About: the seal, the video and text, the rabbis' approbations (a tap widens one) ─── */
+.home-about { display: grid; grid-template-columns: minmax(0, 1fr); grid-gap: var(--sp-5); gap: var(--sp-5); }
+.home-about-seal, .home-about-haskamot { align-self: center; }
+.home-about-seal img { display: block; width: 100%; }
+.home-about-text video { display: block; width: 75%; margin: 0 auto var(--sp-4); border-radius: var(--r-l); }
+@media (min-width: 60em) {
+	.home-about { grid-template-columns: 5fr 7fr; }
+	.home-about-text { grid-column: 2; grid-row: 1 / span 2; }
+	.home-about-seal { grid-row: 1; }
+}
+.m3carcontainer { display: flex; margin: 0 auto; overflow-x: auto; overflow-y: hidden; -webkit-scroll-snap-type: x mandatory; scroll-snap-type: x mandatory; }
+.m3carcontainer .item {
+	flex: 1; min-height: calc(3.75 * var(--tap)); margin: 0 var(--sp-1); border-radius: var(--r-xl);
+	background-color: transparent; background-repeat: no-repeat; background-position: left; background-size: cover;
+	scroll-snap-align: start; cursor: pointer;
+	transition: flex .5s cubic-bezier(.4, 0, .2, 1), box-shadow .5s cubic-bezier(.4, 0, .2, 1);
+}
+.m3carcontainer .item:hover { box-shadow: var(--shadow-2); }
+.m3carcontainer .item.clicked { flex: 2; z-index: 1; }
+.item1 { background-image: url('/assets/haskamot/rav-yitzhak-yosef.png'); }
+.item2 { background-image: url('/assets/haskamot/rav-elbaz.png'); }
+.item3 { background-image: url('/assets/haskamot/rav-mansour.png'); }
+.item4 { background-image: url('/assets/haskamot/rav-dahan.png'); }
+.item5 { background-image: url('/assets/haskamot/rav-eliyahu-ben-hayyim.png'); }
+
+/* ─── The apps, and the community flyers: text, and beside it (wide) a picture ─── */
+.home-split { display: grid; grid-template-columns: minmax(0, 1fr); grid-gap: var(--sp-5); gap: var(--sp-5); }
+@media (min-width: 60em) { .home-split { grid-template-columns: 2fr 1fr; } }
+.home-split > :last-child { align-self: center; }
+.app-badges + .app-badges { margin-top: var(--sp-2); }
+.store-tiles > a { display: block; padding: var(--sp-2); border-radius: var(--r-s); background: #000; color: #fff; text-decoration: none; }
+.store-tiles > a > span { display: block; border-radius: var(--r-s); background: #fff; }
+.store-tiles > a img { display: block; width: 100%; }
+.store-tiles-wide { display: none; } /* as today: on wide screens only */
+@media (min-width: 60em) { .store-tiles-wide { display: flex; } }
+#phoneImgCont { display: grid; }
+#phoneImgCont img { grid-area: 1 / 1; z-index: 1; align-self: end; width: 100%; max-height: 65vh; object-fit: cover; object-position: top; }
+#phoneImgCont::after { content: ""; grid-area: 1 / 1; z-index: 2; background: linear-gradient(180deg, transparent 50%, rgba(0, 0, 0, .75)); }
+.home-flyers .carousel-track > img { flex: 0 0 100%; }
+
+.home-made-by { margin: var(--sp-6) 0 0; text-align: center; }

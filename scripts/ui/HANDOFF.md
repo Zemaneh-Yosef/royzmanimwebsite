@@ -70,7 +70,32 @@ without a push the other instance won't see it.
     export download, turning a notification on (the browser pane blocks notifications).
   - Seen, not ours: Handasi for Brooklyn logs errors from its sunrise (`ROYZmanim.js` `getNetz`), files this branch
     hasn't touched.
-- [ ] Home page
+- [ ] Home page: **built at `/home-preview`, waiting for the user's review** (2026-12-17)
+  - It keeps its own bar across the top (the user's choice, 2026-12-17), so it has its own layout,
+    `_layouts/home.html` (the library, the credits and settings dialogs, as `landing.html` had), with
+    `pages/home-preview.html`, `assets/css/home.css` and `assets/js/pages/home-bar.js` (what `landing.js` does:
+    the logo shrinking into the bar, the bar turning solid once scrolled, the phone menu, the link of the section in
+    view, the logo stepping aside for a dialog). Wide (links in the bar, GPS button beside the search) from 60em, as
+    the sidebar elsewhere; today it was 992px.
+  - Order as today, but in the search card saved places and the search come first, the instructions below (decided
+    earlier). The subtitle is in the system font (it was Polin): "system fonts only" was decided. Badges use the
+    library's `.app-badges`; the flyers' carousel is the library's; the approbations strip is kept as it was.
+  - **`ui/location.js` is shared with Hazon Yosef.** It now also works without Material Web and Bootstrap: the page
+    may give `configureLocationSearch()` its own `suggestions` (the library's `Suggest`) and `showError` (the
+    library's toast); the icons are found in `[data-search-icons]` or `.input-group-text`; a plain `<select>` gets
+    `<option>`s. Hazon Yosef passes neither, so it keeps the md-menu, md-select-option, Bootstrap toast and the
+    padding as before: compared before and after in the browser (the same suggestions menu, icons and padding);
+    its built pages are byte-identical.
+  - `pages/home.js` serves both home pages until the swap: the library's parts load only when the page has
+    `[data-search-icons]`.
+  - Checked: desktop and phone, light and dark; suggestions (GeoNames) and picking one opens the calendar; typed
+    coordinates show the map and the 419 time zones; too-short warning; a failed search's toast; `?modalShow=tekufa`;
+    the phone menu; the section links; the carousel; the approbations widening; no console errors. The old `/` still
+    works (its tekufa dialog and Material suggestions). Not checked: "Use my device location" (needs a real device
+    permission), Hebrew.
+  - Once approved: the preview replaces `pages/index.html` (permalink `/`), then `_layouts/landing.html`,
+    `assets/css/landing.css` and `assets/js/pages/landing.js` go (nothing else uses them), and `home.js` loses its
+    old path.
 - [ ] Simpler pages
 - [ ] Clean-up, and comparison of Hazon Yosef, flyers, shul-walls and printouts with `main`
 
@@ -177,7 +202,7 @@ everywhere; themes are variables, never a branch on the theme's name.
 
 1. Shared layout and dialogs: done (`_layouts/site.html`).
 2. Calendar: done (`/calendar` on the library).
-3. Home: `pages/index.html`, `assets/css/landing.css`, `assets/js/pages/{home,landing}.js`.
+3. Home: built at `/home-preview`, waiting for the user's review; then swap it in (see Progress).
 4. The simpler pages; good work for a cheaper model.
 5. Remove Bootstrap/MDB/Material from migrated pages only; update the credits dialog; compare Hazon Yosef, the flyers,
    shul-walls and printouts before and after; full build.

@@ -35,10 +35,15 @@
  * comes from the page, through configureLocationSearch(), which the page's own module calls on import.
  * @typedef {{
 	language: () => 'he' | 'en' | 'he-Latn',
-	onChosen: (geoLocation: { locationName: string, lat: number, long: number, elevation: number, timeZone: string }) => void
+	onChosen: (geoLocation: { locationName: string, lat: number, long: number, elevation: number, timeZone: string }) => void,
+	suggestions?: { show: (items: { label: string, pick: () => void }[]) => void, hide: () => void },
+	showError?: (toastId: string) => void
   }} LocationSearchOptions
  *   language: the page's language (map names, how a neutral query is searched, nearby-place names);
- *   onChosen: what happens once a place is chosen (open the calendar there, save it, ...)
+ *   onChosen: what happens once a place is chosen (open the calendar there, save it, ...);
+ *   suggestions: the list of places under the box, on a page without Material Web's md-menu (the site's UI
+ *     library, pages/home.js); without it, #locationMenu is an md-menu (Hazon Yosef);
+ *   showError: tells that a search failed (the toastId names the message); without it, Bootstrap's toast of that id
  */
 
 /** @type {LocationSearchOptions | null} */
@@ -140,6 +145,35 @@ let maxRows = 10;
  *     notEnoughChar: HTMLSpanElement
  *   }
  * }} */
+/** The search box's icons: inside [data-search-icons] (the site's UI library) or Bootstrap's .input-group-text */
+function searchIcons() {
+	/** @type {HTMLElement} */
+	// @ts-ignore
+	const container = document.querySelector("[data-search-icons]") ?? document.getElementsByClassName("input-group-text")[0];
+	return {
+		// @ts-ignore
+		search: container.querySelector('.bi-search'),
+		// @ts-ignore
+		error: container.querySelector('.bi-x-circle-fill'),
+		// @ts-ignore
+		loading: container.querySelector('.spinner-border, .spinner'),
+		container
+	};
+}
+
+/**
+ * Shows one of the search box's icons; Bootstrap's box (Hazon Yosef) narrows around the spinner.
+ * @param {"search" | "error" | "loading"} shown
+ */
+function showIcon(shown) {
+	for (const name of /** @type {const} */ (["search", "error", "loading"]))
+		name == shown ? elements.icons[name].style.removeProperty("display") : elements.icons[name].style.display = "none";
+	if (!elements.icons.container.classList.contains("input-group-text")) return;
+	const padding = shown == "loading" ? '.5rem' : '1rem';
+	elements.icons.container.style.paddingLeft = padding;
+	elements.icons.container.style.paddingRight = padding;
+}
+
 const elements = {
 	manual: {
 		// @ts-ignore
@@ -153,13 +187,7 @@ const elements = {
 		// @ts-ignore
 		elevationInput: document.getElementById("elevationInput")
 	},
-	icons: {
-		search: document.querySelector('.input-group-text .bi-search'),
-		error: document.querySelector('.input-group-text .bi-x-circle-fill'),
-		loading: document.querySelector('.input-group-text .spinner-border'),
-		// @ts-ignore
-		container: document.getElementsByClassName("input-group-text")[0]
-	},
+	icons: searchIcons(),
 	// @ts-ignore
 	searchBar: document.getElementById("Main"),
 	error: {
@@ -188,20 +216,31 @@ const geoNameTitleGenerator = (geoName) =>
 let pool;
 const delay = (/** @type {Number} */ms) => new Promise(res => setTimeout(res, ms));
 
-const menu = document.getElementById("locationMenu");
-const list = document.getElementById("locationList");
-
-function clearSuggestions() {
-    list.innerHTML = "";
-	// @ts-ignore
-    menu.close();
-}
-
-function showSuggestions() {
-	// @ts-ignore
-    if (list.children.length > 0) menu.show();
-	// @ts-ignore
-    else menu.close();
+/** The places found, under the box: the page's own list, else Material Web's md-menu (Hazon Yosef) */
+function suggestions() {
+	const own = options().suggestions;
+	if (own) return own;
+	const menu = document.getElementById("locationMenu");
+	const list = document.getElementById("locationList");
+	return {
+		/** @param {{ label: string, pick: () => void }[]} items */
+		show(items) {
+			list.innerHTML = "";
+			for (const { label, pick } of items) {
+				const item = document.createElement("md-list-item");
+				item.innerHTML = `<div slot="headline">${label}</div>`;
+				item.addEventListener("click", pick);
+				list.appendChild(item);
+			}
+			// @ts-ignore
+			list.children.length > 0 ? menu.show() : menu.close();
+		},
+		hide() {
+			list.innerHTML = "";
+			// @ts-ignore
+			menu.close();
+		}
+	};
 }
 
 /** @param {KeyboardEvent|MouseEvent} event */
@@ -209,12 +248,7 @@ async function updateList(event) {
 	elements.searchBar.classList.remove("is-warning")
 	elements.error.notEnoughChar.style.display = "none";
 
-	elements.icons.error.style.display = "none";
-	elements.icons.search.style.removeProperty("display");
-	elements.icons.loading.style.display = "none";
-
-	elements.icons.container.style.paddingLeft = '1rem';
-	elements.icons.container.style.paddingRight = '1rem';
+	showIcon("search");
 
 	const q = elements.searchBar.value
 		.split(" ")
@@ -283,12 +317,7 @@ async function updateList(event) {
 			}
 		} else {
 			elements.searchBar.disabled = true;
-			elements.icons.error.style.display = "none";
-			elements.icons.search.style.display = "none";
-			elements.icons.loading.style.removeProperty("display");
-
-			elements.icons.container.style.paddingLeft = '.5rem';
-			elements.icons.container.style.paddingRight = '.5rem';
+			showIcon("loading");
 		}
 
 		try {
@@ -334,23 +363,15 @@ async function updateList(event) {
 
 			// AUTOCOMPLETE MODE (not Enter key)
 			if (!((event instanceof KeyboardEvent && event.key == "Enter") || event instanceof MouseEvent)) {
-				clearSuggestions();
-
-				for (const geoName of data[locationName ? "geonames" : "postalcodes"] || []) {
-					const item = document.createElement("md-list-item");
-					item.innerHTML = `<div slot="headline">${geoNameTitleGenerator(geoName)}</div>`;
-
-					item.addEventListener("click", () => {
+				suggestions().show((data[locationName ? "geonames" : "postalcodes"] || []).map(geoName => ({
+					label: geoNameTitleGenerator(geoName),
+					pick() {
 						elements.searchBar.value = geoNameTitleGenerator(geoName);
-						clearSuggestions();
+						suggestions().hide();
 						// Trigger Enter-mode logic manually
 						updateList(new MouseEvent("click"));
-					});
-
-					list.appendChild(item);
-				}
-
-				showSuggestions();
+					}
+				})));
 				return;
 			}
 
@@ -413,12 +434,10 @@ async function updateList(event) {
 /** @param {string} toastId */
 function showSearchError(toastId) {
 	elements.searchBar.disabled = false;
-	elements.icons.error.style.removeProperty("display");
-	elements.icons.search.style.display = "none";
-	elements.icons.loading.style.display = "none";
-	elements.icons.container.style.paddingLeft = "1rem";
-	elements.icons.container.style.paddingRight = "1rem";
+	showIcon("error");
 
+	const own = options().showError;
+	if (own) return own(toastId);
 	const toast = document.getElementById(toastId);
 	if ("bootstrap" in window && toast)
 		window.bootstrap.Toast.getOrCreateInstance(toast).show();
@@ -456,13 +475,7 @@ async function setLocation(name, admin, country, latitude, longitude) {
 				alert("Timezone API error - The app will use your local timezone on your computer instead of the destination timezone. Please retry later for the intended timezone.")
 			} else {
 				elements.searchBar.disabled = false;
-
-				elements.icons.error.style.removeProperty("display");
-				elements.icons.search.style.display = "none";
-				elements.icons.loading.style.display = "none";
-
-				elements.icons.container.style.paddingLeft = '1rem';
-				elements.icons.container.style.paddingRight = '1rem';
+				showIcon("error");
 
 				console.error(e);
 				// This didn't come from getting the user's own location, because they already have the timezone
@@ -503,26 +516,14 @@ function getLocation() {
 	}
 
 	elements.searchBar.disabled = true;
-
-	elements.icons.error.style.display = "none";
-	elements.icons.search.style.display = "none";
-	elements.icons.loading.style.removeProperty("display");
-
-	elements.icons.container.style.paddingLeft = '.5rem';
-	elements.icons.container.style.paddingRight = '.5rem';
+	showIcon("loading");
 
 	getCoordinates({ maximumAge: 60000, timeout: 9000, enableHighAccuracy: true })
 		.then(pos => setLatLong(pos))
 		.then(() => openCalendarWithLocationInfo())
 		.catch((e) => {
 			elements.searchBar.disabled = false;
-
-			elements.icons.error.style.removeProperty("display");
-			elements.icons.search.style.display = "none";
-			elements.icons.loading.style.display = "none";
-
-			elements.icons.container.style.paddingLeft = '1rem';
-			elements.icons.container.style.paddingRight = '1rem';
+			showIcon("error");
 
 			showError(e)
 		})
@@ -648,6 +649,11 @@ document.getElementById('Main').addEventListener('keyup', updateList);
 
 /** @param {string} tz */
 function appendOptionToTZSel(tz) {
+	// a plain <select> (the site's UI library), else Material Web's md-outlined-select (Hazon Yosef)
+	if (elements.manual.timezoneSelect instanceof HTMLSelectElement) {
+		elements.manual.timezoneSelect.appendChild(new Option(tz, tz));
+		return;
+	}
 	const nameContainer = document.createElement('div');
 	nameContainer.setAttribute('slot', 'headline');
 	nameContainer.appendChild(document.createTextNode(tz));
