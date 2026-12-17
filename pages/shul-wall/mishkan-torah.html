@@ -2,6 +2,7 @@
 title: Mishkan Torah
 permalink: /shul-wall/mishkan-torah
 layout: nothing
+look: dark
 ---
 
 <link href="/assets/css/shul-wall/marquee.css" rel="stylesheet" />
@@ -9,7 +10,7 @@ layout: nothing
 
 <style>
 	body {
-		--bs-body-color: black;
+		--text: black;
 	}
 
 	#content {
@@ -17,7 +18,7 @@ layout: nothing
 		height: 100dvh;
 		display: grid;
 		background: white;
-		font-family: 'Neutro', var(--bs-body-font-family);
+		font-family: 'Neutro', var(--font);
 	}
 
 	#content > * {
@@ -110,21 +111,21 @@ layout: nothing
 		font-size: .6rem;
 	}
 
-	.hiloulotCard .list-group-item {
-		--bs-list-group-item-padding-y: .25rem;
-		--bs-list-group-border-color: #49505799;
-		--bs-list-group-item-padding-x: 1.25rem;
+	.hiloulotCard .list > * {
+		--list-py: .25rem;
+		--list-border: #49505799;
+		--list-px: 1.25rem;
 	}
 
-	.hiloulotCard .card-header {
-		--bs-card-cap-padding-x: .75rem;
+	.hiloulotCard .card-head {
+		--card-head-px: .75rem;
 	}
 
-	#dataGrid > *:not(:nth-child(2)) .card .list-group {
-		--bs-list-group-item-padding-y: 0.25rem;
-		--bs-list-group-border-color: #49505755;
-		--bs-list-group-item-padding-x: .35rem;
-		--bs-list-group-color: white;
+	#dataGrid > *:not(:nth-child(2)) .card .list {
+		--list-py: 0.25rem;
+		--list-border: #49505755;
+		--list-px: .35rem;
+		--list-color: white;
 	}
 
 	#dataGrid h2 {
@@ -135,7 +136,7 @@ layout: nothing
 	}
 
 	#dataGrid .card {
-		--bs-card-bg: rgba(0,0,0,.4);
+		--card-bg: rgba(0,0,0,.4);
 	}
 
 	#dataGrid > *:not(:nth-child(2)):not(#megaline) {
@@ -178,8 +179,8 @@ layout: nothing
 		z-index: -1;
 	}
 
-	#dataGrid .card .list-group-item {
-		--bs-list-group-border-color: #49505755;
+	#dataGrid .card .list > * {
+		--list-border: #49505755;
 		background: transparent;
 	}
 
@@ -198,7 +199,7 @@ layout: nothing
 	}
 
 	:root {
-		--bs-body-font-size: 16px;
+		--body-size: 16px;
 	}
 
 	.timeDisplayWide.nextDay::before {
@@ -209,7 +210,6 @@ layout: nothing
     }
 </style>
 
-<link id="bs" href="/assets/libraries/bootstrap/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous"/>
 <link href="/assets/fonts/subtitle/stylesheet.css" rel="stylesheet">
 <link href="/assets/fonts/external-message/stylesheet.css" rel="stylesheet" />
 <div id="content" data-current-page="1" data-page-count="2">
@@ -222,7 +222,7 @@ layout: nothing
 		<div style="line-height: 1.3;">
 			<h2>Official Sedarim</h2>
 			<div class="card">
-				<zman-schedule class="list-group list-group-flush" id="sedarim">
+				<zman-schedule class="list" id="sedarim">
 				</zman-schedule>
 			</div>
 		</div>
@@ -232,9 +232,9 @@ layout: nothing
 			<hr style="margin: .15rem 0; width: 78%; margin-left: auto; margin-right: auto;">
 			<div id="clock" class="text-center"><span data-sw-hour></span><span class="blink">:</span><span data-sw-minute></span> <span data-sw-portion></span></div>
 			<div class="card mb-2 mt-3" style="font-size: .75rem;">
-				<ul class="list-group list-group-flush">
-					<li class="list-group-item" data-zfReplace="SpecialDay" style="display: none;"></li>
-					<li class="list-group-item" data-zfFind="FastDays" style="display: none;">
+				<ul class="list">
+					<li data-zfReplace="SpecialDay" style="display: none;"></li>
+					<li data-zfFind="FastDays" style="display: none;">
 						{% for fast in site.data.events.fasts %}
 						<h5 data-zfFind="{{ fast.yomTovIndex }}">{{ fast.text.en }}</h5>
 						{% endfor %}
@@ -244,7 +244,7 @@ layout: nothing
 							<li><b>Fast Ends<span data-zfFind="erevTzom"> (Tonight)</span>: </b></li>
 						</ul>
 					</li>
-					<li class="list-group-item" data-zfFind="MourningPeriod" style="display: none;">
+					<li data-zfFind="MourningPeriod" style="display: none;">
 						<div data-zfFind="SefirathHaomer">
 							<div class="lang lang-he" style="display: block !important;">
 								<h5 class="mb-0" style="font-size: 1.15rem;">הַיּוֹם <span data-zfReplace="completeCount"></span> לָעֹמֶר</h5>
@@ -270,10 +270,10 @@ layout: nothing
 							{% endfor %}
 						</ul>
 					</li>
-					<li class="list-group-item" data-zfFind="Chamah" style="display: none;">
+					<li data-zfFind="Chamah" style="display: none;">
 						ברכת החמה!
 					</li>
-					<li class="list-group-item" data-zfFind="Tekufa" style="display: none;">
+					<li data-zfFind="Tekufa" style="display: none;">
 						<b>תקופת <span data-zfReplace="tekufaName-hb"></span></b> בשעה <span data-zfReplace="tekufaTime"></span><br>
 						<small class="fw-normal">צאם מים: <span data-zfReplace="tekufaFastTime"></span></small>
 					</li>
@@ -289,20 +289,20 @@ layout: nothing
 				</div>
 			</div>
 			<div class="card">
-				<zman-schedule class="list-group list-group-flush" id="shabbat"></zman-schedule>
+				<zman-schedule class="list" id="shabbat"></zman-schedule>
 			</div>
 		</div>
 		<div style="line-height: 1.3;">
 			<h2>Weekday Shiurim</h2>
 			<div class="card">
-				<zman-schedule class="list-group list-group-flush" id="shiurim" style="display: none;">
+				<zman-schedule class="list" id="shiurim" style="display: none;">
 				</zman-schedule>
 			</div>
 		</div>
 		<div style="line-height: 1.3;">
 			<h2>Weekday Tefilot</h2>
 			<div class="card">
-				<zman-schedule class="list-group list-group-flush" id="weekday">
+				<zman-schedule class="list" id="weekday">
 				</zman-schedule>
 			</div>
 		</div>

@@ -18,24 +18,22 @@ import { detectJit } from "../../misc/detect-jit.js";
 import { nextFrame, earliestYear } from "../../misc/util.js";
 
 // paged.js lays the pages out on screen, and printing keeps that layout, so it mustn't depend on the screen.
-// Bootstrap Reboot grows h1-h4 with the window's width below 1200px (and the root font follows the browser's
-// font-size setting), which moved the page breaks on smaller or zoomed windows. Pin them to their desktop
+// The headings (Bootstrap's sizes, plain.css) grow with the window's width below 75em (and the root font follows the
+// browser's font-size setting), which moved the page breaks on smaller or zoomed windows. Pin them to their desktop
 // sizes, and keep the light colours: in dark mode the text would print light grey.
-// Added at the end of <head>: after Bootstrap, before the page's own styles, which still win.
+// Added at the end of <head>: after the library and plain.css, before the page's own styles, which still win.
 const fixedLayoutStyle = document.createElement("style");
 fixedLayoutStyle.textContent = `
 	:root {
 		font-size: 16px;
 		color-scheme: light;
-		--bs-body-color: #212529;
-		--bs-body-color-rgb: 33, 37, 41;
-		--bs-body-bg: #fff;
-		--bs-body-bg-rgb: 255, 255, 255;
-		--bs-emphasis-color: #000;
-		--bs-secondary-color: rgba(33, 37, 41, 0.75);
-		--bs-link-color: #0d6efd;
-		--bs-link-color-rgb: 13, 110, 253;
-		--bs-border-color: #dee2e6;
+		--text: #212529;
+		--bg: #fff;
+		--panel: #fff;
+		--muted: rgba(33, 37, 41, 0.75);
+		--link: #0d6efd;
+		--border: #dee2e6;
+		--card-border: rgba(0, 0, 0, .175);
 	}
 	h1 { font-size: 2.5rem; }
 	h2 { font-size: 2rem; }
@@ -94,8 +92,8 @@ if (navigator.userAgentData?.brands?.some((/** @type {{ brand: string }} */ b) =
 
 const printParam = new URLSearchParams(window.location.search);
 if (printParam.has('lessContrast')) {
-	document.documentElement.style.setProperty('--bs-body-bg', 'snow');
-	document.documentElement.style.setProperty('--bs-body-color', '#1A0033');
+	document.documentElement.style.setProperty('--bg', 'snow');
+	document.documentElement.style.setProperty('--text', '#1A0033');
 }
 
 const cal = settings.language() == 'en' ? 'iso8601' : 'hebrew';

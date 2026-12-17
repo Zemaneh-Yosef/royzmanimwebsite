@@ -2,12 +2,12 @@
 title: Tov Queens
 permalink: /shul-wall/tov-queens
 layout: nothing
+look: light
 ---
 
 <link href="/assets/css/shul-wall/clock.css" rel="stylesheet">
 <link href="/assets/css/shul-wall/marquee.css" rel="stylesheet" />
 <link href="/assets/fonts/hadassah/stylesheet.css" rel="stylesheet">
-<link id="bs" href="/assets/libraries/bootstrap/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous"/>
 <link href="/assets/fonts/subtitle/stylesheet.css" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,200;0,300;0,400;0,500;0,600;0,700;0,800;1,200;1,300;1,400;1,500;1,600;1,700;1,800&family=Frank+Ruhl+Libre:wght@300..900&display=swap" rel="stylesheet">
 <link href="/assets/fonts/sbl/stylesheet.css" rel="stylesheet">
@@ -19,7 +19,7 @@ layout: nothing
 		   the 1634x842 design canvas on any physical screen resolution.
 		   1600 = 16px reference root size x 100 -- assumes html currently
 		   computes to 16px; worth confirming in devtools if this or
-		   bootstrap.min.css/clock.css set a different root size.
+		   ui.css/plain.css/clock.css set a different root size.
 		   min() picks whichever axis (width or height) is more
 		   constrained, so nothing overflows even if a future screen's
 		   aspect ratio drifts further from 1634:842. */
@@ -28,7 +28,7 @@ layout: nothing
 	}
 
 	body {
-		--bs-body-color: white;
+		--text: white;
 	}
 
 	#dateTimeCont {
@@ -107,7 +107,7 @@ layout: nothing
 		column-gap: 6rem;
 		font-size: 1.3em;
 
-		font-family: "Spectral", "Hadassah Friedlaender", var(--bs-body-font-family);
+		font-family: "Spectral", "Hadassah Friedlaender", var(--font);
 		font-weight: 600;
 
 		overflow: hidden;
@@ -208,7 +208,7 @@ layout: nothing
 	}
 
 	.templeBGInner > h1,
-	.templeBGInner > .list-group:not(zman-schedule):not(zman-schedule-table) {
+	.templeBGInner > .list:not(zman-schedule):not(zman-schedule-table) {
 		flex: 0 0 auto;
 	}
 
@@ -230,18 +230,18 @@ layout: nothing
 	}
 
 	.schedule-marquee-track,
-	.schedule-marquee-track .list-group-item {
+	.schedule-marquee-track .list > * {
 		width: 100%;
 	}
 
-	.templeBG .list-group {
+	.templeBG .list {
 		font-size: .9em;
 	}
 
 	[data-parasha] {
 		text-align: center;
 		font-weight: bold;
-		font-family: "sbl_hebrewregular", var(--bs-body-font-family);
+		font-family: "sbl_hebrewregular", var(--font);
 		paint-order: stroke fill;
 		-webkit-text-stroke: 3px rgba(0,0,0,.75);
 		text-decoration: underline;
@@ -259,7 +259,7 @@ layout: nothing
 		fill: #30344F;
 	}
 
-	.list-group-item {
+	.list > * {
 		background: transparent;
 	}
 
@@ -313,8 +313,8 @@ layout: nothing
 	}
 
 	/* Improve readability on the shul TV without overriding spreadsheet font sizes. */
-	.templeBGInner zman-schedule.list-group > .list-group-item,
-	#shabbat zman-schedule.list-group > .list-group-item {
+	.templeBGInner zman-schedule.list > .list > *,
+	#shabbat zman-schedule.list > .list > * {
 		padding-block: .45rem;
 		line-height: 1.4;
 	}
@@ -330,7 +330,7 @@ layout: nothing
 		margin-bottom: .75rem;
 	}
 
-	zman-schedule .list-group-item.d-flex.justify-content-between.align-items-center > div:last-child {
+	zman-schedule .list > *.d-flex.justify-content-between.align-items-center > div:last-child {
 		text-align: right;
 	}
 </style>
@@ -347,27 +347,27 @@ layout: nothing
 	<div id="weekSchedule" class="templeBG">
 		<div class="templeBGInner">
 			<h1 style="font-weight: 700;">Weekday Services</h1>
-			<zman-schedule class="list-group list-group-flush" style="line-height: 1.3; font-size: 16pt; --bs-list-group-item-padding-y: .3rem;" id="weekdayServics">
+			<zman-schedule class="list" style="line-height: 1.3; font-size: 16pt; --list-py: .3rem;" id="weekdayServics">
 			</zman-schedule>
 		</div>
 	</div>
 	<div id="announcementsArea" class="templeBG">
 		<div class="templeBGInner">
 			<h1  style="font-weight: 700;">Announcements</h1>
-			<zman-schedule-table class="list-group list-group-flush" style="line-height: 1.3; font-size: 16pt; --bs-list-group-item-padding-y: .3rem;" id="announcements">
+			<zman-schedule-table class="list" style="line-height: 1.3; font-size: 16pt; --list-py: .3rem;" id="announcements">
 			</zman-schedule-table>
 		</div>
 	</div>
 	<div id="weekShiur" class="templeBG">
 		<h1 style="font-weight: 700;">Weekday Shiurim</h1>
-		<zman-schedule class="list-group list-group-flush" style="line-height: 1.3; font-size: 16pt; --bs-list-group-item-padding-y: .3rem;" id="weekShiurCard">
+		<zman-schedule class="list" style="line-height: 1.3; font-size: 16pt; --list-py: .3rem;" id="weekShiurCard">
 		</zman-schedule>
 	</div>
 	<div id="shabbat" class="templeBG">
 		<div class="templeBGInner">
 			<h1 data-parasha data-prefix="he"></h1>
-			<div class="list-group list-group-flush lh-sm">
-				<div class="list-group-item d-flex justify-content-between shabIconElm">
+			<div class="list lh-sm">
+				<div class="d-flex justify-content-between shabIconElm">
 					<div data-lightingCandles data-onlyRegShab data-timeInsert="insertAdjacent">
 						<i class="bi bi-fire"></i>
 						<span class="langTV lang-he fw-bold">הדלקת נרות</span>
@@ -375,12 +375,12 @@ layout: nothing
 					</div>
 				</div>
 			</div>
-			<zman-schedule class="list-group list-group-flush" style="line-height: 1.3; font-size: 16pt; --bs-list-group-item-padding-y: .3rem;" id="shabbatNightSch">
+			<zman-schedule class="list" style="line-height: 1.3; font-size: 16pt; --list-py: .3rem;" id="shabbatNightSch">
 			</zman-schedule>
-			<zman-schedule class="list-group list-group-flush" style="line-height: 1.3; font-size: 16pt; --bs-list-group-item-padding-y: .3rem;" id="shabbatDaySch">
+			<zman-schedule class="list" style="line-height: 1.3; font-size: 16pt; --list-py: .3rem;" id="shabbatDaySch">
 			</zman-schedule>
-			<div class="list-group list-group-flush lh-sm">
-				<div class="list-group-item d-flex justify-content-between shabIconElm">
+			<div class="list lh-sm">
+				<div class="d-flex justify-content-between shabIconElm">
 					<div class="langTV lang-he">
 						<svg viewBox="0 0 100 100"><use href="/assets/images/havdalah.svg#Layer_1"/></svg> <b>צאת מלאכה</b>
 						<div class="fs-sm"><span style="unicode-bidi: isolate;">ר"ת</span>: <span data-autoschedule-type="sUM" data-autoschedule-function="getTzetRT" data-autoschedule-plusorminus="+" data-autoschedule-hours="00" data-autoschedule-minutes="00" data-autoschedule-roundmode="ex"></span></div>

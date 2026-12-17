@@ -2,9 +2,9 @@
 title: Ohr HaTora Queens
 permalink: /shul-wall/ohr-hatora-queens
 layout: nothing
+look: light
 ---
 
-<link id="bs" href="/assets/libraries/bootstrap/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous"/>
 <link href="/assets/fonts/subtitle/stylesheet.css" rel="stylesheet">
 <link href="/assets/css/shul-wall/clock.css" rel="stylesheet">
 <link href="/assets/css/shul-wall/marquee.css" rel="stylesheet" />
@@ -24,7 +24,7 @@ layout: nothing
 	:root {
 		--design-w: 1920;
 		--design-h: 1080;
-		--bs-body-color: white;
+		--text: white;
 		--tablet: rgba(33, 31, 32, .9);
 		--gold: #b99f6e;
 		--gold-dark: #72603b;
@@ -53,7 +53,7 @@ layout: nothing
 		grid-template-rows: minmax(0, 1fr) auto;
 		background-image: url(/assets/images/shul-wall/grapevine_pattern_ohr_hatorah_2.png);
 		background-size: contain;
-		font-family: 'Neutro', var(--bs-body-font-family);
+		font-family: 'Neutro', var(--font);
 		overflow: hidden;
 	}
 
@@ -181,21 +181,21 @@ layout: nothing
 		display: block;
 	}
 
-	#dataGrid .list-group-item {
-		--bs-list-group-item-padding-y: .35rem;
-		--bs-list-group-border-color: transparent;
-		--bs-list-group-bg: transparent;
-		--bs-list-group-color: #dee2e6;
-		--bs-list-group-item-padding-x: .75rem;
+	#dataGrid .list > * {
+		--list-py: .35rem;
+		--list-border: transparent;
+		--list-bg: transparent;
+		--list-color: #dee2e6;
+		--list-px: .75rem;
 		font-size: 2.3em;
 	}
 
-	.list-group {
-		--bs-list-group-bg: transparent;
+	.list {
+		--list-bg: transparent;
 	}
 
 	.card {
-		--bs-card-bg: transparent;
+		--card-bg: transparent;
 		border: none;
 	}
 
@@ -213,14 +213,14 @@ layout: nothing
 		display: block;
 		min-height: 0;
 		overflow: hidden;
-		--bs-list-group-border-width: 0;
+		--list-border-width: 0;
 	}
 
 	#weekday > zman-schedule {
 		flex: 1 1 0;
 	}
 
-	#dayNotes .list-group-item {
+	#dayNotes .list > * {
 		font-size: 1.6em;
 		text-align: center;
 	}
@@ -232,8 +232,8 @@ layout: nothing
 	}
 
 	#flyerCarousel,
-	#flyerCarousel .carousel-inner,
-	#flyerCarousel .carousel-item {
+	#flyerCarousel .carousel-track,
+	#flyerCarousel .carousel-track > * {
 		height: 100%;
 	}
 
@@ -242,7 +242,7 @@ layout: nothing
 		min-height: 0;
 	}
 
-	#flyerCarousel .carousel-item > img {
+	#flyerCarousel .carousel-track > * > img {
 		height: 100%;
 		width: 100%;
 		object-fit: contain;
@@ -334,7 +334,7 @@ layout: nothing
 	}
 
 	.schedule-marquee-track,
-	.schedule-marquee-track .list-group-item {
+	.schedule-marquee-track .list > * {
 		width: 100%;
 	}
 
@@ -445,7 +445,7 @@ layout: nothing
 							<div data-tzetShab data-rt-text='R"T'><svg viewBox="0 0 100 100"><use href="/assets/images/havdalah.svg#Layer_1"/></svg> </div>
 						</div>
 					</div>
-					<zman-schedule class="list-group list-group-flush" id="shabbatSch">
+					<zman-schedule class="list" id="shabbatSch">
 					</zman-schedule>
 				</div>
 			</div>
@@ -465,11 +465,11 @@ layout: nothing
 				<span class="langTV lang-ru">Расписание будних дней</span>
 			</h3>
 			{% include clockCountdown.html %}
-			<zman-schedule class="list-group list-group-flush" id="weekdaySch"></zman-schedule>
+			<zman-schedule class="list" id="weekdaySch"></zman-schedule>
 			<div id="dayNotes" class="card mt-2">
-				<ul class="list-group list-group-flush">
-					<li class="list-group-item" data-zfReplace="SpecialDay" style="display: none;"></li>
-					<li class="list-group-item" data-zfFind="FastDays" style="display: none;">
+				<ul class="list">
+					<li data-zfReplace="SpecialDay" style="display: none;"></li>
+					<li data-zfFind="FastDays" style="display: none;">
 						{% for fast in site.data.events.fasts %}
 						<h5 data-zfFind="{{ fast.yomTovIndex }}">{{ fast.text.en }}</h5>
 						{% endfor %}
@@ -479,7 +479,7 @@ layout: nothing
 							<li><b>Fast Ends<span data-zfFind="erevTzom"> (Tonight)</span>: </b></li>
 						</ul>
 					</li>
-					<li class="list-group-item" data-zfFind="MourningPeriod" style="display: none;">
+					<li data-zfFind="MourningPeriod" style="display: none;">
 						<div data-zfFind="SefirathHaomer">
 							<div class="lang lang-he" style="display: block !important;">
 								<h5 class="mb-0">הַיּוֹם <span data-zfReplace="completeCount"></span> לָעֹמֶר</h5>
@@ -505,10 +505,10 @@ layout: nothing
 							{% endfor %}
 						</ul>
 					</li>
-					<li class="list-group-item" data-zfFind="Chamah" style="display: none;">
+					<li data-zfFind="Chamah" style="display: none;">
 						ברכת החמה!
 					</li>
-					<li class="list-group-item" data-zfFind="Tekufa" style="display: none;">
+					<li data-zfFind="Tekufa" style="display: none;">
 						<b>תקופת <span data-zfReplace="tekufaName-hb"></span></b> בשעה <span data-zfReplace="tekufaTime"></span><br>
 						<small class="fw-normal">צאם מים: <span data-zfReplace="tekufaFastTime"></span></small>
 					</li>
@@ -516,10 +516,10 @@ layout: nothing
 			</div>
 		</div>
 		<div id="flyers" class="templeBG">
-			<div id="flyerCarousel" class="carousel slide carousel-fade" data-bs-ride="carousel">
-				<div class="carousel-inner">
+			<div id="flyerCarousel" class="carousel carousel-fade" data-autoplay="10000">
+				<div class="carousel-track">
 					<!-- shown until the flyers load, and if there are none -->
-					<div class="carousel-item active"><img src="/assets/images/shul-wall/ohr-hatora.png" class="d-block" alt=""></div>
+					<div class="is-current"><img src="/assets/images/shul-wall/ohr-hatora.png" class="d-block" alt=""></div>
 				</div>
 			</div>
 		</div>
@@ -595,9 +595,9 @@ layout: nothing
 		if (!flyerURLs.length)
 			return; // keep the logo slide
 
-		document.querySelector('#flyerCarousel .carousel-inner').innerHTML = flyerURLs
+		document.querySelector('#flyerCarousel .carousel-track').innerHTML = flyerURLs
 			.map((url, index) =>
-				`<div class="carousel-item ${index == 0 ? "active" : ''}" data-bs-interval="10000"><img src="${url.replace('./', 'https://zemaneh-yosef.github.io/extras/')}" class="d-block" alt=""></div>`)
+				`<div class="${index == 0 ? "is-current" : ''}"><img src="${url.replace('./', 'https://zemaneh-yosef.github.io/extras/')}" class="d-block" alt=""></div>`)
 			.join('');
 	});
 </script>
