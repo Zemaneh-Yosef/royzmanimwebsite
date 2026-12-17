@@ -124,9 +124,17 @@ const CELLS_KEY = `refraction:v${CACHE_VERSION}:cells`;
 export { providerFromNormals, snapshotProvider, providerFromSnapshot } from "../core/refraction-snapshot.js";
 
 /**
- * @typedef {{ fetchedAt: number, table: ProviderSnapshot, cell?: [number, number] | null }} CachedForecast
+ * @typedef {{ fetchedAt: number, table: ProviderSnapshot, cell?: [number, number] | null, kind?: "path" | "fallback" }} CachedForecast
  *   cell: the centre of the weather model's cell Open-Meteo answered from (null: its source reported none)
+ *   kind: "path" = Open-Meteo's path profiles; "fallback" = what stood in when they could not be had (the server's
+ *     forecast along the path, a single temperature). Entries from before it was stored: "path" when they have a cell.
  */
+
+/**
+ * Whether a stored forecast holds Open-Meteo's path profiles (rather than a fallback).
+ * @param {CachedForecast | null | undefined} f
+ */
+const isPathForecast = (f) => !!f && (f.kind ? f.kind === "path" : Array.isArray(f.cell));
 
 /**
  * @typedef {Object} CachedRefraction
@@ -928,7 +936,8 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 	inUse = [...new Set(Object.values(p).map(s => s.id))];
 	const runs = !options.force && cached?.forecast
 		? await runState(forecastDomains(p.forecast.lat, p.forecast.lon), cached.forecast.fetchedAt, FORECAST_TTL_MS) : null;
-	const freshForecast = cached?.forecast && runs?.current
+	// a stored fallback is never current: Open-Meteo is asked again (unless still over its limit in this page)
+	const freshForecast = cached?.forecast && runs?.current && (isPathForecast(cached.forecast) || openMeteoBlockedUntil())
 		&& (!options.humidity || snapshotHasHumidity(cached.forecast.table))
 		&& (!options.seaSurface || !snapshotLacksSeaTemperature(cached.forecast.table)) ? cached.forecast : null;
 	// normals stored without dew points are fetched again when humidity is wanted
@@ -1088,6 +1097,22 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 	/** @type {AtmosphereProvider} */
 	const provider = atm?.provider ?? providerFromNormals(normals) ?? (() => null);
 
+	// Open-Meteo's path profiles failed (a limit reached, say) and a stored set is still under FORECAST_MAX_AGE_MS old:
+	// that beats the fallback, and is kept rather than overwritten by it
+	if (atm && atm.forecastSource !== "open-meteo-path" && isPathForecast(cached?.forecast)) {
+		const stored = /** @type {CachedForecast} */ (cached?.forecast);
+		notes.push(`path forecast download failed; using the stored one (${Math.round((Date.now() - stored.fetchedAt) / 60000)} min old)`);
+		return {
+			provider: chainProviders(providerFromSnapshot(stored.table, null), provider),
+			horizon, normals,
+			forecastFetchedAt: stored.fetchedAt,
+			fromCache: true,
+			haze: await hazeP,
+			notes,
+			horizonRetryS
+		};
+	}
+
 	if (gotForecast) {
 		// kept by the path model's cell Open-Meteo reported (none from NWS, Open-Meteo's single temperature or the
 		// server alone: then only within GPS noise)
@@ -1096,7 +1121,8 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 		// nowhere to keep it (no IndexedDB: the notification server, which loads every place's forecast itself)
 		if (typeof indexedDB !== "undefined") whenIdle(() => {
 			/** @type {CachedForecast} */
-			const forecast = { fetchedAt, table: snapshotProvider(provider, null, yesterdayAt(p.forecast.lon), FORECAST_DAYS), cell: cell ?? null };
+			const forecast = { fetchedAt, table: snapshotProvider(provider, null, yesterdayAt(p.forecast.lon), FORECAST_DAYS), cell: cell ?? null,
+				kind: atm?.forecastSource === "open-meteo-path" ? "path" : "fallback" };
 			writeForPlace(p.forecast, "forecast", forecast, cell);
 		});
 	} else if (cached?.forecast) {

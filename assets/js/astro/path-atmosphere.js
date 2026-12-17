@@ -147,6 +147,9 @@ export async function createServerPathAtmosphere(baseUrl, latitude, longitude, o
 
 	return {
 		provider,
+		/** the provider for the events the server has a forecast for (not its climatology); null for the rest */
+		forecastProvider: (/** @type {Temporal.PlainDate} */ date, /** @type {'sunrise'|'sunset'} */ event) =>
+			byKey.get(`${date.toString()}|${event}`)?.source === 'forecast' ? provider(date, event) : null,
 		/**
 		 * The event's ensemble as providers (each answers this date and event with its member's air, and
 		 * any other with the main profiles), or [] when the server sent none (ensemble option off, or none
