@@ -25,11 +25,10 @@ title: UI sample
 		.duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(.9 * var(--column))), 1fr)); gap: var(--sp-4); align-items: start; }
 		.slide { display: flex; align-items: center; justify-content: center; height: calc(.45 * var(--column)); background: var(--panel-2); font-size: var(--fs-xl); }
 		/* the site's own header: the same in both themes */
-		.site-head { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-5); background: linear-gradient(90deg, var(--cover), var(--cover-2)); border-bottom: calc(2 * var(--line)) solid var(--gold); box-shadow: var(--shadow-2); color: var(--on-cover); }
+		.site-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-5); background: linear-gradient(90deg, var(--cover), var(--cover-2)); border-bottom: calc(2 * var(--line)) solid var(--gold); box-shadow: var(--shadow-2); color: var(--on-cover); }
 		.site-head img { height: calc(1.25 * var(--tap)); width: auto; }
 		.site-head nav { display: flex; gap: var(--sp-4); margin-inline-start: auto; }
 		.site-head a { color: inherit; text-decoration: none; }
-		@media (max-width: 40em) { .site-head nav { display: none; } }
 	</style>
 	<script type="module" src="/assets/libraries/ui/ui.js"></script>
 </head>
@@ -81,7 +80,7 @@ title: UI sample
 					<button class="btn" disabled>Print (Coming Soon)</button>
 				</div>
 				<div class="card card-flush">
-				<div class="list">
+				<div class="list list-times">
 					<details class="fold"><summary>Dawn <span class="badge badge-gold">Up next</span><span class="time">5:26 AM</span></summary><div class="fold-body">An example of a description under a time. It stays on the solid card.</div></details>
 					<details class="fold" open><summary>Sunrise <span class="time">6:30:59 AM</span></summary><div class="fold-body">An example of a description under a time, opened.</div></details>
 					<details class="fold only-narrow"><summary>Latest Shema - MG'A<span class="time">8:28 AM</span></summary><div class="fold-body">An example of a description under a time.</div></details>
@@ -90,6 +89,7 @@ title: UI sample
 					<details class="fold only-narrow"><summary>Ḥametz Times - Eating<span class="time">9:28 AM</span></summary><div class="fold-body">An example of a description under a time.</div></details>
 					<details class="fold only-narrow"><summary>Ḥametz Times - Burning<span class="time">10:31 AM</span></summary><div class="fold-body">An example of a description under a time.</div></details>
 					<details class="fold only-wide"><summary>Ḥametz Times<span class="times"><span class="time-part"><small>Eating</small>9:28 AM</span><span class="time-part"><small>Burning</small>10:31 AM</span></span></summary><div class="fold-body">An example of a description under a time.</div></details>
+					<details class="fold"><summary>Sof Zeman Berakhoth Shema <span class="time">9:40 AM</span></summary><div class="fold-body">An example of a description under a time.</div></details>
 					<details class="fold"><summary>Midday <span class="time">11:35 AM</span></summary><div class="fold-body">An example of a description under a time.</div></details>
 					<details class="fold"><summary>Sunset <span class="time">4:42 PM</span></summary><div class="fold-body">An example of a description under a time.</div></details>
 				</div>

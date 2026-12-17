@@ -31,7 +31,14 @@ const tokens = (await read("css/tokens.css")).replace("/* @dark */",
 	`@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {\n${dark}} }\n:root[data-theme="dark"] {\n${dark}}`);
 const css = [tokens, await read("css/base.css"), await icons(), await read("css/controls.css"), await read("css/surfaces.css"), await read("css/utilities.css")].join("\n");
 
+// token(--name) in a query: that token's value, since queries can't read variables
+const finished = css.replace(/token\((--[\w-]+)\)/g, (_, name) => {
+	const value = tokens.match(new RegExp(`^\\t${name}: ([^;]+);`, "m"))?.[1];
+	if (!value) throw new Error(`No token ${name}`);
+	return value;
+});
+
 const banner = "/* Zemaneh Yosef UI, built by scripts/ui/build.mjs. Icons: Bootstrap Icons (MIT, © The Bootstrap Authors). */";
 const common = { minify: true, target: TARGETS, logLevel: /** @type {const} */ ("info"), charset: /** @type {const} */ ("utf8") };
-await build({ ...common, stdin: { contents: css, loader: "css" }, banner: { css: banner }, outfile: "assets/libraries/ui/ui.css" });
+await build({ ...common, stdin: { contents: finished, loader: "css" }, banner: { css: banner }, outfile: "assets/libraries/ui/ui.css" });
 await build({ ...common, entryPoints: ["scripts/ui/js/index.js"], bundle: true, format: "esm", banner: { js: banner }, outfile: "assets/libraries/ui/ui.js" });

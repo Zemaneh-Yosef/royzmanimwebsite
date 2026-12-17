@@ -41,8 +41,11 @@ everywhere; themes are variables, never a branch on the theme's name.
 - **Layout: keep everything where it is today, only restyle it.** In particular:
   - Navigation stays as is: slim/wide sidebar with saved places on desktop, top bar with a menu button on small
     screens, the ZY logo on its leaf background (`icon-bg`).
-  - Calendar: day information 40%, tabs 60% from 62em (992px) up (`.split`). The current `#wideGrid` in `style.css`
-    has more areas (shabbat, levana, extra) and centers the left side vertically: keep that behaviour.
+  - Calendar: day information beside the tabs (`.split`). The user wants neither px breakpoints nor fixed percentages:
+    each side starts from what it has to hold (`--day`, `--times` in `tokens.css`) and they share the rest, about 45:55
+    at full width; where both don't fit (about 55rem) they stack. The current `#wideGrid` in `style.css` has more areas
+    (shabbat, levana, extra), centers the left side vertically, and on narrow screens shows levana and extra *after*
+    the tabs: keep that when migrating, which `.split` alone doesn't do.
   - Notifications, Export (Digital), Copy to clipboard and Print belong to the Times Display tab, not the date card.
 - **Calendar's one primary button** is "Select a date"; those four are secondary.
 - **Home page:** keep the hero photo, gold logo and subtitle. In the location box, saved places and search come first
@@ -50,10 +53,12 @@ everywhere; themes are variables, never a branch on the theme's name.
 - **Themes:** both, following the device. Dark is navy and gold. Light takes its *colors* from parchment: nothing
   drawn (no scrolls, books, ornaments), no background patterns, and little contrast between cards and page.
 - **Text:** system fonts only; light text is Bootstrap's `#212529`.
-- **Sizes:** no magic numbers. They come from the variables in `tokens.css` (or `em`), which grow with the screen
+- **Sizes:** no magic numbers and no px. They come from the variables in `tokens.css` (or `em`), which grow with the screen
   through `--grow`; page width is three columns of `--column`. This replaced both 1100px and 1280px.
 - **Times list:** descriptions slide open (`--slide`). All times are centered in one shared column, a single time over
-  the line between a pair. Pairs (Shema, Minḥa, Nightfall…) are side by side from 62em up and one row per opinion below.
+  the line between a pair. Pairs (Shema, Minḥa, Nightfall…) are side by side
+  where the list itself is at least `--times` wide (a container query) and one row per opinion otherwise. Browsers
+  without container queries (before Chrome 105, Safari 16, Firefox 110) always get the rows.
 - **Dialogs:** glass frame and title bar, solid scrolling body.
 - **Icons:** Bootstrap Icons, only those in `icons.json`.
 - **Old browsers:** still supported (Chrome 67, Firefox 78, Safari 14.1) with a simpler look. Not tested in real ones yet.

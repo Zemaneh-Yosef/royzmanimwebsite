@@ -96,11 +96,11 @@ html.has-dialog { overflow: hidden; }
 }
 
 /* ─── The time at the end of a row, or two side by side (Shema: MG"A, GR"A). All are centered in one column, as wide
-   as two times, so a single time lies over the line between a pair. Narrow screens have no pairs, and one time's width:
+   as two times, so a single time lies over the line between a pair. Narrow lists have no pairs, and one time's
+   width (.list-times):
    <span class="times"><span class="time-part"><small>MG'A</small>8:52 AM</span>… ─── */
 .time, .times { --part: 6em; flex: none; width: var(--part); margin-inline-start: auto; font-weight: 600; text-align: center; white-space: nowrap; }
 .times { display: flex; align-self: stretch; width: calc(2 * var(--part)); }
-@media (min-width: 62em) { .time { width: calc(2 * var(--part)); } }
 .time-part { display: flex; flex: 1 1 0%; flex-direction: column; justify-content: center; line-height: 1.2; }
 .time-part + .time-part { border-inline-start: var(--line) solid var(--border); }
 .time-part > small { color: var(--muted); font-size: var(--fs-xs); font-weight: 400; }

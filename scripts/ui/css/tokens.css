@@ -25,6 +25,11 @@
 	/* Widths come from the content: a column holds a time's name, its badge and the time on one line */
 	--column: 22rem;
 	--page: calc(3 * var(--column) + 2 * var(--sp-4) + 2 * var(--sp-5)); /* three columns, their gaps, the margins */
+	/* What the calendar's two sides have to hold, each on one line. Their split follows from it (.split).
+	   --day: a long date ("September 30, 2026", 9.1em) between its two arrows, with the gaps and the card's padding.
+	   --times: the arrow (1.1) and the longest name of a time (12.8), a gap (.5), two times (6 each) and the padding (2.5) */
+	--day: calc(9.1 * var(--fs-xl) + 2 * var(--tap) + 2 * var(--sp-2) + 2 * var(--pad));
+	--times: 29rem;
 	--reach: 5rem; /* how far the pointer's light goes */
 
 	--slide: .25s cubic-bezier(.4, 0, .2, 1); /* sections opening and closing */

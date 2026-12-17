@@ -15,11 +15,20 @@
 .align-items-center { align-items: center !important; }
 .justify-content-between { justify-content: space-between !important; }
 .justify-content-center { justify-content: center !important; }
-/* the calendar's two sides: the day takes two fifths, its tabs three; one above the other on narrow screens */
-.split { display: grid; grid-gap: var(--sp-4); gap: var(--sp-4); align-items: start; }
-@media (min-width: 62em) { .split { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
-/* one or the other, as the calendar does with Shema: a row per opinion on narrow screens, side by side on wide ones */
-@media (min-width: 62em) { .only-narrow { display: none !important; } }
-@media (max-width: 61.99em) { .only-wide { display: none !important; } }
+/* The calendar's two sides: the day, then its tabs. Each starts from what it has to hold and they share what is left,
+   so the split follows the content. Where both don't fit side by side, they go one above the other. */
+.split { display: flex; flex-wrap: wrap; align-items: flex-start; margin: calc(-.5 * var(--sp-4)); }
+.split > * { flex: 1 1 var(--day); min-width: 0; margin: calc(.5 * var(--sp-4)); }
+.split > :last-child { flex-basis: calc(var(--times) + 2 * var(--line)); } /* and the card's borders */
+/* A list of times shows Shema and the like side by side where it has room for a name and two times, and a row per
+   opinion where it doesn't. It goes by the list's own width, not the screen's. Without container queries: always rows.
+   build.mjs puts the token's value in, since a query can't read a variable. */
+.list-times { container-type: inline-size; }
+.only-wide { display: none; }
+@container (min-width: token(--times)) {
+	.only-narrow { display: none; }
+	.only-wide { display: block; }
+	.time { width: calc(2 * var(--part)); }
+}
 /* an arrow that points the other way right to left */
 [dir="rtl"] .flip-rtl { transform: scaleX(-1); }
