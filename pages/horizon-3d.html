@@ -1,11 +1,10 @@
 ---
 permalink: /horizon-3d
-layout: default
+layout: site
 title: Horizon in 3D
 ---
 <!--
-	The site's own layout (its styles, dark mode, settings and language), full screen: the sidebar and the phone's navbar
-	hidden as the flyers hide them. The 3D view fills the window; the panel floats over it, and on a phone it is a sheet at
+	The site's own layout and UI library (scripts/ui), full screen: the sidebar and the phone's header hidden. The 3D view fills the window; the panel floats over it, and on a phone it is a sheet at
 	the bottom that shows only the clock until it is opened, so the horizon stays in sight.
 -->
 <link rel="stylesheet" href="/assets/libraries/cesium/Widgets/CesiumWidget/CesiumWidget.css">
@@ -17,105 +16,119 @@ title: Horizon in 3D
 <link rel="modulepreload" href="/assets/libraries/cesium/cesium.js">
 <link rel="modulepreload" href="/assets/js/horizon-3d/index.js">
 <style>
-	#sidebar, .navbar { display: none !important; }
+	/* full screen: the layout's sidebar and phone header are hidden, and the map is not held in the page's column */
+	#sidebar, .site-head { display: none !important; }
 	html, body { height: 100%; overflow: hidden; }
+	.shell-main > main.container { max-width: none; width: auto; margin: 0; padding: 0; }
 	:root {
 		--marker: #b45309;
 		--sun: #f5b400;
+		--you: #2563eb;
 	}
 	@media (prefers-color-scheme: dark) { :root { --marker: #f59e0b; } }
+	:root[data-theme="dark"] { --marker: #f59e0b; }
+	:root[data-theme="light"] { --marker: #b45309; }
 	#map { position: fixed; inset: 0; }
 	#loading {
-		position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 2; pointer-events: none;
-		padding: 4px 12px; border-radius: 999px; font-size: 0.8rem; white-space: nowrap;
-		background: color-mix(in srgb, var(--bs-body-bg) 85%, transparent); color: var(--bs-body-color);
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+		position: fixed; top: var(--sp-3); left: 50%; transform: translateX(-50%); z-index: 2; pointer-events: none;
+		display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-4); border-radius: var(--r-full);
+		font-size: var(--fs-s); white-space: nowrap; background: var(--glass-solid); color: var(--text); box-shadow: var(--shadow-2);
 	}
+	#loading[hidden] { display: none; }
 
+	/* the panel floats over the map, so it is glass (.floating); what it holds is solid controls and plain text */
 	.panel {
-		position: fixed; top: 12px; inset-inline-start: 12px; z-index: 3;
-		width: min(360px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto;
-		background: color-mix(in srgb, var(--bs-card-bg, var(--bs-body-bg)) 94%, transparent);
-		backdrop-filter: blur(6px); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.25);
-		padding: 0.75rem 0.9rem; font-size: 0.9rem;
+		position: fixed; top: var(--sp-3); inset-inline-start: var(--sp-3); z-index: 3;
+		display: flex; flex-direction: column; width: min(var(--column), calc(100vw - 2 * var(--sp-3)));
+		max-height: calc(100dvh - 2 * var(--sp-3)); font-size: var(--fs-s); color: var(--text);
 	}
-	.panel-head { display: flex; align-items: center; gap: 0.5rem; }
-	.panel-head h1 { font-size: 1.05rem; margin: 0; flex: 1; }
-	#back { font-size: 0.8rem; text-decoration: none; }
-	.panel .sub { font-size: 0.75rem; margin-bottom: 0.5rem; }
-	.panel .ctl { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; margin: 0.5rem 0; }
-	.panel .ctl > label { min-width: 4.5rem; font-size: 0.8rem; color: var(--bs-secondary-color); margin: 0; }
-	.panel .ctl > .form-range { flex: 1; min-width: 7rem; width: auto; }
-	.panel .ctl > input[type=date], .panel .ctl > input[type=time] { width: auto; flex: 1; min-width: 7.5rem; }
-	.panel .ctl > select { width: auto; flex: 1; }
-	/* the pressed choice of a group (event, play) as Bootstrap shows an active button */
-	.btn[aria-pressed=true] {
-		color: var(--bs-btn-active-color); background-color: var(--bs-btn-active-bg); border-color: var(--bs-btn-active-border-color);
+	.panel-scroll { overflow: auto; padding: var(--sp-3) var(--sp-4); }
+	.panel-head { display: flex; align-items: center; gap: var(--sp-2); }
+	.panel-head h1 { font-size: var(--fs-l); margin: 0; flex: 1; }
+	#back { font-size: var(--fs-s); }
+	.panel .sub { font-size: var(--fs-xs); color: var(--muted); margin-bottom: var(--sp-2); }
+	.panel .ctl { display: flex; gap: var(--sp-2); align-items: flex-end; flex-wrap: wrap; margin: var(--sp-2) 0; }
+	.panel .ctl > .field { flex: 1; min-width: 7.5em; }
+	.panel .ctl > .field-time { flex: 0 1 auto; }
+	.panel .ctl.centered { align-items: center; }
+	.panel .ctl > label.ctl-label { min-width: 4.5em; font-size: var(--fs-s); color: var(--muted); }
+	.panel .ctl > input[type=range] { flex: 1; min-width: 7em; width: auto; margin: 0; }
+	/* the zman menu is hidden until the calendar's times are known (the script hides its select and label) */
+	.panel .field:has(> select[hidden]) { display: none; }
+
+	/* a group of choices (event, view, play): pressed ones fill as the library's segmented switch does */
+	.pick {
+		display: inline-flex; max-width: 100%; gap: .125em; padding: .125em;
+		border: var(--line) solid var(--border); border-radius: var(--r-full); background: var(--field);
 	}
-	.val { font-variant-numeric: tabular-nums; min-width: 3.5rem; text-align: end; font-size: 0.85rem; }
-	.note { font-size: 0.8rem; color: var(--bs-secondary-color); margin-top: 0.4rem; }
-	.legend { font-size: 0.8rem; color: var(--bs-secondary-color); }
-	.legend span.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; margin-inline-end: 4px; }
-	.err { color: var(--bs-danger); font-size: 0.85rem; }
+	.pick > .btn, .btn.pick-one { border-color: transparent; background: transparent; box-shadow: none; }
+	.pick > .btn:hover { filter: none; background: var(--hover); }
+	.btn[aria-pressed=true] { background: var(--primary); border-color: var(--primary); box-shadow: none; color: #fff; font-weight: 600; }
+	.pick > .btn[aria-pressed=true]:hover { background: var(--primary); }
+	/* on glass the library makes buttons tonal; these rules match its weight and come after it */
+	.floating .btn[aria-pressed=true]:not(.btn-danger):not(.btn-text):not(.btn-close):not(.btn-primary) { background: var(--primary); border-color: var(--primary); color: #fff; }
+	.floating .pick > .btn:not([aria-pressed=true]):not(.btn-danger):not(.btn-text):not(.btn-close):not(.btn-primary) { background: transparent; border-color: transparent; }
+
+	.val { font-variant-numeric: tabular-nums; min-width: 3.5em; text-align: end; font-size: var(--fs-s); }
+	.note { font-size: var(--fs-s); color: var(--muted); margin-top: var(--sp-2); }
+	.panel .note { margin-bottom: 0; }
+	.legend { font-size: var(--fs-s); color: var(--muted); }
+	.legend .dot { display: inline-block; width: .75em; height: .75em; border-radius: 50%; vertical-align: baseline; margin-inline-end: var(--sp-1); }
+	.err { color: var(--danger-text); font-size: var(--fs-s); }
 	.err:empty { display: none; }
-	.panel details { margin-top: 0.5rem; border-top: 1px solid var(--bs-border-color); padding-top: 0.4rem; }
-	.panel summary { cursor: pointer; font-size: 0.85rem; color: var(--bs-secondary-color); }
-	.panel details[open] > summary { margin-bottom: 0.25rem; }
+	.panel details.fold { margin-top: var(--sp-2); border-top: var(--line) solid var(--border); }
+	.panel .fold > summary { padding: var(--sp-2) 0; color: var(--muted); font-size: var(--fs-s); }
+	.panel .fold-body { padding: 0 0 var(--sp-2); }
 	/* the help for the pointer in use: a mouse and keys, or touch */
 	.help-touch { display: none; }
 	@media (pointer: coarse) { .help-touch { display: block; } .help-mouse { display: none; } }
 
-	.popup {
-		position: absolute; z-index: 4; max-width: 240px; padding: 8px 26px 8px 10px; font-size: 0.85rem;
-		background: var(--bs-body-bg); color: var(--bs-body-color); border-radius: 8px; box-shadow: 0 3px 12px rgba(0, 0, 0, 0.3);
-	}
-	.popup .btn { margin-top: 6px; }
-	.popup .btn + .btn { margin-inline-start: 6px; }
-	.popup-close { position: absolute; top: 2px; inset-inline-end: 4px; border: 0; background: none; font-size: 18px; cursor: pointer; color: inherit; }
-	.cesium-widget-credits { font-size: 10px; }
+	.popup { position: absolute; z-index: 4; max-width: calc(.7 * var(--column)); padding: var(--sp-2) calc(var(--tap)) var(--sp-2) var(--sp-3); font-size: var(--fs-s); color: var(--text); }
+	[dir="rtl"] .popup, .popup:dir(rtl) { padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--tap); }
+	.popup .btn { margin-top: var(--sp-2); }
+	.popup .btn { margin-inline-end: var(--sp-2); }
+	.popup-close { position: absolute; top: 0; inset-inline-end: 0; }
+	.cesium-widget-credits { font-size: var(--fs-xs); }
 	/* numbers read left to right in Hebrew too (a minus sign stays in front) */
 	bdi[data-v], #spot, .val { direction: ltr; unicode-bidi: isolate; }
 	#sheetToggle { display: none; }
 
-	/* fingers: Apple's and Google's ~44 px targets, a bigger slider thumb */
-	@media (pointer: coarse) {
-		.panel .btn, .panel .form-control, .panel .form-select { min-height: 44px; }
-		.panel .form-range { height: 44px; }
-		.panel .form-range::-webkit-slider-thumb { width: 1.6rem; height: 1.6rem; margin-top: -0.55rem; }
-		.panel .form-range::-moz-range-thumb { width: 1.6rem; height: 1.6rem; }
-	}
+	@media (pointer: coarse) { .panel input[type=range] { height: var(--tap); } }
 
 	/* a phone: the panel is a sheet along the bottom; closed, only the clock shows, so the view keeps the horizon */
-	@media (max-width: 600px) {
+	@media (max-width: 37.5em) {
 		.panel {
 			top: auto; bottom: 0; inset-inline: 0; width: auto; max-height: 62dvh;
-			border-radius: 14px 14px 0 0; border-bottom: 0; padding: 0.4rem 0.75rem calc(0.6rem + env(safe-area-inset-bottom));
+			border-radius: var(--r-l) var(--r-l) 0 0; border-bottom: 0;
 		}
-		.panel:not(.open) > :not(.peek) { display: none; }
-		.panel:not(.open) { overflow: hidden; }
+		.panel-scroll { padding: var(--sp-2) var(--sp-3) calc(var(--sp-3) + env(safe-area-inset-bottom)); }
+		.panel:not(.open) .panel-scroll > :not(.peek) { display: none; }
+		.panel:not(.open) .panel-scroll { overflow: hidden; }
 		.panel .sub { display: none; }
 		.panel.open .sub { display: block; }
-		#sheetToggle { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; }
-		.sheet-grip { display: block; width: 36px; height: 4px; border-radius: 2px; margin: 0 auto 0.3rem; background: var(--bs-border-color); }
+		#sheetToggle { display: inline-flex; }
+		.sheet-grip { display: block; width: var(--sp-6); height: var(--sp-1); border-radius: var(--r-full); margin: 0 auto var(--sp-1); background: var(--border); }
 		/* Cesium's credit and the loading note clear of the sheet */
-		.cesium-viewer-bottom, .cesium-widget-credits { bottom: auto !important; top: 4px; }
-		#loading { top: 34px; }
+		.cesium-viewer-bottom, .cesium-widget-credits { bottom: auto !important; top: var(--sp-1); }
+		#loading { top: calc(var(--sp-5) + var(--sp-2)); }
 	}
 	.sheet-grip { display: none; }
 </style>
 
+
 <div id="map" role="region" aria-label="3D terrain"></div>
-<div id="loading" hidden>
-	<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+<div id="loading" role="status" hidden>
+	<span class="spinner" aria-hidden="true"></span>
 	<span class="lang lang-he">טוען את פני השטח…</span>
 	<span class="lang lang-he-Latn">Loading the terrain…</span>
 	<span class="lang lang-en">Loading the terrain…</span>
 </div>
-<div id="popup" class="popup" hidden>
-	<button type="button" class="popup-close" aria-label="Close">×</button>
+<div id="popup" class="popup floating" hidden>
+	<button type="button" class="btn btn-icon btn-sm btn-close popup-close" aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
 	<div class="popup-body"></div>
 </div>
-<div class="panel card" id="panel">
+<div class="panel floating" id="panel">
+	<div class="panel-scroll">
 	<span class="sheet-grip peek" aria-hidden="true"></span>
 	<div class="panel-head peek">
 		<h1>
@@ -128,7 +141,7 @@ title: Horizon in 3D
 			<span class="lang lang-he-Latn">← Calendar</span>
 			<span class="lang lang-en">← Calendar</span>
 		</a>
-		<button type="button" class="btn btn-sm btn-outline-secondary" id="sheetToggle" aria-expanded="false" aria-controls="panel">
+		<button type="button" class="btn btn-icon btn-sm" id="sheetToggle" aria-expanded="false" aria-controls="panel">
 			<i class="bi bi-chevron-up" aria-hidden="true"></i>
 			<span class="visually-hidden">
 				<span class="lang lang-he">עוד</span>
@@ -137,40 +150,48 @@ title: Horizon in 3D
 			</span>
 		</button>
 	</div>
-	<div class="sub text-body-secondary" id="where"></div>
+	<div class="sub" id="where"></div>
 
 	<!-- the moment: what most come for -->
 	<div class="ctl peek">
-		<input type="date" id="date" class="form-control form-control-sm" aria-label="Date">
-		<input type="time" id="time" step="60" class="form-control form-control-sm" aria-label="Time">
-		<button type="button" class="btn btn-sm btn-outline-primary" id="now">
+		<label class="field">
+			<input type="date" id="date" placeholder=" ">
+			<span class="field-label"><span class="lang lang-he">תאריך</span><span class="lang lang-he-Latn">Date</span><span class="lang lang-en">Date</span></span>
+		</label>
+		<label class="field field-time">
+			<input type="time" id="time" step="60" placeholder=" ">
+			<span class="field-label"><span class="lang lang-he">שעה</span><span class="lang lang-he-Latn">Time</span><span class="lang lang-en">Time</span></span>
+		</label>
+		<button type="button" class="btn btn-sm" id="now">
 			<span class="lang lang-he">עכשיו</span>
 			<span class="lang lang-he-Latn">Now</span>
 			<span class="lang lang-en">Now</span>
 		</button>
 	</div>
-	<div class="ctl peek">
-		<button type="button" class="btn btn-sm btn-outline-secondary" id="back10" aria-label="10 minutes earlier">−10′</button>
-		<input type="range" id="clock" class="form-range" min="0" max="1439" step="1" aria-label="Time of day">
-		<button type="button" class="btn btn-sm btn-outline-secondary" id="fwd10" aria-label="10 minutes later">+10′</button>
-		<button type="button" class="btn btn-sm btn-outline-primary" id="play" aria-label="Play" aria-pressed="false">▶</button>
+	<div class="ctl peek centered">
+		<button type="button" class="btn btn-sm" id="back10" aria-label="10 minutes earlier">−10′</button>
+		<input type="range" id="clock" min="0" max="1439" step="1" aria-label="Time of day">
+		<button type="button" class="btn btn-sm" id="fwd10" aria-label="10 minutes later">+10′</button>
+		<button type="button" class="btn btn-sm btn-icon" id="play" aria-label="Play" aria-pressed="false">▶</button>
 	</div>
 	<div class="ctl">
-		<label for="zman" id="zmanLabel" class="visually-hidden" hidden>
-			<span class="lang lang-he">זמן</span>
-			<span class="lang lang-he-Latn">Zman</span>
-			<span class="lang lang-en">Zman</span>
+		<label class="field">
+			<select id="zman" hidden data-he="קפיצה לזמן…" data-he-latn="Jump to a zman…" data-en="Jump to a zman…"></select>
+			<span class="field-label" id="zmanLabel" hidden>
+				<span class="lang lang-he">זמן</span>
+				<span class="lang lang-he-Latn">Zman</span>
+				<span class="lang lang-en">Zman</span>
+			</span>
 		</label>
-		<select id="zman" class="form-select form-select-sm" hidden data-he="קפיצה לזמן…" data-he-latn="Jump to a zman…" data-en="Jump to a zman…"></select>
 	</div>
-	<div class="ctl">
-		<div class="btn-group btn-group-sm" role="group" aria-label="Event">
-			<button type="button" class="btn btn-outline-primary" id="evSunrise">
+	<div class="ctl centered">
+		<div class="pick" role="group" aria-label="Event">
+			<button type="button" class="btn btn-sm" id="evSunrise">
 				<span class="lang lang-he">זריחה</span>
 				<span class="lang lang-he-Latn">Netz</span>
 				<span class="lang lang-en">Sunrise</span>
 			</button>
-			<button type="button" class="btn btn-outline-primary" id="evSunset">
+			<button type="button" class="btn btn-sm" id="evSunset">
 				<span class="lang lang-he">שקיעה</span>
 				<span class="lang lang-he-Latn">Sheqi'a</span>
 				<span class="lang lang-en">Sunset</span>
@@ -188,83 +209,90 @@ title: Horizon in 3D
 	<div id="err" class="err" role="alert"></div>
 
 	<!-- the view, for those who want to steer it by hand -->
-	<details id="viewDetails">
+	<details id="viewDetails" class="fold">
 		<summary>
 			<span class="lang lang-he">המבט והמפה</span>
 			<span class="lang lang-he-Latn">View and map</span>
 			<span class="lang lang-en">View and map</span>
 		</summary>
-		<div class="ctl">
-			<div class="btn-group btn-group-sm" role="group">
-				<button type="button" class="btn btn-outline-secondary" id="eyeBtn">
+		<div class="fold-body">
+		<div class="ctl centered">
+			<div class="pick" role="group" aria-label="View">
+				<button type="button" class="btn btn-sm" id="eyeBtn">
 					<span class="lang lang-he">מבט מהעין</span>
 					<span class="lang lang-he-Latn">Eye view</span>
 					<span class="lang lang-en">Eye view</span>
 				</button>
-				<button type="button" class="btn btn-outline-secondary" id="aboveBtn">
+				<button type="button" class="btn btn-sm" id="aboveBtn">
 					<span class="lang lang-he">מבט מלמעלה</span>
 					<span class="lang lang-he-Latn">From above</span>
 					<span class="lang lang-en">From above</span>
 				</button>
 			</div>
 		</div>
-		<div class="ctl">
-			<label for="az">
+		<div class="ctl centered">
+			<label for="az" class="ctl-label">
 				<span class="lang lang-he">כיוון</span>
 				<span class="lang lang-he-Latn">Facing</span>
 				<span class="lang lang-en">Facing</span>
 			</label>
-			<button type="button" class="btn btn-sm btn-outline-secondary" id="left" aria-label="Turn left">◀</button>
-			<input type="range" id="az" class="form-range" min="0" max="360" step="0.5">
-			<button type="button" class="btn btn-sm btn-outline-secondary" id="right" aria-label="Turn right">▶</button>
+			<button type="button" class="btn btn-sm btn-icon" id="left" aria-label="Turn left"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+			<input type="range" id="az" min="0" max="360" step="0.5">
+			<button type="button" class="btn btn-sm btn-icon" id="right" aria-label="Turn right"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
 			<span class="val" id="azVal"></span>
 		</div>
-		<div class="ctl">
-			<label for="tilt">
+		<div class="ctl centered">
+			<label for="tilt" class="ctl-label">
 				<span class="lang lang-he">הרמת מבט</span>
 				<span class="lang lang-he-Latn">Look up</span>
 				<span class="lang lang-en">Look up</span>
 			</label>
-			<input type="range" id="tilt" class="form-range" min="-30" max="25" step="0.25" value="1">
+			<input type="range" id="tilt" min="-30" max="25" step="0.25" value="1">
 			<span class="val" id="tiltVal"></span>
 		</div>
-		<div class="ctl">
-			<label for="fov">
+		<div class="ctl centered">
+			<label for="fov" class="ctl-label">
 				<span class="lang lang-he">עדשה</span>
 				<span class="lang lang-he-Latn">Lens</span>
 				<span class="lang lang-en">Lens</span>
 			</label>
-			<input type="range" id="fov" class="form-range" min="5" max="60" step="1" value="30">
+			<input type="range" id="fov" min="5" max="60" step="1" value="30">
 			<span class="val" id="fovVal"></span>
 		</div>
 		<div class="ctl">
-			<label for="imagery">
-				<span class="lang lang-he">רקע</span>
-				<span class="lang lang-he-Latn">Imagery</span>
-				<span class="lang lang-en">Imagery</span>
+			<label class="field">
+				<select id="imagery">
+					<option value="sat" data-he="לוויין" data-he-latn="Satellite" data-en="Satellite">Satellite</option>
+					<option value="osm" data-he="מפה" data-he-latn="Map" data-en="Map">Map</option>
+					<option value="none" data-he="תבליט בלבד" data-he-latn="Relief only" data-en="Relief only">Relief only</option>
+				</select>
+				<span class="field-label">
+					<span class="lang lang-he">רקע</span>
+					<span class="lang lang-he-Latn">Imagery</span>
+					<span class="lang lang-en">Imagery</span>
+				</span>
 			</label>
-			<select id="imagery" class="form-select form-select-sm">
-				<option value="sat" data-he="לוויין" data-he-latn="Satellite" data-en="Satellite">Satellite</option>
-				<option value="osm" data-he="מפה" data-he-latn="Map" data-en="Map">Map</option>
-				<option value="none" data-he="תבליט בלבד" data-he-latn="Relief only" data-en="Relief only">Relief only</option>
-			</select>
 		</div>
 		<div class="ctl">
-			<label for="spot" id="spotLabel" hidden>
-				<span class="lang lang-he">נקודה</span>
-				<span class="lang lang-he-Latn">Spot</span>
-				<span class="lang lang-en">Spot</span>
+			<label class="field">
+				<select id="spot" hidden></select>
+				<span class="field-label" id="spotLabel" hidden>
+					<span class="lang lang-he">נקודה</span>
+					<span class="lang lang-he-Latn">Spot</span>
+					<span class="lang lang-en">Spot</span>
+				</span>
 			</label>
-			<select id="spot" class="form-select form-select-sm" hidden></select>
+		</div>
 		</div>
 	</details>
 
-	<details>
+	<details class="fold">
 		<summary>
 			<span class="lang lang-he">מקרא ועזרה</span>
 			<span class="lang lang-he-Latn">Legend and help</span>
 			<span class="lang lang-en">Legend and help</span>
 		</summary>
+		<div class="fold-body">
 		<div class="legend">
 			<div><span class="dot" style="background: var(--marker)"></span>
 				<span class="lang lang-he">האופק שהשרת מצא (מה שמסתיר את השמש)</span>
@@ -276,7 +304,7 @@ title: Horizon in 3D
 				<span class="lang lang-he-Latn">Where the sun meets it on the date (approx.)</span>
 				<span class="lang lang-en">Where the sun meets it on the date (approx.)</span>
 			</div>
-			<div><span class="dot" style="background: #2563eb"></span>
+			<div><span class="dot" style="background: var(--you)"></span>
 				<span class="lang lang-he">היכן שאתם עומדים</span>
 				<span class="lang lang-he-Latn">Where you stand</span>
 				<span class="lang lang-en">Where you stand</span>
@@ -292,14 +320,16 @@ title: Horizon in 3D
 			<span class="lang lang-he-Latn">Drag to look around, pinch to zoom the lens, double-tap to face a spot. Tap the ground for its position, height and angle. From above: drag to move, pinch to zoom, twist or drag with two fingers to turn and tilt.</span>
 			<span class="lang lang-en">Drag to look around, pinch to zoom the lens, double-tap to face a spot. Tap the ground for its position, height and angle. From above: drag to move, pinch to zoom, twist or drag with two fingers to turn and tilt.</span>
 		</div>
+		</div>
 	</details>
 
-	<details>
+	<details class="fold">
 		<summary>
 			<span class="lang lang-he">נתונים</span>
 			<span class="lang lang-he-Latn">Data</span>
 			<span class="lang lang-en">Data</span>
 		</summary>
+		<div class="fold-body">
 		<div class="note" id="tileStats"></div>
 		<div class="note">
 			<span class="lang lang-he">פני השטח: אותם נתוני גובה שמהם מחושב אופק הנץ הנראה (מודלים של פני הקרקע החשופה: SRTM, ‏FABDEM ומיפוי לאומי היכן שנטען); היכן שאין לשרת נתונים — אריחי הגובה של AWS. הגבהים הם של הקרקע עצמה: בניינים ועצים אינם בהם.</span>
@@ -311,7 +341,9 @@ title: Horizon in 3D
 			<span class="lang lang-he-Latn">The sky: worked out physically from that day's air (haze, humidity, ozone), the Moon and the light pollution.</span>
 			<span class="lang lang-en">The sky: worked out physically from that day's air (haze, humidity, ozone), the Moon and the light pollution.</span>
 		</div>
+		</div>
 	</details>
+	</div>
 </div>
 
 <!--
@@ -381,12 +413,12 @@ title: Horizon in 3D
 		<span class="lang lang-he-Latn">Angle: <bdi data-v="angle"></bdi>° (<span data-part="cal">the calendar's air</span><span data-part="std">standard air</span>)</span>
 		<span class="lang lang-en">Angle: <bdi data-v="angle"></bdi>° (<span data-part="cal">the calendar's air</span><span data-part="std">standard air</span>)</span>
 	</div>
-	<button type="button" class="btn btn-sm btn-outline-primary" data-action="look">
+	<button type="button" class="btn btn-sm" data-action="look">
 		<span class="lang lang-he">הסתכלו לכאן</span>
 		<span class="lang lang-he-Latn">Look here</span>
 		<span class="lang lang-en">Look here</span>
 	</button>
-	<button type="button" class="btn btn-sm btn-outline-primary" data-action="stand">
+	<button type="button" class="btn btn-sm" data-action="stand">
 		<span class="lang lang-he">עמדו כאן</span>
 		<span class="lang lang-he-Latn">Stand here</span>
 		<span class="lang lang-en">Stand here</span>

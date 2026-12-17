@@ -1,31 +1,32 @@
 ---
 title: Offline
 permalink: /offline
+layout: site
 ---
 <!-- Shown by the service worker (sw.js) when a page that was never stored is opened without a connection.
      Stored when the worker installs, with everything it loads, so it always works offline. The layout's
      sidebar lists the saved places, whose calendars all work offline. -->
-<section class="text-center px-3" style="padding-top: 12vh;">
-	<i class="bi bi-wifi-off d-block mb-3" style="font-size: 3.5rem; opacity: .6;" aria-hidden="true"></i>
-	<h3 class="fw-bold mb-3">
+<section class="text-center" style="padding-top: 12vh;">
+	<i class="bi bi-wifi-off text-muted" style="display: block; margin-bottom: var(--sp-4); font-size: calc(2 * var(--fs-3xl));" aria-hidden="true"></i>
+	<h1 class="fw-bold" style="font-size: var(--fs-xl); margin-bottom: var(--sp-4);">
 		<span class="lang lang-he">אין חיבור לאינטרנט</span>
 		<span class="lang lang-he-Latn">You're offline</span>
 		<span class="lang lang-en">You're offline</span>
-	</h3>
-	<p class="mb-4 mx-auto" style="max-width: 34rem;">
+	</h1>
+	<p style="max-width: calc(1.55 * var(--column)); margin: 0 auto var(--sp-5);">
 		<span class="lang lang-he">הדף הזה עדיין לא נשמר לשימוש ללא חיבור. לוח הזמנים, וכל המקומות השמורים שלך, זמינים גם בלי חיבור.</span>
 		<span class="lang lang-he-Latn">This page hasn't been saved for offline use yet. The Zemanim calendar, and all your saved places, work without a connection.</span>
 		<span class="lang lang-en">This page hasn't been saved for offline use yet. The Zemanim calendar, and all your saved places, work without a connection.</span>
 	</p>
-	<div class="d-flex flex-wrap gap-2 justify-content-center">
-		<a class="btn btn-primary" data-mdb-ripple-init id="offlineCalendar" href="/calendar">
-			<i class="bi bi-calendar3 me-1" aria-hidden="true"></i>
+	<div class="flex-wrap justify-content-center" style="display: flex; gap: var(--sp-2);">
+		<a class="btn btn-primary" id="offlineCalendar" href="/calendar">
+			<i class="bi bi-calendar3" aria-hidden="true"></i>
 			<span class="lang lang-he">ללוח הזמנים</span>
 			<span class="lang lang-he-Latn">Open the calendar</span>
 			<span class="lang lang-en">Open the calendar</span>
 		</a>
-		<button type="button" class="btn btn-outline-primary" data-mdb-ripple-init onclick="window.location.reload()">
-			<i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+		<button type="button" class="btn" onclick="window.location.reload()">
+			<i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
 			<span class="lang lang-he">נסה שוב</span>
 			<span class="lang lang-he-Latn">Try again</span>
 			<span class="lang lang-en">Try again</span>
