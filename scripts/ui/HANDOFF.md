@@ -426,7 +426,7 @@ Watch for:
 `pnpm build:ui` after any change in `scripts/ui/`; commit its two outputs. `.btn-flat` (with its ripple) is for Hazon
 Yosef only; the rest of the site uses the glass buttons. Markup examples are in `pages/ui-sample.html`
 and in the comments of `css/` and `js/`. Behaviour comes from attributes: `data-dialog="#id"`, `data-close`,
-`data-static`, `data-tab="#pane"`, `data-menu="#id"`, `data-tip`, `data-collapse="#id"`, `data-go`, `data-reveal`,
+`data-static`, `data-tab="#pane"`, `data-menu="#id"`, `data-popover="#id"`, `data-tip`, `data-collapse="#id"`, `data-go`, `data-reveal`,
 `data-no-reveal`. `ui.js` exports `openDialog, closeDialog, closeMenu, Suggest, toast, watchSections, setUpTabs, showTab`.
 `data-theme="light|dark"` on the root overrides the device.
 
