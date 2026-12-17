@@ -1,0 +1,138 @@
+{% comment %} The calendar's export dialog (pages/calendar.html; script: features/export.js) {% endcomment %}
+<div class="dialog" id="exportModal" role="dialog" aria-modal="true" aria-labelledby="exportModalLabel" hidden>
+	<div class="dialog-box">
+			<div class="dialog-head">
+				<h2 class="dialog-title" id="exportModalLabel">Export Field</h2>
+				<button type="button" class="btn btn-close" data-close aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+			</div>
+			<div class="dialog-body">
+				<div class="export-block" id="export-range">
+					<div class="fw-bold">
+						<span class="lang lang-he">טווח תאריכים</span>
+						<span class="lang lang-he-Latn">Date range</span>
+						<span class="lang lang-en">Date range</span>
+					</div>
+					<div class="field-row export-dates">
+						<label class="field">
+							<input type="text" readonly id="exportrange-start" autocomplete="off" placeholder=" ">
+							<span class="field-label"><span class="lang lang-he">התחלה</span>
+								<span class="lang lang-he-Latn">Start</span>
+								<span class="lang lang-en">Start</span></span>
+						</label>
+						<label class="field">
+							<input type="text" readonly id="exportrange-end" autocomplete="off" placeholder=" ">
+							<span class="field-label"><span class="lang lang-he">סיום</span>
+								<span class="lang lang-he-Latn">End</span>
+								<span class="lang lang-en">End</span></span>
+						</label>
+					</div>
+					<div class="export-presets" id="exportrange-presets">
+						<button type="button" class="btn btn-sm" data-exportrange-preset="hebrew">
+							<span class="lang lang-he">שנה עברית</span>
+							<span class="lang lang-he-Latn">Jewish year</span>
+							<span class="lang lang-en">Jewish year</span>
+						</button>
+						<button type="button" class="btn btn-sm" data-exportrange-preset="gregorian">
+							<span class="lang lang-he">שנה לועזית</span>
+							<span class="lang lang-he-Latn">Gregorian year</span>
+							<span class="lang lang-en">Gregorian year</span>
+						</button>
+					</div>
+					<p class="small text-muted" id="export-data-note"></p>
+				</div>
+				<div class="export-block" id="export-progress">
+					<div class="progress d-none" id="export-progress-wrap" role="progressbar" aria-label="Export progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+						<div class="progress-bar" id="export-progress-bar" style="width: 0%"></div>
+					</div>
+					<div class="small" id="export-status" aria-live="polite"></div>
+				</div>
+				<div class="tabs export-tabs" id="exportTabs" role="tablist" aria-label="What to export">
+					<button id="export-zmanim-tab" data-tab="#export-zmanim-tab-pane" type="button" role="tab" aria-selected="true">Zemanim Selection</button>
+					<button id="export-limudim-tab" data-tab="#export-limudim-tab-pane" type="button" role="tab" aria-selected="false">Limudim Selection</button>
+					<button id="export-holidays-tab" data-tab="#export-holidays-tab-pane" type="button" role="tab" aria-selected="false">Holiday Selection (ICS only)</button>
+				</div>
+				<div class="export-panes">
+					<div id="export-zmanim-tab-pane" role="tabpanel" aria-labelledby="export-zmanim-tab" tabindex="0">
+						{% for item in site.data.zmanim %}
+							{% if item.shitot %}
+							{% for indZman in item.shitot %}
+							<label class="check"><input type="checkbox" id="exportzmanid-{{ item.id }}-{{ indZman.id }}" checked><span><span class="lang lang-he">{{ item.names.he }} - {{ indZman.names.he }}</span>
+									<span class="lang lang-he-Latn">{{ item.names.he-Latn }} - {{ indZman.names.he-Latn }}</span>
+									<span class="lang lang-en">{{ item.names.en }} - {{ indZman.names.en }}</span></span></label>
+							{% endfor %}
+							{% else %}
+							<label class="check"><input type="checkbox" id="exportzmanid-{{ item.id }}" checked><span><span class="lang lang-he">{{ item.names.he }}</span>
+									<span class="lang lang-he-Latn">{{ item.names.he-Latn }}</span>
+									<span class="lang lang-en">{{ item.names.en }}</span></span></label>
+							{% endif %}
+						{% endfor %}
+					</div>
+					<div id="export-limudim-tab-pane" role="tabpanel" aria-labelledby="export-limudim-tab" hidden tabindex="0">
+						{% for item in site.data.learning.weekday %}
+						<label class="check"><input type="checkbox" id="exportlimudid-{{ item.limud }}" checked><span><span class="lang lang-he">{{ item.text.he.full }}</span>
+								<span class="lang lang-he-Latn">{{ item.text.he-Latn.full }}</span>
+								<span class="lang lang-en">{{ item.text.en.full }}</span></span></label>
+						{% endfor %}
+					</div>
+					<div hidden id="export-holidays-tab-pane" role="tabpanel" aria-labelledby="export-holidays-tab" tabindex="0">
+						<label class="check"><input type="checkbox" id="exporteventid-zmanim" checked><span><span class="lang lang-he">הזמנים והלימוד היומיים</span>
+								<span class="lang lang-he-Latn">Daily zemanim and learning</span>
+								<span class="lang lang-en">Daily zemanim and learning</span></span></label>
+						<label class="check"><input type="checkbox" id="exporteventid-hiloulot" checked><span><span class="lang lang-he">הלולות יומי</span>
+								<span class="lang lang-he-Latn">Daily Hiloulot</span>
+								<span class="lang lang-en">Daily Hiloulot</span></span></label>
+						<label class="check"><input type="checkbox" id="exporteventid-levana" checked><span><span class="lang lang-he">קידוש לבנה</span>
+								<span class="lang lang-he-Latn">Kiddush Levana</span>
+								<span class="lang lang-en">Kiddush Levana</span></span></label>
+						<label class="check"><input type="checkbox" id="exporteventid-omer" checked><span><span class="lang lang-he">ספירת העומר</span>
+								<span class="lang lang-he-Latn">Sefirath Ha'Omer</span>
+								<span class="lang lang-en">Sefirath Ha'Omer</span></span></label>
+						<label class="check"><input type="checkbox" id="exporteventid-shabbat" checked><span><span class="lang lang-he">שבת</span>
+								<span class="lang lang-he-Latn">Shabbat</span>
+								<span class="lang lang-en">Shabbat</span></span></label>
+						<label class="check"><input type="checkbox" id="exporteventid-yomtov" checked><span><span class="lang lang-he">יום טוב (כולל ערב פסח ועירוב תבשילין)</span>
+								<span class="lang lang-he-Latn">Yom Tov (with Erev Pesaḥ and Eruv Tavshilin)</span>
+								<span class="lang lang-en">Yom Tov (with Erev Passover and Eruv Tavshilin)</span></span></label>
+						<label class="check"><input type="checkbox" id="exporteventid-holhamoed" checked><span><span class="lang lang-he">חול המועד</span>
+								<span class="lang lang-he-Latn">Ḥol HaMoedh</span>
+								<span class="lang lang-en">Intermediate days of Passover and Sukkoth</span></span></label>
+						<label class="check"><input type="checkbox" id="exporteventid-hanukka" checked><span><span class="lang lang-he">חנוכה</span>
+								<span class="lang lang-he-Latn">Ḥanuka</span>
+								<span class="lang lang-en">Ḥanuka</span></span></label>
+						<label class="check"><input type="checkbox" id="exporteventid-purim" checked><span><span class="lang lang-he">פורים, שושן פורים ופורים משולש</span>
+								<span class="lang lang-he-Latn">Purim, Shushan Purim and Purim Meshulash</span>
+								<span class="lang lang-en">Purim, Shushan Purim and Purim Meshulash</span></span></label>
+						<label class="check"><input type="checkbox" id="exporteventid-minor" checked><span><span class="lang lang-he">ימים מיוחדים (פסח שני, ל"ג בעומר, ט"ו באב, ט"ו בשבט, פורים קטן)</span>
+								<span class="lang lang-he-Latn">Minor holidays (Pesaḥ Sheni, Lag Ba'Omer, Tu Be'av, Tu Bishvath, Purim Katan)</span>
+								<span class="lang lang-en">Minor holidays (Pesaḥ Sheni, Lag Ba'Omer, Tu Be'av, Tu Bishvath, Purim Katan)</span></span></label>
+						<label class="check"><input type="checkbox" id="exporteventid-roshchodesh" checked><span><span class="lang lang-he">ראש חודש</span>
+								<span class="lang lang-he-Latn">Rosh Ḥodesh</span>
+								<span class="lang lang-en">Rosh Ḥodesh</span></span></label>
+						<label class="check"><input type="checkbox" id="exporteventid-fasts" checked><span><span class="lang lang-he">תעניות ויום כיפור</span>
+								<span class="lang lang-he-Latn">Fasts and Yom Kippur</span>
+								<span class="lang lang-en">Fasts and Yom Kippur</span></span></label>
+						<label class="check"><input type="checkbox" id="exporteventid-tekufot" checked><span><span class="lang lang-he">תקופות</span>
+								<span class="lang lang-he-Latn">Tekufoth</span>
+								<span class="lang lang-en">Seasons (Tekufoth)</span></span></label>
+						<label class="check"><input type="checkbox" id="exporteventid-birkathachama" checked><span><span class="lang lang-he">ברכת החמה</span>
+								<span class="lang lang-he-Latn">Birkath Haḥama</span>
+								<span class="lang lang-en">Blessing of the Sun</span></span></label>
+					</div>
+				</div>
+			</div>
+			<div class="dialog-foot">
+				<button type="button" class="btn btn-primary" id="downloadModalBtn">
+					<i class="bi bi-calendar2-week" aria-hidden="true"></i>
+					<span class="lang lang-en">Format as Digital Calendar</span>
+					<span class="lang lang-he-Latn">Format as Digital Calendar</span>
+					<span class="lang lang-he">הורד לוח שנה דיגיטלי</span>
+				</button>
+				<button type="button" class="btn btn-primary" id="spreadSheetBtn">
+					<img src="/assets/images/download_spread.svg" alt="" class="export-icon">
+					<span class="lang lang-en">Format as spreadsheet</span>
+					<span class="lang lang-he-Latn">Format as spreadsheet</span>
+					<span class="lang lang-he">Format as spreadsheet</span>
+				</button>
+			</div>
+	</div>
+</div>

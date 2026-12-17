@@ -1,0 +1,173 @@
+{% comment %} The calendar's notifications dialog (pages/calendar.html; script: features/notificationsModal.js) {% endcomment %}
+<div class="dialog" id="notificationsModal" role="dialog" aria-modal="true" aria-labelledby="notificationsModalLabel" hidden>
+<div class="dialog-box dialog-l">
+<div class="dialog-head">
+    <h2 class="dialog-title" id="notificationsModalLabel">
+        <i class="bi bi-bell" aria-hidden="true"></i>
+        <span class="lang lang-he">התראות עבור</span>
+        <span class="lang lang-he-Latn">Notifications for</span>
+        <span class="lang lang-en">Notifications for</span>
+        <span data-notif-place-name></span>
+    </h2>
+    <button type="button" class="btn btn-close" data-close aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+</div>
+<div class="dialog-body" id="zmanNotificationSettings" data-subscribed="false">
+    <div class="alert notif-status" role="status" data-notif-status>
+        <div class="flex-fill">
+            <span data-notif-state="default">
+                <span class="lang lang-he">ההתראות עדיין לא אושרו בדפדפן זה.</span>
+                <span class="lang lang-he-Latn">Notifications haven't been allowed in this browser yet.</span>
+                <span class="lang lang-en">Notifications haven't been allowed in this browser yet.</span>
+            </span>
+            <span data-notif-state="granted">
+                <span class="lang lang-he">ההתראות מאושרות.</span>
+                <span class="lang lang-he-Latn">Notifications are allowed.</span>
+                <span class="lang lang-en">Notifications are allowed.</span>
+            </span>
+            <span data-notif-state="denied">
+                <span class="lang lang-he">ההתראות חסומות לאתר זה. אפשרו אותן בהגדרות האתר בדפדפן (סמל המנעול ליד הכתובת), ואז רעננו את הדף.</span>
+                <span class="lang lang-he-Latn">Notifications are blocked for this site. Allow them in the browser's site settings (the lock icon by the address), then reload the page.</span>
+                <span class="lang lang-en">Notifications are blocked for this site. Allow them in the browser's site settings (the lock icon by the address), then reload the page.</span>
+            </span>
+            <span data-notif-state="unsupported">
+                <span class="lang lang-he">דפדפן זה אינו תומך בהתראות. באייפון ובאייפד, הוסיפו את האתר למסך הבית ופתחו אותו משם.</span>
+                <span class="lang lang-he-Latn">This browser doesn't support notifications. On iPhone and iPad, add the site to your Home Screen and open it from there.</span>
+                <span class="lang lang-en">This browser doesn't support notifications. On iPhone and iPad, add the site to your Home Screen and open it from there.</span>
+            </span>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" data-notif-allow>
+            <i class="bi bi-bell" aria-hidden="true"></i>
+            <span class="lang lang-he">אפשר התראות</span>
+            <span class="lang lang-he-Latn">Allow notifications</span>
+            <span class="lang lang-en">Allow notifications</span>
+        </button>
+        <button type="button" class="btn btn-sm" data-notif-test>
+            <span class="lang lang-he">שלח התראת ניסיון</span>
+            <span class="lang lang-he-Latn">Send a test notification</span>
+            <span class="lang lang-en">Send a test notification</span>
+        </button>
+    </div>
+
+
+    <div class="card notif-place">
+        <label class="check"><input class="switch" role="switch" type="checkbox" id="notif-place" data-place-toggle><span><span class="lang lang-he">שלחו לי התראות עבור <span data-notif-place-name></span></span>
+                <span class="lang lang-he-Latn">Notify me for <span data-notif-place-name></span></span>
+                <span class="lang lang-en">Notify me for <span data-notif-place-name></span></span></span></label>
+        <p class="field-hint" data-delivery="push">
+            <span class="lang lang-he">ההתראות מגיעות גם כשהאתר סגור: שרת ההתראות של זמני יוסף שולח אותן. לשם כך הוא שומר את המקום, את הבחירות שלו ואת ההגדרות שמשפיעות על הזמנים שלו – ולא דבר מעבר לכך. כיבוי ההתראות של המקום מוחק אותם.</span>
+            <span class="lang lang-he-Latn">Notifications arrive even when the site is closed: Zemaneh Yosef's notification server sends them. For that it keeps the place, its choices and the settings that change its Zemanim, and nothing else. Turning off the place's notifications deletes them.</span>
+            <span class="lang lang-en">Notifications arrive even when the site is closed: Zemaneh Yosef's notification server sends them. For that it keeps the place, its choices and the settings that change its times, and nothing else. Turning off the place's notifications deletes them.</span>
+        </p>
+        <p class="field-hint d-none" data-delivery="local">
+            <span class="lang lang-he">בדפדפן זה ההתראות נשלחות רק כשלוח הזמנים של המקום פתוח. (באייפון ובאייפד: הוסיפו את האתר למסך הבית כדי לקבל אותן גם כשהוא סגור.)</span>
+            <span class="lang lang-he-Latn">In this browser, notifications are only sent while this place's calendar is open. (On iPhone and iPad, add the site to your Home Screen to get them when it's closed too.)</span>
+            <span class="lang lang-en">In this browser, notifications are only sent while this place's calendar is open. (On iPhone and iPad, add the site to your Home Screen to get them when it's closed too.)</span>
+        </p>
+        <div class="small notif-sync" role="status">
+            <span class="d-none" data-push-state="syncing">
+                <span class="spinner" aria-hidden="true"></span>
+                <span class="lang lang-he">מתעדכן מול שרת ההתראות…</span>
+                <span class="lang lang-he-Latn">Updating the notification server…</span>
+                <span class="lang lang-en">Updating the notification server…</span>
+            </span>
+            <span class="d-none" data-push-state="synced">
+                <i class="bi bi-check-circle notif-ok" aria-hidden="true"></i>
+                <span class="lang lang-he">מעודכן בשרת ההתראות.</span>
+                <span class="lang lang-he-Latn">Up to date on the notification server.</span>
+                <span class="lang lang-en">Up to date on the notification server.</span>
+            </span>
+            <span class="d-none" data-push-state="error">
+                <i class="bi bi-exclamation-triangle notif-warn" aria-hidden="true"></i>
+                <span class="lang lang-he">לא ניתן היה לעדכן את שרת ההתראות (ההתראות עדיין יישלחו כשהלוח פתוח):</span>
+                <span class="lang lang-he-Latn">Couldn't update the notification server (notifications are still sent while the calendar is open):</span>
+                <span class="lang lang-en">Couldn't update the notification server (notifications are still sent while the calendar is open):</span>
+                <span data-push-error dir="ltr"></span>
+            </span>
+            <span class="d-none" data-push-state="full">
+                <i class="bi bi-exclamation-triangle notif-warn" aria-hidden="true"></i>
+                <span class="lang lang-he">אפשר לקבל התראות לעד 10 מקומות. כבו התראות של מקום אחר קודם.</span>
+                <span class="lang lang-he-Latn">You can get notifications for up to 10 places. Turn off another one first.</span>
+                <span class="lang lang-en">You can get notifications for up to 10 places. Turn off another one first.</span>
+            </span>
+        </div>
+    </div>
+
+    <div class="notif-others d-none" data-other-places>
+        <h3>
+            <span class="lang lang-he">מקומות נוספים עם התראות</span>
+            <span class="lang lang-he-Latn">Your other places with notifications</span>
+            <span class="lang lang-en">Your other places with notifications</span>
+        </h3>
+        <ul class="list card card-flush" data-other-places-list></ul>
+        <template data-other-place-template>
+            <li class="notif-other">
+                <a class="flex-fill" data-place-link><i class="bi bi-geo-alt" aria-hidden="true"></i> <span data-place-name></span></a>
+                <span class="small text-muted" data-place-count></span>
+                <button type="button" class="btn btn-sm btn-danger" data-place-remove>
+                    <span class="lang lang-he">כבה התראות</span>
+                    <span class="lang lang-he-Latn">Turn off</span>
+                    <span class="lang lang-en">Turn off</span>
+                </button>
+            </li>
+        </template>
+    </div>
+
+    <div data-notif-choices>
+        <ul class="list notif-list">
+        <li class="notif-head small text-muted fw-bold" aria-hidden="true">
+            <span class="flex-fill">
+                <span class="lang lang-he">זמן</span>
+                <span class="lang lang-he-Latn">Zeman</span>
+                <span class="lang lang-en">Time</span>
+            </span>
+            <span class="notif-col-switch">
+                <span class="lang lang-he">התראה</span>
+                <span class="lang lang-he-Latn">Notify</span>
+                <span class="lang lang-en">Notify</span>
+            </span>
+            <span class="notif-col-minutes">
+                <span class="lang lang-he">כמה זמן לפני</span>
+                <span class="lang lang-he-Latn">How long before</span>
+                <span class="lang lang-en">How long before</span>
+            </span>
+        </li>
+        {% for item in site.data.zmanim %}
+        {% if item.shitot %}{% assign notifRows = item.shitot %}{% else %}{% assign notifRows = "single" | split: "," %}{% endif %}
+        {% for shita in notifRows %}
+        {% if item.shitot %}{% capture notifKey %}{{ item.id }}-{{ shita.id }}{% endcapture %}{% else %}{% assign notifKey = item.id %}{% endif %}
+        <li class="notif-row" data-notif-key="{{ notifKey }}">
+            <label class="notif-label" for="notif-enabled-{{ notifKey }}">
+                {% if item.shitot %}
+                <span class="lang lang-he">{{ item.names.he }} - {{ shita.names.he }}</span>
+                <span class="lang lang-he-Latn">{{ item.names.he-Latn }} - {{ shita.names.he-Latn }}</span>
+                <span class="lang lang-en">{{ item.names.en }} - {{ shita.names.en }}</span>
+                {% else %}
+                <span class="lang lang-he">{{ item.names.he }}</span>
+                <span class="lang lang-he-Latn">{{ item.names.he-Latn }}</span>
+                <span class="lang lang-en">{{ item.names.en }}</span>
+                {% endif %}
+            </label>
+            <span class="check notif-col-switch">
+                <input class="switch" type="checkbox" role="switch" id="notif-enabled-{{ notifKey }}" data-notif-enabled>
+            </span>
+            <span class="notif-col-minutes notif-minutes">
+                <input type="number" class="input" min="0" max="1440" step="1" inputmode="numeric" id="notif-minutes-{{ notifKey }}" data-notif-minutes aria-describedby="notif-minutes-unit-{{ notifKey }}">
+                <span class="small text-muted" id="notif-minutes-unit-{{ notifKey }}">
+                    <span class="lang lang-he">דקות לפני</span>
+                    <span class="lang lang-he-Latn">min. before</span>
+                    <span class="lang lang-en">min. before</span>
+                </span>
+            </span>
+        </li>
+        {% endfor %}
+        {% endfor %}
+    </ul>
+    <p class="field-hint">
+        <span class="lang lang-he">0 = בזמן עצמו. זמנים שאינם חלים ביום מסוים (כמו הדלקת נרות או זמני חמץ) שולחים התראה רק בימים שבהם הם מופיעים בלוח.</span>
+        <span class="lang lang-he-Latn">0 = at the Zeman itself. Zemanim that only apply on some days (like candle lighting or the Ḥametz times) only notify on the days they appear on the calendar.</span>
+        <span class="lang lang-en">0 = at the time itself. Times that only apply on some days (like candle lighting or the Ḥametz times) only notify on the days they appear on the calendar.</span>
+    </p>
+    </div>
+</div>
+</div>
+</div>

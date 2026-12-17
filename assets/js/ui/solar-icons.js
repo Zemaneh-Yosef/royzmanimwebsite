@@ -125,7 +125,7 @@ export function renderSolarIcons(timeSlot, event, solar) {
 	if (content) {
 		if (!note) {
 			note = document.createElement("p");
-			note.className = "solarNote small text-body-secondary";
+			note.className = "solarNote small text-muted";
 			content.prepend(note);
 		}
 		const airLine = document.createElement("span");
@@ -139,8 +139,7 @@ export function renderSolarIcons(timeSlot, event, solar) {
 
 		const details = document.createElement("a");
 		details.href = "#";
-		details.setAttribute("data-bs-toggle", "modal");
-		details.setAttribute("data-bs-target", "#locationModal");
+		details.setAttribute("data-dialog", "#locationModal");
 		details.append(tri({ he: "פרטים נוספים", "he-Latn": "More details" }));
 
 		const kindLine = document.createElement("span");

@@ -1,6 +1,6 @@
 // @ts-check
 
-// The wide sidebar (settings/docLoad.js), on before the sidebar is drawn
+// The wide sidebar (settings/siteLoad.js), on before the sidebar is drawn
 try {
     if (localStorage.getItem("sidebarWide") === "true")
         document.documentElement.classList.add("sidebar-wide");
@@ -10,15 +10,9 @@ try {
 if (typeof BigInt !== "function" || !("noModule" in HTMLScriptElement.prototype) || !("Intl" in window) || typeof Intl.supportedValuesOf !== "function" || !Intl.supportedValuesOf('calendar').includes('hebrew')) {
     var modal = document.getElementById("unsupportedModal");
     if (modal) {
-        modal.classList.add("show");
-        modal.style.display = "block";
-
-        document.body.classList.add("modal-open");
-        document.body.style.overflow = "hidden";
-
-        var backdrop = document.createElement("div");
-        backdrop.classList.add("modal-backdrop", "fade", "show");
-        document.body.appendChild(backdrop)
+        // _includes/dialogs/not-supported.html: its look needs only the library's stylesheet
+        modal.hidden = false;
+        document.documentElement.classList.add("has-dialog");
     }
 } else {
     var queryString = window.location.search;
@@ -55,53 +49,17 @@ if (typeof BigInt !== "function" || !("noModule" in HTMLScriptElement.prototype)
                 document.body.classList.remove("lang-en", "lang-he-Latn");
                 document.body.classList.add("lang-he");
 
-                var bsCSSLink = document.getElementById("bs");
-                if (bsCSSLink && bsCSSLink.getAttribute("href") !== "/assets/libraries/bootstrap/css/bootstrap.rtl.min.css")
-                    bsCSSLink.setAttribute("href", "/assets/libraries/bootstrap/css/bootstrap.rtl.min.css")
-
-                var mdbCSSLink = document.getElementById("mdb");
-                if (mdbCSSLink && mdbCSSLink.getAttribute("href") !== "/assets/libraries/mdbootstrap/out-rtl.css")
-                    mdbCSSLink.setAttribute("href", "/assets/libraries/mdbootstrap/out-rtl.css")
-
-                var bsrCSSLink = document.getElementById("bsr");
-                if (bsrCSSLink && bsrCSSLink.getAttribute("href") !== "/assets/libraries/bootstrap/css/bootstrap-reboot.rtl.min.css")
-                    bsrCSSLink.setAttribute("href", "/assets/libraries/bootstrap/css/bootstrap-reboot.rtl.min.css")
-
                 document.body.dir = "rtl";
                 break;
             } case 'he-Latn': {
                 document.body.classList.remove("lang-he", "lang-en");
                 document.body.classList.add("lang-he-Latn");
 
-                var bsCSSLink = document.getElementById("bs");
-                if (bsCSSLink && bsCSSLink.getAttribute("href") !== "/assets/libraries/bootstrap/css/bootstrap.min.css")
-                    bsCSSLink.setAttribute("href", "/assets/libraries/bootstrap/css/bootstrap.min.css")
-
-                var mdbCSSLink = document.getElementById("mdb");
-                if (mdbCSSLink && mdbCSSLink.getAttribute("href") !== "/assets/libraries/mdbootstrap/out.css")
-                    mdbCSSLink.setAttribute("href", "/assets/libraries/mdbootstrap/out.css")
-
-                var bsrCSSLink = document.getElementById("bsr");
-                if (bsrCSSLink && bsrCSSLink.getAttribute("href") !== "/assets/libraries/bootstrap/css/bootstrap-reboot.min.css")
-                    bsrCSSLink.setAttribute("href", "/assets/libraries/bootstrap/css/bootstrap-reboot.min.css")
-
                 document.body.dir = "ltr"
                 break;
             } case 'en': {
                 document.body.classList.remove("lang-he", "lang-he-Latn");
                 document.body.classList.add("lang-en");
-
-                var bsCSSLink = document.getElementById("bs");
-                if (bsCSSLink && bsCSSLink.getAttribute("href") !== "/assets/libraries/bootstrap/css/bootstrap.min.css")
-                    bsCSSLink.setAttribute("href", "/assets/libraries/bootstrap/css/bootstrap.min.css")
-
-                var mdbCSSLink = document.getElementById("mdb");
-                if (mdbCSSLink && mdbCSSLink.getAttribute("href") !== "/assets/libraries/mdbootstrap/out.css")
-                    mdbCSSLink.setAttribute("href", "/assets/libraries/mdbootstrap/out.css")
-
-                var bsrCSSLink = document.getElementById("bsr");
-                if (bsrCSSLink && bsrCSSLink.getAttribute("href") !== "/assets/libraries/bootstrap/css/bootstrap-reboot.min.css")
-                    bsrCSSLink.setAttribute("href", "/assets/libraries/bootstrap/css/bootstrap-reboot.min.css")
 
                 document.body.dir = "ltr"
                 break;

@@ -1,0 +1,15 @@
+/* The location search (_includes/location-find/search.html): the home page and Hazon Yosef, on the site's UI library */
+.search-row { display: flex; align-items: flex-end; gap: var(--sp-2); }
+.search-row > .field { flex: 1 1 auto; }
+.search-row > .field > input { min-height: calc(1.25 * var(--tap)); font-size: var(--fs-l); }
+.search-icons { height: calc(1.25 * var(--tap)); }
+.search-icons > #searchIcon { pointer-events: auto; cursor: pointer; } /* a tap searches, as Enter does */
+#Main.is-warning { border-color: var(--warn-text); }
+#Main.is-warning ~ .field-label, .search-warn { color: var(--warn-text); }
+.search-gps-wide { display: none; height: calc(1.25 * var(--tap)); width: calc(1.25 * var(--tap)); }
+@media (min-width: 60em) {
+	.search-gps-wide { display: inline-flex; }
+	.search-gps-narrow { display: none; }
+}
+#leafletMap { aspect-ratio: 16 / 9; margin-bottom: var(--sp-2); border-radius: var(--r-l); overflow: hidden; }
+.search-manual { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(.6 * var(--column))), 1fr)); grid-gap: var(--sp-2); gap: var(--sp-2); }

@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * shaah-zmanit-modal.js — the GR"A seasonal-hour modal (_includes/modals/shaahZmanit.html), opened from the
+ * shaah-zmanit-modal.js — the GR"A seasonal-hour modal (_includes/dialogs/calendar-seasonal-hour.html), opened from the
  * (i) in the Seasonal Hour card. For the selected date it fills in the sunrise, sunset and seasonal hour
  *   - at sea level,
  *   - at the location's elevation (over a sea-level horizon),
@@ -86,8 +86,9 @@ export default class ShaahZmanitModal {
 		this.pendingSunset = null;
 		if (!this.root)
 			return;
-		this.root.addEventListener("show.bs.modal", () => { this.open = true; this.render(); });
-		this.root.addEventListener("hidden.bs.modal", () => { this.open = false; });
+		// the dialog's events (scripts/ui) bubble: check they are its own
+		this.root.addEventListener("ui:show", (event) => { if (event.target === this.root) { this.open = true; this.render(); } });
+		this.root.addEventListener("ui:hidden", (event) => { if (event.target === this.root) this.open = false; });
 	}
 
 	/** Re-render while open: the calendar calls this whenever it re-renders (new date, data, settings). */
@@ -218,18 +219,18 @@ export default class ShaahZmanitModal {
 	table(inUse, rows) {
 		const tbody = el("tbody");
 		for (const [label, value] of rows)
-			tbody.append(el("tr", undefined, el("th", "fw-normal pe-3", tri(withEn(label))), el("td", "text-end text-nowrap", value)));
-		const table = el("table", "table table-sm mb-0", tbody);
+			tbody.append(el("tr", undefined, el("th", "sz-label", tri(withEn(label))), el("td", "sz-value", value)));
+		const table = el("table", "sz-table", tbody);
 		table.style.width = "100%";
 		table.style.maxWidth = "26rem";
 		return inUse
-			? el("div", undefined, el("span", "badge text-bg-primary mb-1", tri(withEn(LABELS.inUse))), table)
+			? el("div", undefined, el("span", "badge sz-in-use", tri(withEn(LABELS.inUse))), table)
 			: table;
 	}
 
 	/** @param {Tri} reason */
 	unavailable(reason) {
-		return el("p", "text-body-secondary fst-italic mb-0", tri(withEn(reason)));
+		return el("p", "sz-none", tri(withEn(reason)));
 	}
 
 	/**
@@ -243,7 +244,7 @@ export default class ShaahZmanitModal {
 	visibleTable(zc, visible, estimate, sunsetPending, time, hour) {
 		const calculating = () => tri(withEn(LABELS.calculating));
 		const sunrise = estimate
-			? el("span", undefined, time(visible.sunrise), el("span", "text-body-secondary", " (", tri(withEn(LABELS.estimate)), ")"))
+			? el("span", undefined, time(visible.sunrise), el("span", "text-muted", " (", tri(withEn(LABELS.estimate)), ")"))
 			: time(visible.sunrise);
 
 		/** @type {[Tri, Node][]} */
@@ -260,7 +261,7 @@ export default class ShaahZmanitModal {
 			const middle = Temporal.Instant.fromEpochMilliseconds(Math.round(midMs)).toZonedDateTimeISO(hatzoth.timeZoneId);
 			const diffS = Math.round((midMs - hatzoth.epochMilliseconds) / 1000);
 			const diff = `${diffS < 0 ? "−" : "+"}${Math.floor(Math.abs(diffS) / 60)}:${String(Math.abs(diffS) % 60).padStart(2, "0")}`;
-			rows.push([LABELS.middle, el("span", undefined, time(middle), el("span", "text-body-secondary", " (", ltr(diff), ")"))]);
+			rows.push([LABELS.middle, el("span", undefined, time(middle), el("span", "text-muted", " (", ltr(diff), ")"))]);
 			rows.push([LABELS.hatzoth, time(hatzoth)]);
 		}
 		return this.table(false, rows);
@@ -333,7 +334,7 @@ export default class ShaahZmanitModal {
 				const cx = x(t.epochMilliseconds);
 				const dot = svgEl("circle", m == 'visible'
 					? { cx, cy, r: 5, fill: "none", stroke: "currentColor", "stroke-width": 2 }
-					: { cx, cy, r: 5, fill: m == inUse ? "var(--bs-primary)" : "currentColor", "fill-opacity": m == inUse ? "1" : ".55" });
+					: { cx, cy, r: 5, fill: m == inUse ? "var(--primary)" : "currentColor", "fill-opacity": m == inUse ? "1" : ".55" });
 				const label = t.toLocaleString(...tf);
 				const title = svgEl("title", {});
 				title.textContent = `${METHOD_NAMES[m]["he-Latn"]} ${event}: ${label}`;
@@ -342,12 +343,12 @@ export default class ShaahZmanitModal {
 			});
 		});
 
-		const key = el("p", "small text-body-secondary mb-0",
+		const key = el("p", "small text-muted sz-key",
 			tri({
 				he: "● מלא בצבע: החישוב שבשימוש בלוח · ○ חלול: נראה (לא משמש למניית השעות)",
 				"he-Latn": "● Filled in color: the calculation the calendar uses · ○ Hollow: visible (not used for counting the hours)"
 			}));
-		return el("figure", "mb-0", svg, key);
+		return el("figure", "sz-figure", svg, key);
 	}
 }
 

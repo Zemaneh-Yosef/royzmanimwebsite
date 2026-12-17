@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * location-modal.js — the calendar's location modal (_includes/modals/location.html), in three tabs:
+ * location-modal.js — the calendar's location modal (_includes/dialogs/calendar-location.html), in three tabs:
  *   1. Prayer direction: rhumb-line bearing to Har HaBayit, compass, map
  *   2. Technical details: coordinates, elevation, timezone, then the atmosphere the zemanim are computed
  *      with for the selected date (climate / forecast, humidity, haze, light pollution, terrain)
@@ -97,7 +97,7 @@ export function ltr(text) {
 }
 
 /** A muted note after a value. @param {Tri} t */
-const note = (t) => el("span", "text-body-secondary", " (", tri(t), ")");
+const note = (t) => el("span", "text-muted", " (", tri(t), ")");
 
 /**
  * One section: a heading and a <dl> of rows.
@@ -108,7 +108,7 @@ function section(title, rows) {
 	const dl = el("dl", "zf-facts small");
 	for (const [label, value] of rows)
 		dl.append(el("dt", undefined, tri(label)), el("dd", undefined, value));
-	return el("section", "mt-3", el("h5", "mb-2", tri(title)), dl);
+	return el("section", "loc-facts", el("h5", undefined, tri(title)), dl);
 }
 
 /** @param {...(Node | string | null | undefined)} parts */
@@ -244,11 +244,11 @@ export default class LocationModal {
 		});
 
 		const mapTab = this.root.querySelector("#locModal-direction-tab");
-		mapTab?.addEventListener("shown.bs.tab", () => this.map?.then(map => map.updateSize()).catch(() => {}));
+		mapTab?.addEventListener("ui:shown", () => this.map?.then(map => map.updateSize()).catch(() => {}));
 		this.root.querySelector("#locModal-technical-tab")
-			?.addEventListener("shown.bs.tab", () => this.renderTechnical());
+			?.addEventListener("ui:shown", () => this.renderTechnical());
 		this.root.querySelector("#locModal-edit-tab")
-			?.addEventListener("shown.bs.tab", () => this.fillEditForms());
+			?.addEventListener("ui:shown", () => this.fillEditForms());
 
 		this._wireLocationForm();
 		this._wireAtmosphereForm();
@@ -256,10 +256,11 @@ export default class LocationModal {
 
 	/** Whether the modal is on screen. */
 	get isOpen() {
-		return !!this.root?.classList.contains("show");
+		if (!this.root) return false;
+		return !this.root.hidden;
 	}
 
-	/** On shown.bs.modal. */
+	/** When the dialog has opened (ui:shown). */
 	open() {
 		if (!this.root) return;
 		this.renderDirection();
@@ -268,7 +269,7 @@ export default class LocationModal {
 		this.fillEditForms();
 	}
 
-	/** On hidden.bs.modal. */
+	/** When the dialog has closed (ui:hidden). */
 	close() {
 		const drawing = this.map;
 		this.map = null;
@@ -401,7 +402,7 @@ export default class LocationModal {
 		const dtF = this.updater.dtF;
 		// while it loads (the terrain can take seconds the first time): the old picture dimmed, or a note
 		if (box.firstElementChild instanceof SVGElement) box.style.opacity = "0.5";
-		else box.replaceChildren(el("p", "small text-body-secondary mb-0", tri({ he: "טוען את פני השטח…", "he-Latn": "Loading the terrain…" })));
+		else box.replaceChildren(el("p", "small text-muted loc-note", tri({ he: "טוען את פני השטח…", "he-Latn": "Loading the terrain…" })));
 		setTimeout(async () => {
 			try {
 				// the calendar moved to another date meanwhile (chainDate gives the calendar's own calculator
@@ -517,7 +518,7 @@ export default class LocationModal {
 		} catch { /* ISO is fine */ }
 
 		const nodes = [
-			el("p", "small text-body-secondary mt-3 mb-0",
+			el("p", "small text-muted loc-note loc-note-gap",
 				tri({ he: "נתוני האטמוספרה לתאריך הנבחר: ", "he-Latn": "Atmosphere for the selected date: " }), ltr(dateText)),
 			this._climateSection(sunrise, sunset, date.month),
 			this._humiditySection(sunrise, sunset),
@@ -539,7 +540,7 @@ export default class LocationModal {
 		if (forecastAt != null) {
 			source = val(tri({ he: "תחזית מזג אוויר", "he-Latn": "Weather forecast" }),
 				note(ago(forecastAt)));
-			source.appendChild(el("div", "text-body-secondary",
+			source.appendChild(el("div", "text-muted",
 				tri({ he: "כשבועיים קדימה; אחר כך ממוצעים אקלימיים.", "he-Latn": "About two weeks ahead; later dates use climate averages." })));
 		} else if (provider) {
 			source = val(tri({ he: "ממוצעים חודשיים (אין תחזית)", "he-Latn": "Monthly averages (no forecast)" }));
@@ -680,7 +681,7 @@ export default class LocationModal {
 			terrain = val(tri({ he: "לא זמין — הנץ לפי גובה פני הים", "he-Latn": "Not available — netz at sea level" }));
 		}
 		// the terrain in 3D, from where the observer stands (pages/horizon-3d.html); it reads the same horizon set
-		const view3d = /** @type {HTMLAnchorElement} */ (el("a", "d-block", tri({ he: "צפייה באופק בתלת־ממד", "he-Latn": "View the horizon in 3D" })));
+		const view3d = /** @type {HTMLAnchorElement} */ (el("a", "loc-3d", tri({ he: "צפייה באופק בתלת־ממד", "he-Latn": "View the horizon in 3D" })));
 		// The calendar's own parameters (the place: locationName, lat, long, elevation, timeZone; and any settings
 		// given in the address), so the 3D page reads the place and settings as this page does; back: this page
 		const params = new URLSearchParams(location.search);
@@ -705,7 +706,7 @@ export default class LocationModal {
 		const notes = this.updater.refraction?.notes ?? [];
 		if (notes.length) {
 			const details = el("details", undefined, el("summary", undefined, ltr(String(notes.length))));
-			details.append(el("ul", "mb-0 ps-3", ...notes.map(n => el("li", undefined, ltr(n)))));
+			details.append(el("ul", "loc-notes", ...notes.map(n => el("li", undefined, ltr(n)))));
 			rows.push([{ he: "הערות טעינה", "he-Latn": "Loading notes" }, details]);
 		}
 
