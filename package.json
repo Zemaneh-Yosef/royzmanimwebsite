@@ -1,6 +1,7 @@
 {
 	"scripts": {
 		"build:polyfills": "node scripts/legacy/build-polyfills.mjs",
+		"build:ui": "node scripts/ui/build.mjs",
 		"transpile": "node scripts/legacy/transpile.mjs _site",
 		"vendor": "node scripts/vendor.mjs"
 	},
@@ -16,6 +17,7 @@
 		"linkedom": "^0.18.15",
 		"postcss": "^8.5.34",
 		"sharp": "^0.35.6",
+		"subset-font": "^2.10.0",
 		"temporal-polyfill": "1.0.9",
 		"vite-plugin-top-level-await": "1.6.0"
 	},

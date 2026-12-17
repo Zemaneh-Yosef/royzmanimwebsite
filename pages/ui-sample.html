@@ -1,0 +1,228 @@
+---
+permalink: /ui-sample
+layout: none
+title: UI sample
+---
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="robots" content="noindex">
+	<title>UI sample | Zemaneh Yosef</title>
+	<link rel="stylesheet" href="/assets/libraries/ui/ui.css">
+	<style>
+		/* this page only */
+		main { padding-top: var(--sp-5); padding-bottom: var(--sp-6); }
+		section { margin-top: var(--sp-6); }
+		.row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+		.pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+		.stack > * + * { margin-top: var(--sp-4); }
+		.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(.35 * var(--column)), 1fr)); gap: var(--sp-2); }
+		.swatch { height: var(--tap); border: var(--line) solid var(--border); border-radius: var(--r-s); }
+		.day { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--sp-2); text-align: center; }
+		.day h3 { margin: 0; }
+		.duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(.9 * var(--column))), 1fr)); gap: var(--sp-4); align-items: start; }
+		.slide { display: flex; align-items: center; justify-content: center; height: calc(.45 * var(--column)); background: var(--panel-2); font-size: var(--fs-xl); }
+		/* the site's own header: the same in both themes */
+		.site-head { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-5); background: linear-gradient(90deg, var(--cover), var(--cover-2)); border-bottom: calc(2 * var(--line)) solid var(--gold); box-shadow: var(--shadow-2); color: var(--on-cover); }
+		.site-head img { height: calc(1.25 * var(--tap)); width: auto; }
+		.site-head nav { display: flex; gap: var(--sp-4); margin-inline-start: auto; }
+		.site-head a { color: inherit; text-decoration: none; }
+		@media (max-width: 40em) { .site-head nav { display: none; } }
+	</style>
+	<script type="module" src="/assets/libraries/ui/ui.js"></script>
+</head>
+<body>
+{% include polyfills.html %}
+<header class="site-head"><img src="/assets/images/logo.png" alt="Zemaneh Yosef"><nav><a href="#about">Calendar</a><a href="#about">FAQ</a><a href="#about">About</a></nav></header>
+<main class="container">
+	<h1>UI sample</h1>
+	<p class="text-muted">Every component of the new library, for review. The switches below are for this page only.</p>
+	<div class="row">
+		<div class="segmented" id="themes" role="radiogroup" aria-label="Theme">
+			<input type="radio" name="theme" id="t-auto" value="" checked><label for="t-auto">Device</label>
+			<input type="radio" name="theme" id="t-light" value="light"><label for="t-light">Light</label>
+			<input type="radio" name="theme" id="t-dark" value="dark"><label for="t-dark">Dark</label>
+		</div>
+		<div class="segmented" id="dirs" role="radiogroup" aria-label="Direction">
+			<input type="radio" name="dir" id="d-ltr" value="ltr" checked><label for="d-ltr">Left to right</label>
+			<input type="radio" name="dir" id="d-rtl" value="rtl"><label for="d-rtl">עברית</label>
+		</div>
+	</div>
+
+	<section>
+		<h2>In use</h2>
+		<div class="split">
+			<div class="card stack">
+				<div>
+					<div class="day">
+						<button class="btn btn-icon" aria-label="Previous day" data-tip="Previous day"><i class="bi bi-chevron-left flip-rtl" aria-hidden="true"></i></button>
+						<div>
+							<div class="small text-muted">Thursday / יום חמישי</div>
+							<h3>December 17, 2026</h3>
+							<div>7 Tevet 5787 · ז׳ טבת, תשפ״ז</div>
+						</div>
+						<button class="btn btn-icon" aria-label="Next day" data-tip="Next day"><i class="bi bi-chevron-right flip-rtl" aria-hidden="true"></i></button>
+					</div>
+					<button class="btn btn-primary btn-block" style="margin-top: var(--sp-3)"><i class="bi bi-calendar3" aria-hidden="true"></i> Select a date</button>
+				</div>
+			</div>
+			<div class="stack">
+				<div class="tabs" role="tablist" aria-label="Display" style="display: flex">
+					<button role="tab" id="useTab1" data-tab="#times" aria-selected="true">Times Display</button>
+					<button role="tab" id="useTab2" data-tab="#learning" aria-selected="false">Learning Display</button>
+				</div>
+				<div id="times" class="stack">
+				<div class="pair">
+					<button class="btn" data-dialog="#short"><i class="bi bi-bell" aria-hidden="true"></i> Notifications</button>
+					<button class="btn" data-dialog="#long">Export (Digital)</button>
+					<button class="btn" id="copy"><i class="bi bi-clipboard" aria-hidden="true"></i> Copy to clipboard</button>
+					<button class="btn" disabled>Print (Coming Soon)</button>
+				</div>
+				<div class="card card-flush">
+				<div class="list">
+					<details class="fold"><summary>Dawn <span class="badge badge-gold">Up next</span><span class="time">5:26 AM</span></summary><div class="fold-body">An example of a description under a time. It stays on the solid card.</div></details>
+					<details class="fold" open><summary>Sunrise <span class="time">6:30:59 AM</span></summary><div class="fold-body">An example of a description under a time, opened.</div></details>
+					<details class="fold only-narrow"><summary>Latest Shema - MG'A<span class="time">8:28 AM</span></summary><div class="fold-body">An example of a description under a time.</div></details>
+					<details class="fold only-narrow"><summary>Latest Shema - GR'A<span class="time">9:03 AM</span></summary><div class="fold-body">An example of a description under a time.</div></details>
+					<details class="fold only-wide"><summary>Latest Shema<span class="times"><span class="time-part"><small>MG'A</small>8:28 AM</span><span class="time-part"><small>GR'A</small>9:03 AM</span></span></summary><div class="fold-body">An example of a description under a time.</div></details>
+					<details class="fold only-narrow"><summary>Ḥametz Times - Eating<span class="time">9:28 AM</span></summary><div class="fold-body">An example of a description under a time.</div></details>
+					<details class="fold only-narrow"><summary>Ḥametz Times - Burning<span class="time">10:31 AM</span></summary><div class="fold-body">An example of a description under a time.</div></details>
+					<details class="fold only-wide"><summary>Ḥametz Times<span class="times"><span class="time-part"><small>Eating</small>9:28 AM</span><span class="time-part"><small>Burning</small>10:31 AM</span></span></summary><div class="fold-body">An example of a description under a time.</div></details>
+					<details class="fold"><summary>Midday <span class="time">11:35 AM</span></summary><div class="fold-body">An example of a description under a time.</div></details>
+					<details class="fold"><summary>Sunset <span class="time">4:42 PM</span></summary><div class="fold-body">An example of a description under a time.</div></details>
+				</div>
+				</div>
+				</div>
+				<div id="learning" class="card" hidden>Learning (sample)</div>
+			</div>
+		</div>
+	</section>
+
+	<section>
+		<h2>Colors</h2>
+		<div class="swatches" id="swatches"></div>
+	</section>
+
+	<section>
+		<h2>Buttons</h2>
+		<div class="row">
+			<button class="btn btn-primary">Primary</button>
+			<button class="btn">Secondary</button>
+			<button class="btn btn-danger">Remove</button>
+			<button class="btn btn-text">Text</button>
+			<button class="btn btn-box">Box</button>
+			<button class="btn btn-sm">Small</button>
+			<button class="btn btn-lg">Large</button>
+			<button class="btn" data-menu="#menu" aria-expanded="false">Menu <i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+		</div>
+		<div class="menu" id="menu" hidden>
+			<a class="menu-item" href="#about"><i class="bi bi-info-circle-fill" aria-hidden="true"></i> About</a>
+			<button class="menu-item">Credits</button>
+			<button class="menu-item">Approbations</button>
+			<hr>
+			<button class="menu-item">Source Code</button>
+		</div>
+	</section>
+
+	<section>
+		<h2>Fields</h2>
+		<div class="duo">
+			<div class="card">
+				<label class="field has-icon"><input id="search" type="search" placeholder=" "><span class="field-label">Location name or ZIP code</span><span class="field-icon"><i class="bi bi-search" aria-hidden="true"></i></span></label>
+				<div class="menu" id="places" hidden></div>
+				<p class="field-hint">Type “je” to see suggestions (sample places).</p>
+				<label class="field" style="margin-top: var(--sp-4)"><input id="name" value="Jerusalem" placeholder=" "><span class="field-label">Location name</span></label>
+				<label class="field" style="margin-top: var(--sp-4)"><select id="tz"><option>Asia/Jerusalem</option><option>America/New_York</option><option>Europe/London</option></select><span class="field-label">Timezone</span></label>
+				<label class="field" style="margin-top: var(--sp-4)"><input id="off" placeholder=" " disabled><span class="field-label">Disabled</span></label>
+			</div>
+			<div class="card">
+				<label class="check"><input type="checkbox" checked> Daily zemanim and learning</label>
+				<label class="check"><input type="checkbox"> Fasts and Yom Kippur</label>
+				<label class="check"><input type="radio" name="r" checked> Sunset</label>
+				<label class="check"><input type="radio" name="r"> Nightfall</label>
+				<label class="check"><input type="checkbox" class="switch" checked> Notifications</label>
+				<label class="check"><input type="checkbox" class="switch"> Elevation</label>
+				<label>Minutes before <input type="range" aria-label="Minutes before"></label>
+			</div>
+		</div>
+	</section>
+
+	<section>
+		<h2>Tabs</h2>
+		<div class="tabs" role="tablist" aria-label="Display">
+			<button role="tab" id="tab1" data-tab="#pane1" aria-selected="true">Times Display</button>
+			<button role="tab" id="tab2" data-tab="#pane2" aria-selected="false">Learning Display</button>
+			<button role="tab" id="tab3" data-tab="#pane3" aria-selected="false">Holidays</button>
+		</div>
+		<div class="card" style="margin-top: var(--sp-3)"><div id="pane1">Times</div><div id="pane2" hidden>Learning</div><div id="pane3" hidden>Holidays</div></div>
+	</section>
+
+	<section>
+		<h2>Messages</h2>
+		<div class="duo">
+			<div class="alert"><i class="bi bi-info-circle-fill" aria-hidden="true"></i> <span>Information, with a <a href="#about">link</a>.</span></div>
+			<div class="alert alert-ok"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Saved.</div>
+			<div class="alert alert-warn"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> This page is for testing only.</div>
+			<div class="alert alert-danger"><i class="bi bi-x-circle-fill" aria-hidden="true"></i> Location not found.</div>
+		</div>
+		<div class="row" style="margin-top: var(--sp-4)"><span class="badge">Badge</span><span class="badge badge-gold">Up next</span><span class="spinner" role="status" aria-label="Loading"></span><div class="progress flex-fill" role="progressbar" aria-valuenow="60" aria-label="Progress"><div style="width: 60%"></div></div></div>
+	</section>
+
+	<section>
+		<h2>Carousel</h2>
+		<div class="carousel" style="max-width: calc(1.35 * var(--column))">
+			<div class="carousel-track"><div class="slide">1</div><div class="slide">2</div><div class="slide">3</div></div>
+			<div class="carousel-bar">
+				<button class="btn btn-icon btn-sm" data-go="prev" aria-label="Previous"><i class="bi bi-chevron-left flip-rtl" aria-hidden="true"></i></button>
+				<button class="carousel-dot" data-go="0" aria-label="Slide 1" aria-current="true"></button><button class="carousel-dot" data-go="1" aria-label="Slide 2"></button><button class="carousel-dot" data-go="2" aria-label="Slide 3"></button>
+				<button class="btn btn-icon btn-sm" data-go="next" aria-label="Next"><i class="bi bi-chevron-right flip-rtl" aria-hidden="true"></i></button>
+			</div>
+		</div>
+	</section>
+
+	<section>
+		<h2>Icons</h2>
+		<div class="row" style="font-size: 1.5rem; gap: var(--sp-4)" id="icons"></div>
+	</section>
+</main>
+
+<div class="dialog" id="short" role="dialog" aria-modal="true" aria-labelledby="shortTitle" hidden>
+	<div class="dialog-box">
+		<div class="dialog-head"><h2 class="dialog-title" id="shortTitle">Notifications</h2><button class="btn btn-close" data-close aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
+		<div class="dialog-body"><label class="check"><input type="checkbox" class="switch" checked> Sunset</label><label class="check"><input type="checkbox" class="switch"> Candle lighting</label></div>
+		<div class="dialog-foot"><button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-close>Save</button></div>
+	</div>
+</div>
+<div class="dialog" id="long" role="dialog" aria-modal="true" aria-labelledby="longTitle" hidden>
+	<div class="dialog-box dialog-l">
+		<div class="dialog-head"><h2 class="dialog-title" id="longTitle">Export</h2><button class="btn btn-close" data-close aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
+		<div class="dialog-body">
+			<div class="field-row"><label class="field"><input id="from" value="12 Sep 2026" placeholder=" "><span class="field-label">Start</span></label><label class="field"><input id="to" value="1 Oct 2027" placeholder=" "><span class="field-label">End</span></label></div>
+			<h3 style="margin-top: var(--sp-4)">A long text, on a solid panel</h3>
+			{% for i in (1..8) %}<p>Sample paragraph {{ i }}. The title bar and the frame are glass; this part scrolls, and stays solid so that it reads well whatever is behind the dialog.</p>{% endfor %}
+		</div>
+		<div class="dialog-foot"><button class="btn" data-dialog="#short">Open another</button><button class="btn btn-primary" data-close>Download</button></div>
+	</div>
+</div>
+
+<script type="module">
+	import { Suggest, toast } from "/assets/libraries/ui/ui.js";
+	const $ = (id) => document.getElementById(id);
+	$("themes").addEventListener("change", (e) => e.target.value ? document.documentElement.dataset.theme = e.target.value : delete document.documentElement.dataset.theme);
+	$("dirs").addEventListener("change", (e) => { document.body.dir = e.target.value; });
+	$("copy").addEventListener("click", () => toast("Copied to the clipboard (sample message)"));
+	$("swatches").innerHTML = ["cover", "bg", "panel", "panel-2", "field", "border", "text", "muted", "primary", "primary-text", "accent", "gold", "danger", "ok"]
+		.map((name) => `<div><div class="swatch" style="background: var(--${name})"></div><span class="small">${name}</span></div>`).join("");
+	$("icons").innerHTML = {{ "arrow-left arrow-right bell calendar3 check-circle clipboard compass download fire geo-alt globe2 moon-fill phone pin-map question-circle-fill search sun water wifi-off wrench-adjustable x-lg" | split: " " | jsonify }}
+		.map((name) => `<i class="bi bi-${name}" title="${name}"></i>`).join("");
+	const sample = ["Jerusalem", "Jersey City", "Jericho", "Jena", "Jeddah"];
+	const suggest = new Suggest($("search"), $("places"), { onPick: (value) => { $("search").value = value; } });
+	$("search").addEventListener("input", (e) => {
+		const typed = e.target.value.trim().toLowerCase();
+		suggest.show(typed ? sample.filter((name) => name.toLowerCase().startsWith(typed)).map((name) => ({ label: name, value: name })) : []);
+	});
+</script>
+</body>
+</html>

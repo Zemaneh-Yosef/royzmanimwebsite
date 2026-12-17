@@ -1,0 +1,132 @@
+/* ─── Solid: cards, lists, notices ─── */
+.card {
+	padding: var(--pad); border: var(--line) solid var(--border); border-radius: var(--r-l);
+	background: var(--panel); box-shadow: var(--shadow-1);
+}
+.card-flush { padding: 0; overflow: hidden; }
+.card-head { font-size: var(--fs-l); padding: var(--sp-3) var(--pad); border-bottom: var(--line) solid var(--border); font-weight: 600; }
+/* the one prominent call to action of a page */
+.card-ticket { border-radius: var(--r-xl); padding: var(--sp-5); box-shadow: var(--shadow-2); }
+
+.list { margin: 0; padding: 0; list-style: none; }
+.list > * { padding: .625em var(--pad); }
+.list > * + * { border-top: var(--line) solid var(--border); }
+.list-split > * { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+
+.alert { display: flex; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); border: var(--line) solid var(--border); border-radius: var(--r-m); background: var(--panel); }
+.alert-ok { border-color: var(--ok); background: linear-gradient(rgba(var(--ok-rgb), .1), rgba(var(--ok-rgb), .1)), var(--panel); }
+.alert-warn { border-color: var(--warn-text); background: linear-gradient(rgba(var(--gold-rgb), .14), rgba(var(--gold-rgb), .14)), var(--panel); }
+.alert-danger { border-color: var(--danger); background: linear-gradient(rgba(var(--danger-rgb), .1), rgba(var(--danger-rgb), .1)), var(--panel); }
+
+.badge { display: inline-block; padding: .125rem .5rem; border: var(--line) solid var(--border); border-radius: var(--r-full); background: var(--panel-2); font-size: var(--fs-xs); font-weight: 600; line-height: 1.4; }
+.badge-gold { border-color: transparent; background: var(--gold); color: var(--on-gold); }
+
+.progress { height: .5rem; overflow: hidden; border-radius: var(--r-full); background: var(--panel-2); }
+.progress > * { height: 100%; border-radius: inherit; background: var(--primary); transition: width .2s; }
+.spinner { display: inline-block; width: 1.25em; height: 1.25em; border: .125rem solid currentColor; border-right-color: transparent; border-radius: 50%; animation: ui-spin .8s linear infinite; }
+@keyframes ui-spin { to { transform: rotate(360deg); } }
+
+/* ─── Glass: what floats. The blur is on ::before, so it doesn't trap fixed children ─── */
+.floating, .menu, .dialog-box { position: relative; border: var(--line) solid var(--float-border); box-shadow: var(--glass-edge), var(--shadow-3); }
+.floating::before, .menu::before, .dialog-box::before {
+	content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: -1;
+	border-radius: inherit; background: var(--glass-sheen), var(--glass-solid);
+}
+@supports ((-webkit-backdrop-filter: blur(.0625rem)) or (backdrop-filter: blur(.0625rem))) {
+	.floating::before, .menu::before, .dialog-box::before {
+		background: var(--glass-sheen), var(--glass-float);
+		-webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+	}
+}
+.floating { z-index: 0; border-radius: var(--r-l); }
+
+/* ─── Menu (also the suggestions under a search box) ─── */
+.menu { position: fixed; z-index: var(--z-menu); min-width: calc(.5 * var(--column)); max-width: calc(100vw - 2 * var(--sp-2)); margin: 0; padding: .375rem; overflow-y: auto; border-radius: var(--r-l); list-style: none; }
+.menu hr { margin: .375rem .5rem; }
+.menu-item {
+	display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: var(--tap); padding: .5em .75em;
+	border: 0; border-radius: var(--r-s); background: transparent; color: var(--text); text-align: start; text-decoration: none; cursor: pointer;
+}
+.menu-item:hover, .menu-item.is-current { background: var(--hover); }
+.menu-item.is-current { box-shadow: inset 0 0 0 .125rem var(--primary-text); }
+.menu-item:focus { outline-offset: calc(-1 * var(--ring)); }
+
+/* ─── Dialog: a glass frame and title bar, the content on a solid panel ─── */
+.dialog { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: var(--z-dialog); display: flex; padding: 5vh var(--sp-4); background: var(--dim); }
+.dialog-box { z-index: 0; display: flex; flex-direction: column; width: 100%; max-width: calc(1.5 * var(--column)); max-height: 90vh; margin: auto; padding: 0 var(--sp-2) var(--sp-2); border-radius: var(--r-xl); animation: ui-rise .18s ease-out; }
+/* focused only so that Tab and screen readers start in it */
+.dialog-box:focus { outline: none; }
+.dialog-l { max-width: calc(2.25 * var(--column)); }
+.dialog-xl { max-width: var(--page); }
+.dialog-head { display: flex; align-items: center; gap: var(--sp-2); padding: .625rem .375rem .625rem .75rem; }
+[dir="rtl"] .dialog-head { padding: .625rem .75rem .625rem .375rem; }
+.dialog-title { flex: 1 1 auto; min-width: 0; margin: 0; font-size: var(--fs-xl); }
+.dialog-body { flex: 1 1 auto; min-height: 0; padding: var(--pad); overflow-y: auto; border-radius: calc(var(--r-xl) - var(--sp-2)); background: var(--panel); -webkit-overflow-scrolling: touch; }
+.dialog-body > :last-child { margin-bottom: 0; }
+.dialog-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); padding: .75rem .5rem .25rem; }
+@keyframes ui-rise { from { opacity: 0; transform: translateY(.5rem); } }
+html.has-dialog { overflow: hidden; }
+
+/* ─── Tooltip, toast ─── */
+.tooltip { position: fixed; z-index: var(--z-tip); max-width: calc(.75 * var(--column)); padding: .4em .7em; border-radius: var(--r-s); background: var(--text); color: var(--bg); font-size: var(--fs-s); line-height: 1.35; pointer-events: none; box-shadow: var(--shadow-2); }
+.toasts { position: fixed; right: var(--sp-4); bottom: var(--sp-4); bottom: calc(var(--sp-4) + env(safe-area-inset-bottom, 0rem)); left: var(--sp-4); z-index: var(--z-toast); display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-2); pointer-events: none; }
+.toast { display: flex; align-items: center; gap: var(--sp-2); max-width: calc(1.2 * var(--column)); padding: .5rem .5rem .5rem 1rem; pointer-events: auto; animation: ui-rise .18s ease-out; }
+[dir="rtl"] .toast { padding: .5rem 1rem .5rem .5rem; }
+
+/* ─── Disclosure: <details class="fold"> ─── */
+.fold > summary { display: flex; align-items: center; gap: var(--sp-2); padding: .625em var(--pad); list-style: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::before { content: ""; flex: none; width: .45em; height: .45em; border: solid var(--muted); border-width: 0 .125rem .125rem 0; transform: rotate(-45deg); transition: transform var(--slide); }
+[dir="rtl"] .fold > summary::before { transform: rotate(135deg); }
+.fold[open] > summary::before, [dir="rtl"] .fold[open] > summary::before { transform: rotate(45deg); }
+.fold > summary:focus { outline-offset: calc(-1 * var(--ring)); }
+.fold-body { padding: var(--sp-1) var(--pad) var(--sp-4); }
+.fold-body > :last-child { margin-bottom: 0; }
+.list > .fold { padding: 0; }
+/* It slides open and shut where the browser can style a <details>' content; elsewhere it opens at once. The space
+   above and below the text is on the sliding part there, so that it shrinks to nothing too. */
+@supports selector(::details-content) {
+	.fold::details-content {
+		display: grid; grid-template-rows: 0fr; overflow: hidden; padding: 0;
+		transition: grid-template-rows var(--slide), padding var(--slide), content-visibility var(--slide) allow-discrete;
+	}
+	.fold[open]::details-content { grid-template-rows: 1fr; padding: var(--sp-1) 0 var(--sp-4); }
+	.fold-body { min-height: 0; overflow: hidden; padding-top: 0; padding-bottom: 0; }
+	@media (prefers-reduced-motion: reduce) { .fold::details-content { transition: none; } }
+}
+
+/* ─── The time at the end of a row, or two side by side (Shema: MG"A, GR"A). All are centered in one column, as wide
+   as two times, so a single time lies over the line between a pair. Narrow screens have no pairs, and one time's width:
+   <span class="times"><span class="time-part"><small>MG'A</small>8:52 AM</span>… ─── */
+.time, .times { --part: 6em; flex: none; width: var(--part); margin-inline-start: auto; font-weight: 600; text-align: center; white-space: nowrap; }
+.times { display: flex; align-self: stretch; width: calc(2 * var(--part)); }
+@media (min-width: 62em) { .time { width: calc(2 * var(--part)); } }
+.time-part { display: flex; flex: 1 1 0%; flex-direction: column; justify-content: center; line-height: 1.2; }
+.time-part + .time-part { border-inline-start: var(--line) solid var(--border); }
+.time-part > small { color: var(--muted); font-size: var(--fs-xs); font-weight: 400; }
+
+/* ─── Carousel: a native sideways scroller ─── */
+.carousel { position: relative; }
+.carousel-track { display: flex; overflow-x: auto; -webkit-scroll-snap-type: x mandatory; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; border-radius: var(--r-l); }
+.carousel-track::-webkit-scrollbar { display: none; }
+.carousel-track > * { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; }
+.carousel-track img { display: block; width: 100%; }
+.carousel-bar { display: flex; align-items: center; justify-content: center; gap: var(--sp-2); margin-top: var(--sp-2); }
+.carousel-dot { width: 1.5rem; height: 1.5rem; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(circle, var(--border) .3125rem, transparent .375rem); }
+.carousel-dot[aria-current="true"] { background: radial-gradient(circle, var(--primary-text) .4375rem, transparent .5rem); }
+
+.collapse:not(.is-open) { display: none; }
+
+/* ─── Reveal: the faint light on borders near the pointer (js/reveal.js) ─── */
+[data-lit]::after { content: none; }
+@supports ((-webkit-mask-composite: xor) or (mask-composite: exclude)) {
+	.btn[data-lit], summary[data-lit], [data-reveal] > [data-lit] { position: relative; }
+	[data-lit]::after {
+		content: ""; position: absolute; top: calc(-1 * var(--line)); right: calc(-1 * var(--line)); bottom: calc(-1 * var(--line)); left: calc(-1 * var(--line)); padding: var(--line);
+		border-radius: inherit; pointer-events: none;
+		background: radial-gradient(var(--reach) circle at var(--rx, -100vw) var(--ry, -100vw), rgba(var(--primary-text-rgb), var(--reveal, .32)), transparent 100%);
+		-webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+		-webkit-mask-composite: xor; mask-composite: exclude;
+	}
+}
+@media (hover: none), (prefers-reduced-motion: reduce) { [data-lit]::after { content: none; } }

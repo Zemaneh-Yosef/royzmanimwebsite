@@ -1,0 +1,18 @@
+	--bg: #1a1d2a; --panel: #252a3d; --panel-2: #373e5c; --field: #12141e;
+	--border: #4b5478; --text: #e6e9f2; --muted: #a9b1c9;
+	--primary-text: #a3c1f5; --primary-text-rgb: 163, 193, 245;
+	--accent: #fcdb78;
+	--danger: #ef4444; --danger-text: #fca5a5; --ok: #22c55e; --ok-text: #86efac; --warn-text: #f2c95b;
+	--ok-rgb: 34, 197, 94; --danger-rgb: 239, 68, 68;
+	--hover: rgba(255, 255, 255, .07);
+	--glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .02));
+	--glass-edge: inset 0 var(--line) 0 rgba(255, 255, 255, .18);
+	--glass-border: rgba(255, 255, 255, .1);
+	--glass-float: rgba(37, 42, 61, .82);
+	--glass-solid: #252a3d;
+	--float-border: rgba(255, 255, 255, .14);
+	--dim: rgba(8, 9, 14, .7);
+	--shadow-1: 0 .0625rem .125rem rgba(0, 0, 0, .3), 0 .0625rem .1875rem .0625rem rgba(0, 0, 0, .15);
+	--shadow-2: 0 .125rem .25rem rgba(0, 0, 0, .3), 0 .375rem 1rem rgba(0, 0, 0, .25);
+	--shadow-3: 0 .25rem .5rem rgba(0, 0, 0, .3), 0 1rem 2.5rem rgba(0, 0, 0, .35);
+	color-scheme: dark;
