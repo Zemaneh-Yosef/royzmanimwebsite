@@ -32,7 +32,8 @@
  *      Until they arrive, and if they fail: your refraction-server's forecast along the same line of sight
  *      (GFS, about 7 days; if serverUrl is given and the place is in its regions), then for the dates it
  *      doesn't reach a forecast at the observer only - NWS where it has a grid (US), otherwise Open-Meteo.
- *      Both are fetched alongside, so they are there within a second or two.
+ *      The server's forecast is fetched alongside the path profiles; the single temperature too, except with
+ *      `wait` (as refraction-data.js calls it), where it is fetched only once the path profiles have failed.
  *   2. Your refraction-server: typical path profiles (climatology) for dates past the forecast.
  *   3. Monthly normals at the observer: the average temperature at the time of sunrise and of sunset,
  *      from Open-Meteo's archive of the ERA5 reanalysis (5 years), for the exact spot.

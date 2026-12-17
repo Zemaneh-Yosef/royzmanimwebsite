@@ -74,18 +74,56 @@ function hourlySeries(times, values) {
 const quota = { remaining: NaN, resetAt: 0, blockedUntil: 0 };
 
 /**
+ * A 429 is remembered in localStorage too: the limits are per IP, so every tab and reload shares them, and
+ * without it each reload would send one more request only to be refused. Kept at most MAX_STORED_BLOCK_MS (the
+ * daily limit's longest wait; a device that moved to another network has another IP and another quota), and
+ * cleared by clearOpenMeteoBlock() (a forced reload). Best-effort: no localStorage (a worker, a server, a
+ * blocked one) keeps it in memory only.
+ */
+const BLOCK_KEY = 'openMeteo:blockedUntil';
+const MAX_STORED_BLOCK_MS = 24 * 60 * 60 * 1000;
+
+/** The stored block's end (epoch ms), or 0; an expired or implausible one is removed. */
+function storedBlock() {
+	try {
+		const ls = globalThis.localStorage;
+		const raw = ls?.getItem(BLOCK_KEY);
+		if (raw == null) return 0;
+		const until = Number(raw), now = Date.now();
+		if (Number.isFinite(until) && until > now && until - now <= MAX_STORED_BLOCK_MS) return until;
+		ls.removeItem(BLOCK_KEY);
+	} catch { /* storage blocked */ }
+	return 0;
+}
+
+/** Note a 429's wait, in memory and (capped) in localStorage. @param {number} seconds */
+function block(seconds) {
+	quota.blockedUntil = Date.now() + seconds * 1000;
+	try {
+		globalThis.localStorage?.setItem(BLOCK_KEY, String(Math.min(quota.blockedUntil, Date.now() + MAX_STORED_BLOCK_MS)));
+	} catch { /* storage blocked or full */ }
+}
+
+/** Forget a 429's wait (a forced reload: a refused request costs nothing of the quota, so asking again is cheap). */
+export function clearOpenMeteoBlock() {
+	quota.blockedUntil = 0;
+	try { globalThis.localStorage?.removeItem(BLOCK_KEY); } catch { /* storage blocked */ }
+}
+
+/**
  * Calls left in the current per-minute window as far as known: Infinity when no answer has said (none yet, or
  * the window it spoke of has ended), 0 while a Retry-After is running.
  */
 export function openMeteoCallsLeft() {
 	const now = Date.now();
-	if (quota.blockedUntil > now) return 0;
+	if (openMeteoBlockedUntil()) return 0;
 	return Number.isFinite(quota.remaining) && quota.resetAt > now ? quota.remaining : Infinity;
 }
 
-/** When Open-Meteo's last 429 said to ask again (epoch ms), or 0 once that has passed. */
+/** When Open-Meteo's last 429 (in this page, or stored by another tab or load) said to ask again (epoch ms), or 0 once that has passed. */
 export function openMeteoBlockedUntil() {
-	return quota.blockedUntil > Date.now() ? quota.blockedUntil : 0;
+	const until = Math.max(quota.blockedUntil, storedBlock());
+	return until > Date.now() ? until : 0;
 }
 
 /** Retry-After at most this long is waited out within the request; a longer one fails it (see OpenMeteoRateLimitError). */
@@ -141,7 +179,7 @@ export async function getOpenMeteoJson(doFetch, url, options = {}) {
 				const after = Number(r.headers?.get?.('retry-after'));
 				const s = Number.isFinite(after) && after > 0 ? after : 60;
 				if (s > MAX_INLINE_WAIT_S || attempt >= retries) {
-					quota.blockedUntil = Date.now() + s * 1000;
+					block(s);
 					throw new OpenMeteoRateLimitError(`Open-Meteo limit reached (HTTP 429; ask again in ${s} s)`, s);
 				}
 				wait = s * 1000;
