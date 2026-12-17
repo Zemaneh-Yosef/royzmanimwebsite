@@ -1,0 +1,44 @@
+/* ─── What the visitor's system asks for, past the theme: forced colours, printing, inverted colours ───
+   (More contrast is in tokens-contrast.css; reduced motion and transparency where they act, base.css and tokens.css.)
+   Pages with a look of their own (the shul walls, the printouts, the flyers) carry data-fixed-look on <html>:
+   no contrast boost and no print sheet there, since they are made for one screen or one sheet of paper. */
+
+/* Forced colours (Windows Contrast themes and the like): the system paints text, borders and backgrounds in its own
+   few colours and drops ours. What shows a state by its background alone gets the system's highlight instead. */
+@media (forced-colors: active) {
+	.segmented > input:checked + label, .tabs > [role="tab"][aria-selected="true"] {
+		forced-color-adjust: none; background: Highlight; color: HighlightText;
+	}
+	.segmented > input:focus + label { outline-color: CanvasText; }
+	.check > input.switch { forced-color-adjust: none; border-color: CanvasText; background: Canvas; }
+	.check > input.switch::before { background: CanvasText; }
+	.check > input.switch:checked { border-color: Highlight; background: Highlight; }
+	.check > input.switch:checked::before { background: HighlightText; }
+	.carousel-dot { forced-color-adjust: none; background: radial-gradient(circle, GrayText .3125rem, transparent .375rem); }
+	.carousel-dot[aria-current="true"] { background: radial-gradient(circle, Highlight .4375rem, transparent .5rem); }
+	.places-item.active { outline: var(--ring) solid Highlight; outline-offset: calc(-1 * var(--ring)); }
+	[data-lit]::after { content: none; } /* the pointer's light would be a grey smear */
+}
+
+/* Inverted colours (Safari, when the system inverts the screen): photos and pictures turned back, so they don't
+   look like negatives. Icons are text and stay inverted with it. */
+@media (inverted-colors: inverted) {
+	img, video, canvas, .sidebar-logo { filter: invert(1); }
+	.sidebar-logo img { filter: none; } /* turned back with its leaf background */
+}
+
+/* Printing a page of the site (Ctrl+P): on white, without what only works on a screen, nothing folded away, a card
+   not split between two sheets. Elements only for the screen take .no-print; folds marked data-print-open open for it (js/print.js). */
+@media print {
+	:root:not([data-fixed-look]) {
+		--bg: #fff; --panel: #fff; --panel-2: #fff; --field: #fff; --head-bg: transparent;
+		--glass-float: #fff; --glass-solid: #fff; --glass-blur: none; --glass-sheen: linear-gradient(transparent, transparent);
+		--shadow-1: none; --shadow-2: none; --shadow-3: none;
+	}
+	:root:not([data-fixed-look]) body { background: #fff; }
+	:root:not([data-fixed-look]) :is(.sidebar, .site-head, .menu, .dialog, .toast, .tooltip, .carousel-bar, .pwa-install, .no-print) {
+		display: none !important;
+	}
+	:root:not([data-fixed-look]) :is(.card, .alert, .list > li, .list > details, figure, img) { break-inside: avoid; }
+	:root:not([data-fixed-look]) :is(h1, h2, h3, .card-head) { break-after: avoid; }
+}

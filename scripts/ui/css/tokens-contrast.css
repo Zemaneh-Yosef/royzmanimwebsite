@@ -1,0 +1,29 @@
+/* More contrast (prefers-contrast: more; macOS "Increase contrast", for example): the user's choice, 2026-12-17,
+   white panels on white in the light theme, true black (OLED) in the dark one; text, lines and the focus ring
+   stronger; no glass. The sidebar and header keep their own colours (--cover…), their muted text as strong as the
+   rest. build.mjs puts these after the themes; the dark half follows the marker. Not on data-fixed-look pages. */
+	--bg: #fff; --panel: #fff; --panel-2: #f0f0f0; --field: #fff;
+	--border: #5c5c5c; --text: #000; --muted: #333;
+	--primary-text: #1a3d7a; --primary-text-rgb: 26, 61, 122;
+	--accent: #6b4500; --danger-text: #7f1410; --ok-text: #0f3f1c; --warn-text: #4d3300;
+	--hover: rgba(0, 0, 0, .08);
+	--head-bg: #f0f0f0;
+	--cover-muted: var(--on-cover); --cover-line: rgba(43, 36, 24, .6);
+	--glass-float: #fff; --glass-solid: #fff; --glass-blur: none; --glass-sheen: linear-gradient(transparent, transparent);
+	--glass-border: #5c5c5c; --float-border: #5c5c5c;
+	--shadow-1: none;
+	--ring: .25rem;
+/* @dark */
+	--bg: #000; --panel: #000; --panel-2: #1c1c1c; --field: #000;
+	--border: #9aa3c2; --text: #fff; --muted: #d9deea;
+	--primary-text: #c4d8ff; --primary-text-rgb: 196, 216, 255;
+	--accent: #ffe08a; --danger-text: #ffc2c2; --ok-text: #b6f5c8; --warn-text: #ffe08a;
+	--hover: rgba(255, 255, 255, .12);
+	--head-bg: #141414;
+	--rail-bg: var(--cover-2); /* the navy stays: panel-2 is grey here */
+	--cover-muted: var(--on-cover); --cover-line: #9aa3c2;
+	--glass-float: #000; --glass-solid: #000; --glass-blur: none; --glass-sheen: linear-gradient(transparent, transparent);
+	--glass-border: #9aa3c2; --float-border: #9aa3c2;
+	--shadow-1: none;
+	--dim: rgba(0, 0, 0, .85);
+	--ring: .25rem;

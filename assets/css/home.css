@@ -72,8 +72,24 @@ html { scroll-behavior: smooth; }
 	#logo { animation: logoShrink linear both; animation-timeline: scroll(); animation-range: 0 25rem; }
 }
 #logo.nav-open { top: .5em; width: 30vw; transform: translateX(-50%); animation: none; } /* the menu is open (phones) */
+/* The bar's own small logo: only with reduced motion, where the big one stays in the hero and scrolls away with the
+   page like a picture; this one fades in once the bar turns solid (or its menu opens), where the big one would
+   have shrunk to. A fade only, which reduced-motion guidance allows; so it keeps its duration past base.css. */
+.home-bar-logo { display: none; }
+@media (prefers-reduced-motion: reduce) {
+	#logo, #logo.nav-open {
+		position: absolute; top: var(--logo-top); width: var(--logo-start-width); transform: translateX(-50%); animation: none;
+	}
+	.home-bar-logo {
+		display: block; position: absolute; top: .5em; left: 50%; width: var(--logo-end-width, 10em); height: auto;
+		transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity .3s ease !important;
+		filter: drop-shadow(0 .125rem .375rem rgba(0, 0, 0, .8));
+	}
+	.home-bar.is-solid .home-bar-logo { opacity: 1; }
+}
 @media (min-width: 60em) {
 	#logo { --logo-start-width: 65vw; --logo-end-width: 16em; }
+	.home-bar-logo { --logo-end-width: 16em; }
 }
 
 #heroBanner {
@@ -147,3 +163,9 @@ main { max-width: var(--page); margin: 0 auto; padding: var(--sp-5) var(--sp-5) 
 .home-flyers .carousel-track > img { flex: 0 0 100%; }
 
 .home-made-by { margin: var(--sp-6) 0 0; text-align: center; }
+
+/* ─── Printing (the library's print sheet does the rest): no bar; the logo printed once, full size, in the hero ─── */
+@media print {
+	.home-bar, .home-bar-logo, #heroBanner > .btn { display: none !important; }
+	#logo { position: absolute; transform: translateX(-50%); animation: none; filter: none; }
+}

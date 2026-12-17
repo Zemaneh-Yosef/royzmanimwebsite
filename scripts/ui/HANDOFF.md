@@ -255,6 +255,30 @@ dark, phone and desktop, before going on; ask before every push.
     overlay. Checked: first paint, loading, done (screenshots); the calendar's overlay as before; the test passes.
   - Testing note: block weather hosts by host (`^https://[^/]*open-meteo\.com/`), not by `/open-meteo/`, which
     also matches the site's own `assets/js/astro/open-meteo-*.js` and stops the page.
+- [x] **What the visitor's system asks for** (the user's request before the merge, 2026-12-17; choices theirs):
+  - Already there: reduced motion (`base.css`, and each animation), reduced transparency (`tokens.css`), coarse
+    pointers and no hover. Not added: `prefers-reduced-data` (in no browser), `dynamic-range`/`color-gamut` (nothing
+    to change), the walls' carousels and marquees (the walls rule).
+  - Forced colours (`css/media.css`): the chosen option of a `.segmented` or `.tabs`, a switch, the carousel's dot and
+    the open saved place take the system's `Highlight`; the pointer's light is off. Before, the chosen option was
+    only bold.
+  - More contrast (`css/tokens-contrast.css`, put after the themes by `build.mjs`): the user chose white panels on
+    white in light and true black (OLED) in dark, with stronger text, lines and focus ring, no glass. The sidebar and
+    header keep their colours (dark's sidebar is `--cover-2`, since `--panel-2` turns grey).
+  - Print (`css/media.css`, `js/print.js`): on white; no sidebar, header, menus, dialogs, toasts, tips or carousel
+    bars, nor `.no-print`; cards not split. `<details data-print-open>` opens for the print and closes after it
+    (the moon's fold, calendar and Handasi); other folds print as they are: each of the calendar's times holds a
+    long explanation (opening every fold printed 11 sheets). The calendar prints on two Letter sheets: its actions,
+    tabs and date button hidden, the day's arrows keep their room, today's earlier times all printed (the fold is
+    `@media screen` only). Home: no bar, the logo once in the hero, no "Get Started". A dark device prints light.
+  - `data-fixed-look` on `<html>` (layouts `nothing`, `nothing_forceHB`, `flyer`: the walls, the printouts, the flyers
+    and Hazon Yosef) turns the contrast boost, the print sheet and print-light off: they keep the look they were made
+    with (checked: a wall's tokens are the same with more contrast).
+  - Inverted colours (Safari): pictures, video and the sidebar logo turned back.
+  - Home with reduced motion: the big logo stays in the hero and scrolls away; a small one (`.home-bar-logo`) fades
+    into the bar once it turns solid (a fade, allowed past `base.css`'s rule).
+  - Checked: screenshots of each (forced colours dark, contrast light and dark, print PDFs of calendar, Handasi, home,
+    FAQ, reduced-motion home top and scrolled); no page errors; Hazon Yosef's test passes.
 - [ ] **Left: the user's review** of the simpler pages, Handasi and Hazon Yosef, then the merge into `main` (the user's
   decision; the live site changes then).
 
@@ -433,7 +457,7 @@ Watch for:
 Yosef only; the rest of the site uses the glass buttons. Markup examples are in `pages/ui-sample.html`
 and in the comments of `css/` and `js/`. Behaviour comes from attributes: `data-dialog="#id"`, `data-close`,
 `data-static`, `data-tab="#pane"`, `data-menu="#id"`, `data-popover="#id"`, `data-tip`, `data-collapse="#id"`, `data-go`, `data-reveal`,
-`data-no-reveal`. `ui.js` exports `openDialog, closeDialog, closeMenu, Suggest, toast, watchSections, setUpTabs, showTab`.
+`data-no-reveal`, `data-print-open` (on `<details>`), and the class `.no-print`. `data-fixed-look` on the root: a page with a look of its own (no contrast boost or print sheet). `ui.js` exports `openDialog, closeDialog, closeMenu, Suggest, toast, watchSections, setUpTabs, showTab`.
 `data-theme="light|dark"` on the root overrides the device.
 
 Preview: `bundle exec jekyll serve --incremental --safe --port 4000` (`jekyll-serve` in `.claude/launch.json`, which

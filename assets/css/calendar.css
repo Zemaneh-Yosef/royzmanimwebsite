@@ -100,24 +100,28 @@ dl.accordianContent dd { margin: 0; text-align: end; }
 
 /* ─── Today's earlier times (calendar.js foldPastTimes): the morning times already past fold away under the last
    of them, which fades into the page itself, its text dimmed, "Earlier times (n)" on it; a tap opens them. While
-   they're folded the card's top has no edge and no corners: its outline fades in from the page as well ─── */
-.card:has(> .foldingPast) {
-	position: relative; border-color: transparent; border-start-start-radius: 0; border-start-end-radius: 0;
-	background: transparent; box-shadow: none;
+   they're folded the card's top has no edge and no corners: its outline fades in from the page as well. Screens only ─── */
+@media screen {
+	.card:has(> .foldingPast) {
+		position: relative; border-color: transparent; border-start-start-radius: 0; border-start-end-radius: 0;
+		background: transparent; box-shadow: none;
+	}
+	.card:has(> .foldingPast)::after {
+		content: ""; position: absolute; inset: 0; border: var(--line) solid var(--border); border-radius: inherit; pointer-events: none;
+		-webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--tap)); mask-image: linear-gradient(to bottom, transparent, #000 var(--tap));
+	}
+	.foldingPast > * { background-color: var(--panel); }
+	.foldingPast > .pastHidden { display: none !important; }
+	.foldingPast > .pastPeek { border-top-color: transparent; background: linear-gradient(to bottom, var(--bg), var(--panel)) border-box; }
+	.foldingPast > .pastPeek > summary { position: relative; cursor: pointer; }
+	.foldingPast > .pastPeek > summary :not(.pastLabel, .pastLabel *) { color: color-mix(in srgb, var(--muted) 70%, transparent); }
+	.pastLabel {
+		position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: .5em;
+		color: var(--primary-text); font-weight: 600; text-shadow: 0 0 .5em var(--bg), 0 0 .25em var(--bg); pointer-events: none;
+	}
 }
-.card:has(> .foldingPast)::after {
-	content: ""; position: absolute; inset: 0; border: var(--line) solid var(--border); border-radius: inherit; pointer-events: none;
-	-webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--tap)); mask-image: linear-gradient(to bottom, transparent, #000 var(--tap));
-}
-.foldingPast > * { background-color: var(--panel); }
-.foldingPast > .pastHidden { display: none !important; }
-.foldingPast > .pastPeek { border-top-color: transparent; background: linear-gradient(to bottom, var(--bg), var(--panel)) border-box; }
-.foldingPast > .pastPeek > summary { position: relative; cursor: pointer; }
-.foldingPast > .pastPeek > summary :not(.pastLabel, .pastLabel *) { color: color-mix(in srgb, var(--muted) 70%, transparent); }
-.pastLabel {
-	position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: .5em;
-	color: var(--primary-text); font-weight: 600; text-shadow: 0 0 .5em var(--bg), 0 0 .25em var(--bg); pointer-events: none;
-}
+/* On paper nothing is folded: every time prints (and the label doesn't) */
+@media print { .pastLabel { display: none; } }
 
 /* ─── The seasonal hours: a line under the times (the panel's gap brought down to a small one), the extended one
    smaller below it, both centred; each name opens a popover that explains it ─── */
@@ -308,3 +312,9 @@ span.levanaStruck, s.levanaStruck { text-decoration: line-through; }
 }
 .zy-datepicker .btn { min-height: calc(.8 * var(--tap)); }
 .zy-datepicker .zy-dp-head .btn { width: calc(.8 * var(--tap)); padding: 0; }
+
+/* ─── Printing (the library's print sheet does the frame): what only works on a screen stays off the paper ─── */
+@media print {
+	.zemanimActions, #inDateBoxCalBtn, .tabs, .seasonalName > .bi { display: none !important; }
+	.date-step { visibility: hidden; } /* their room kept, so the day stays centred */
+}

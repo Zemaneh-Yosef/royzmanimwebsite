@@ -27,6 +27,8 @@ offlineText, notEnoughChar) are the old page's.
 			<a class="home-bar-link" href="https://github.com/Zemaneh-Yosef/royzmanimwebsite">Source Code</a>
 		</div>
 	</div>
+	{%- comment -%} With reduced motion the big logo doesn't shrink into the bar: this small one fades in there instead (home.css) {%- endcomment %}
+	{% include image.html name="logo" sizes="16em" class="home-bar-logo" alt="" %}
 </header>
 {% include image.html name="logo" sizes="(max-width: 59.99rem) 85vw, 65vw" alt="Zemaneh Yosef - Rabbi Ovadiah Yosef Calendar" id="logo" %}
 <img src="/assets/images/splash.jpg" id="heroImage" alt="" />

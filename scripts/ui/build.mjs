@@ -27,11 +27,20 @@ ${codes.map(({ name, code }) => `.bi-${name}::before{content:"\\${code}"}`).join
 }
 
 const dark = await read("css/tokens-dark.css");
+// More contrast, light then dark (tokens-contrast.css), after the themes; never on pages with data-fixed-look
+const [more, moreDark] = (await read("css/tokens-contrast.css")).split("/* @dark */");
+const site = ":not([data-fixed-look])";
+const contrast = `@media (prefers-contrast: more) { :root${site} {\n${more}} }
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) { :root:not([data-theme="light"])${site} {\n${moreDark}} }
+@media (prefers-contrast: more) { :root${site} [data-theme="dark"], :root[data-theme="dark"]${site} {\n${moreDark}} }`;
 const tokens = (await read("css/tokens.css")).replace("/* @dark */",
-	// data-theme="dark" on any element makes that part dark: the sidebar and header are, in both themes
-	`@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {\n${dark}} }\n[data-theme="dark"] {\n${dark}}`);
+	// data-theme="dark" on any element makes that part dark. A page of the site prints light whatever the device
+	// (media.css); one with a look of its own (data-fixed-look) prints as it shows.
+	`@media screen and (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {\n${dark}} }
+@media print and (prefers-color-scheme: dark) { :root[data-fixed-look]:not([data-theme="light"]) {\n${dark}} }
+[data-theme="dark"] {\n${dark}}`) + "\n" + contrast;
 const css = [tokens, await read("css/base.css"), await icons(), await read("css/controls.css"), await read("css/surfaces.css"),
-	await read("css/shell.css"), await read("css/utilities.css")].join("\n");
+	await read("css/shell.css"), await read("css/utilities.css"), await read("css/media.css")].join("\n");
 
 // token(--name) in a query: that token's value, since queries can't read variables
 const finished = css.replace(/token\((--[\w-]+)\)/g, (_, name) => {
