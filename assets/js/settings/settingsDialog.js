@@ -1,7 +1,6 @@
 // @ts-check
 
-// The Settings dialog (_includes/dialogs/settings.html): shows the saved choices and saves what is picked. The same
-// as the part of docLoad.js the old pages use; that one is left as it is for the printouts until the clean-up.
+// The Settings dialog (_includes/dialogs/settings.html): shows the saved choices and saves what is picked.
 
 import { handleLanguage, settings, saveSetting, announceSettingChange } from "./handler.js";
 import { isInIsrael } from "../misc/israel.js";

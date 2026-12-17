@@ -7,7 +7,6 @@
 	},
 	"devDependencies": {
 		"@jridgewell/remapping": "^2.3.5",
-		"@types/bootstrap": "^5.2.11",
 		"acorn": "^8.19.0",
 		"acorn-walk": "^8.3.5",
 		"core-js": "^3.51.0",

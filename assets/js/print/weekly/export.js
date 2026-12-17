@@ -92,7 +92,7 @@ if (navigator.userAgentData?.brands?.some((/** @type {{ brand: string }} */ b) =
 	}
 });
 
-// A JSON config's language wins over the visitor's stored one (docLoad.js applied that on DOMContentLoaded)
+// A JSON config's language wins over the visitor's stored one (siteLoad.js applied that on DOMContentLoaded)
 if (config.source == 'json') {
 	const applyLanguage = () => handleLanguage(config.language);
 	if (document.readyState == 'loading')

@@ -2,7 +2,6 @@
 
 // What every page on the new layout (_layouts/site.html) sets up once it has loaded: the language, the sidebar and
 // the Settings dialog. The library (assets/libraries/ui/ui.js) runs the dialogs, menus and tips by itself.
-// docLoad.js does this for the old pages, with Bootstrap and MDB.
 
 import { handleLanguage } from "./handler.js";
 import { setUpSettingsDialog } from "./settingsDialog.js";

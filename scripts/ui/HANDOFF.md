@@ -167,8 +167,8 @@ dark, phone and desktop, before going on; ask before every push.
 - [x] `_layouts/default.html` deleted at the user's request (2026-12-17); `_config.yml`'s default layout for `pages/`
   is now `site` (the flyers keep `flyer.html`). Built site identical before and after.
 - [x] Clean-up (2026-12-17): `pages/layout-preview.html` and `_includes/toasts/fail-toast-ui.html` deleted (nothing
-  used them); the credits dialog (`_includes/credits.md`) says Bootstrap is for the flyers (since the walls and printouts moved: only the flyers) and MDB
-  for the flyers, and no longer lists Material Web. Full build compared with `main` (which hasn't moved since the
+  used them); the credits dialog (`_includes/credits.md`) no longer lists Material Web (and, since the flyers moved, neither
+  Bootstrap nor MDB; Bootstrap Icons stays). Full build compared with `main` (which hasn't moved since the
   branch began): the flyers differ only in the polyfill check line and the credits text; the printouts and
   shul-walls only in the polyfill line; Hazon Yosef and the interactive pages as intended. The other script
   differences are this branch's own: the forecast fallback commits (`d1e3771`, `135ce86`) and the migration.
@@ -202,11 +202,46 @@ dark, phone and desktop, before going on; ask before every push.
     Bootstrap turned first at 5s on every wall, then at the slide's interval), loop round, and fade on Charm Circle
     and Ohr HaTorah. Printouts: PDFs of 11 printouts (English, one in Hebrew), current month, Brooklyn: every page
     pixel-identical, but `weekly-json-multi`'s hiloulot pages, which are chosen at random (with a fixed seed
-    `weekly-url-params` came out identical, so the layout is the same). Not checked: walls on a device set to dark,
-    walls in Hebrew right to left, real TVs, printing from a real browser dialog.
+    `weekly-url-params` came out identical, so the layout is the same). Not checked: walls in Hebrew right to left,
+    real TVs, printing from a real browser dialog.
   - Not errors: `ohel-michael-adj` and `ohel-michael-schedule` logged errors in the test only because their schedules
     (a TOML file on zemaneh-yosef.github.io, `malka-minyanim.royzmanim.com`) can't be reached here; the schedule is
     what creates the elements the page's script fills (the user, 2026-12-17).
+  - **One look per wall (the user, 2026-12-17):** the TVs show one style, so a wall must look the same whatever the
+    device's light/dark setting; only `ohel-michael-schedule` follows the device. Each other wall says which in its
+    front matter, `look: light` or `look: dark`, which `nothing.html` writes as `data-look` on `<html>`; `plain.css`
+    gives its dark tokens to `data-look="dark"` and, on a dark device, to pages without `data-look="light"` (the
+    printouts, the flyers, Ohel Michael Schedule). Four walls changed with the device before (in the old Bootstrap
+    build too); the user chose dark for all four, the readable one: Pomona (its `dark.css` now loads always),
+    Ahavat Achim, Mishkan Torah, Ohel Michael Adj. The other 14 are `light` (they looked the same either way).
+    Milhamta and Shaare Tefila still load `dark.css` for a dark device; it changes nothing on them.
+  - The library's own dark tokens (`:root:not([data-theme=light])`) outrank the pages' `:root` rules, so
+    `nothing.html` and `flyer.html` set `data-theme="light"`: the library's theme stays off and `plain.css` alone
+    decides. Bootstrap's font stack is `--font-system` (not `--font-sans`: SBM LA's curved Hebrew date uses an old,
+    undefined `var(--font-sans)` and so falls back to the page's Polin, as it always did).
+  - Checked again on the final build: every wall shot light, dark and light again: identical in both; the four dark
+    walls identical to the old build in dark; the other walls as before against the old build in light.
+- [ ] Flyers on the library (the user asked 2026-12-17: they barely used Bootstrap's classes), and **Bootstrap and
+  MDB removed from the repository**, waiting for the user's review. The flyers' content used only `mb-0`, `d-none`,
+  Bootstrap Icons and `--bs-body-font-family` (one script `--bs-border-width`); what tied them to Bootstrap was the
+  layout. `_layouts/flyer.html` now loads the library, `core.css`, `plain.css`, the new `assets/css/flyer.css`
+  (grey page, centred column) and, on a dark device, `assets/css/dark.css` (rewritten in the library's names); no
+  sidebar, header or Bootstrap dialogs (every flyer hid the sidebar and header itself, and none opens a dialog),
+  `siteLoad.js` in place of `docLoad.js`. 51 flyer files: `--bs-body-font-family` → `--font`;
+  `assets/js/flyers/multiZman.js` draws its line with `--line`.
+  - Deleted: `assets/libraries/bootstrap`, `assets/libraries/mdbootstrap`, `@types/bootstrap`, `_includes/modals/`,
+    `_includes/bootstrap/`, `assets/js/settings/docLoad.js`, `assets/css/style.css`, `accordian.css`, `print.css`.
+    `handler.js` and `docLoadBlock.js` no longer swap the right-to-left Bootstrap and MDB stylesheets (by link ids
+    `bs`, `mdb`, `bsr`) nor refresh MDB inputs; `docLoadBlock.js` opens only the library's not-supported dialog.
+    Icons added: `android2`, `apple`, `globe`, `sun-fill`. The credits drop Bootstrap and MDB.
+  - Checked by pixels on the final build (1440x900, full page, old, new, old again), all 86 flyers: light, 84
+    identical; dark, 83 identical; the rest are `-aio` fast flyers differing by subpixel antialiasing on two Hebrew
+    letters (349 pixels). Hazon Yosef rechecked (place switch, week arrows, days, ripple, suggestions; no console
+    errors).
+  - Found, not fixed: the calendar's accordion list has had no loading shimmer since `accordian.css` stopped loading
+    (the calendar's move); Hazon Yosef: picking a suggestion doesn't change the place when the URL already carries
+    `?hycal-selectedLocation=` (from an earlier place switch): `search.js` saves the choice and reloads, and the URL
+    wins. The same on `main`.
 - [ ] **Left: the user's review** of the simpler pages, Handasi and Hazon Yosef, then the merge into `main` (the user's
   decision; the live site changes then).
 
@@ -222,7 +257,8 @@ dark, phone and desktop, before going on; ask before every push.
 - The library is built (`scripts/ui/`, outputs in `assets/libraries/ui/`) and every component is on `/ui-sample`.
 - **Pages on the new layout:** `/` (its own layout, `home.html`), `/calendar`, `/parasha-kiddush`, `/404`, `/offline`,
   `/shaul-niyazov`, `/FAQ`, `/sunrise-test`, `/horizon-3d`, `/handasi-hazeman`, `/hazon-yosef-calendar` (awaiting review);
-  the shul-walls and printouts are on the library through `nothing.html` (awaiting review). Only the flyers use Bootstrap. `default.html` and
+  the shul-walls and printouts are on the library through `nothing.html`, and the flyers through `flyer.html` (awaiting
+  review). Bootstrap and MDB are gone from the repository. `default.html` and
   `/layout-preview` are deleted.
 - `/applecal` was deleted at the user's request, with no redirect.
 
@@ -256,8 +292,8 @@ everywhere; themes are variables, never a branch on the theme's name.
 
 - **Scope:** the interactive site (home, calendar, FAQ, Handasi, 3D horizon, offline, …) and, since 2026-12-17,
   Hazon Yosef (one UI library only), and since 2026-12-17 the shul-walls and printouts too, on the library with the
-  look they have ("Library, same looks"; `assets/css/plain.css`). Only the flyers keep their old files and look
-  (`_layouts/flyer.html`), so Bootstrap and MDB stay in the repository for them alone.
+  look they have ("Library, same looks"; `assets/css/plain.css`), and the flyers likewise (2026-12-17). Bootstrap
+  and MDB are deleted.
 - **Layout: keep everything where it is today, only restyle it.** In particular:
   - Navigation stays as is: slim/wide sidebar with saved places on desktop, top bar with a menu button on small
     screens, the ZY logo on its leaf background (`icon-bg`).
@@ -270,11 +306,11 @@ everywhere; themes are variables, never a branch on the theme's name.
 - **Migration path (2026-12-16):** the library can't share a page with Bootstrap (both have `.btn`, `.card`,
   `.container`…), so a **new layout `_layouts/site.html`** is built beside the old one and each page moves onto it
   when that page is migrated. `default.html` stays untouched until the last page has moved.
-- **Flyers' frozen layout:** today's `default.html` copied to `_layouts/flyer.html`; a `_config.yml` default gives it
-  to everything under `pages/flyers`. No flyer file is edited.
+- **Flyers' layout:** `_layouts/flyer.html`, given by a `_config.yml` default to everything under `pages/flyers`;
+  first a frozen copy of `default.html`, on the library since 2026-12-17.
 - **Dialogs in the layout step:** the frame, plus the simple shared dialogs (about, credits, haskamot, settings,
   mobile, places, not-supported) and the fail toast. The contents of location, export, notifications and shaah zmanit
-  move with the calendar step. The old `_includes/modals/` stay for unmigrated pages and the flyers.
+  move with the calendar step. The old `_includes/modals/` are deleted (2026-12-17).
 - **Checkpoint page:** a temporary unlinked page with only the new layout and its dialogs, deleted at clean-up.
 - **Sidebar or header:** the sidebar shows from `--with-sidebar` (60rem), where the slim sidebar and the calendar's two
   sides fit; below it, the header with its menu button. Today this was 992px.
@@ -324,14 +360,13 @@ everywhere; themes are variables, never a branch on the theme's name.
 3. Home: done (`/` on the library, `_layouts/home.html`).
 4. The simpler pages and Handasi: done, awaiting review.
 5. Clean-up: done (2026-12-17).
-6. Shul-walls and printouts: done, awaiting review. Left: the user's review, then the merge.
+6. Shul-walls and printouts: done, awaiting review.
+7. Flyers, and Bootstrap and MDB deleted: done, awaiting review. Left: the user's review, then the merge.
 
 Watch for:
 
-- `assets/js/settings/docLoadBlock.js` and `handler.js` swap right-to-left stylesheets by link ids `bs`, `mdb`, `bsr`.
-- Bootstrap events become `ui:show`, `ui:shown`, `ui:hide`, `ui:hidden` (they bubble). `show.bs.modal` and the like are
-  still used in `assets/js/ui/location-modal.js`, `pages/calendar.js` (both for Handasi), the other page scripts
-  and `pages/handasi-hazeman.html`.
+- Bootstrap events became `ui:show`, `ui:shown`, `ui:hide`, `ui:hidden` (they bubble); no `*.bs.*` event is left.
+- A shul-wall shows one look on its TV: give a new wall `look: light` or `look: dark` in its front matter.
 - Making a page on the library: start from a page already moved (`pages/calendar.html` with `layout: site`, or
   `pages/index.html`); dialogs follow `_includes/dialogs/text.html`; check the build diff (only that page's HTML may
   change) and Hazon Yosef's pages stay byte-identical.

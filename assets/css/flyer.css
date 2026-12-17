@@ -1,0 +1,11 @@
+/* The flyers (layout "flyer"), after plain.css: a grey page around the flyer, which sits in .maxWidthContainer.
+   What they took from the old site's style.css. */
+:root { --bg: #e5e5e5; }
+/* the flyer's top margin stays inside the page, as it did in the old layout's wrapper */
+body { display: flow-root; min-height: 100vh; }
+.maxWidthContainer {
+	margin-left: auto;
+	margin-right: auto;
+	width: clamp(16rem, 90vw, 80rem);
+	max-width: calc(100% - 2rem);
+}

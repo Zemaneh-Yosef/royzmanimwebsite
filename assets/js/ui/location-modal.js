@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * location-modal.js — the calendar's location modal (_includes/modals/location.html), in three tabs:
+ * location-modal.js — the calendar's location modal (_includes/dialogs/calendar-location.html), in three tabs:
  *   1. Prayer direction: rhumb-line bearing to Har HaBayit, compass, map
  *   2. Technical details: coordinates, elevation, timezone, then the atmosphere the zemanim are computed
  *      with for the selected date (climate / forecast, humidity, haze, light pollution, terrain)

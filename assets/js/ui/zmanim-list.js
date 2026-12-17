@@ -25,7 +25,7 @@ import { horizonHasBase } from "../core/zmanimSettings.js";
 
 /**
  * Tell the settings modal whether this place's horizon arrived with its base level: the elevation toggle's
- * default follows it (settings/docLoad.js). null: not known yet (a new place).
+ * default follows it (settings/settingsDialog.js). null: not known yet (a new place).
  * @param {boolean | null} hasBase
  */
 function announceHorizon(hasBase) {

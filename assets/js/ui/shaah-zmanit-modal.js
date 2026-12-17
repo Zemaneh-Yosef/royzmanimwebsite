@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * shaah-zmanit-modal.js — the GR"A seasonal-hour modal (_includes/modals/shaahZmanit.html), opened from the
+ * shaah-zmanit-modal.js — the GR"A seasonal-hour modal (_includes/dialogs/calendar-seasonal-hour.html), opened from the
  * (i) in the Seasonal Hour card. For the selected date it fills in the sunrise, sunset and seasonal hour
  *   - at sea level,
  *   - at the location's elevation (over a sea-level horizon),

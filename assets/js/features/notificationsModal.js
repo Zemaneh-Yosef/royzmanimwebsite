@@ -1,6 +1,6 @@
 // @ts-check
 
-// The calendar's Notifications window (_includes/modals/notifications.html): subscribe to the place on screen,
+// The calendar's Notifications window (_includes/dialogs/calendar-notifications.html): subscribe to the place on screen,
 // choose its zemanim and how long before each, and see or turn off the other places this browser is subscribed to.
 // Turning a place's notifications off keeps it saved (places.js); the sidebar's Places list removes it altogether.
 // Places and choices are kept by zmanNotifications.js; pushNotifications.js keeps the notification server in step.

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{ site.lang | default: 'en-US' }}">
+<html lang="{{ site.lang | default: 'en-US' }}" data-theme="light">
 	<head>
 		<meta charset="utf-8">
 		<meta http-equiv="X-UA-Compatible" content="IE=Edge" />
@@ -10,191 +10,27 @@
 		<meta name="description" content="The online Zemanim (Halachic Times) calendar according to Rabbi Ovadiah Yosef Zt'l for everywhere in the world." />
 		<meta name="keywords" content="Shema, Amidah, Hatzot, Chatzot, Midday, Plag, Mincha, Misheyakir, Alot Hashachar, Maran, Shulchan Aruch, Ben Ish Hai, Ben Ish Chai, Ohr Letzion, Rambam, Maimonides, Rabbi, Ovadia, Ovadiah, Yosef, Calendar, Zmanim, Daven, Davening, Zemaneh, Zemanim, זמנים, זמני, יוסף, zmanei yosef, sephardi, sfardi, sefardi, sepharadi, sephardic, sfardic" />
 
-		{% if page.accordian %}<link rel="stylesheet" href="/assets/css/accordian.css" />{% endif %}
-		<link id="bs" href="/assets/libraries/bootstrap/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous"/>
-		<link id="mdb" href="/assets/libraries/mdbootstrap/out.css" rel="stylesheet" crossorigin="anonymous"/>
-		<link rel="stylesheet" href="/assets/libraries/bsicon/bootstrap-icons.min.css">
+		{% comment %} The flyers: the site's UI library with the look they were made with (plain.css, as the printouts
+		and shul-walls). They show only their own content: each flyer hides the site's sidebar and header, so the
+		layout no longer has them. {% endcomment %}
+		<link rel="stylesheet" href="/assets/libraries/ui/ui.css" />
 		<link rel="stylesheet" href="/assets/css/core.css" />
-		<link rel="stylesheet" href="/assets/css/style.css" />
+		<link rel="stylesheet" href="/assets/css/plain.css" />
+		<link rel="stylesheet" href="/assets/css/flyer.css" />
 		<link rel="stylesheet" href="/assets/css/dark.css" media="screen and (prefers-color-scheme: dark)">
-		<link rel="stylesheet" media="print" href="/assets/css/print.css" />
 		<link href="/favicon.ico" rel="icon" type="image/x-icon" />
+		<script type="module" src="/assets/libraries/ui/ui.js"></script>
 {% include pwa.html %}
 	</head>
-	<body class="d-flex">
+	<body>
 		{% include polyfills.html %}
-		{% include modals/notSupported.html %}
+		{% include dialogs/not-supported.html %}
+		<div id="languageSelector"></div>
 		<script src="/assets/libraries/supValuesOf.js"></script>
 		<script src="/assets/js/settings/docLoadBlock.js"></script>
-		<div class="d-none d-lg-flex flex-column flex-shrink-0" id="sidebar">
-			<a href="/" id="sidebarLogo" class="link-body-emphasis text-decoration-none" data-bs-toggle="tooltip" data-bs-placement="right" data-bs-original-title="Zemaneh Yosef - Rabbi Ovadiah Yosef Calendar">
-				{% include image.html name="icon-text" sizes="72px" class="sidebar-slim-only" alt="Zemaneh Yosef Icon" %}
-				{% include image.html name="logo" sizes="235px" class="sidebar-wide-only" alt="Zemaneh Yosef - Rabbi Ovadiah Yosef Calendar" %}
-			</a>
-			<ul class="nav nav-pills nav-flush flex-column sidebar-actions sidebar-slim-only">
-				<li class="nav-item" data-bs-toggle="tooltip" data-bs-placement="right" data-bs-original-title="Your Places">
-					<a href="#" class="nav-link py-3 border-bottom rounded-0" data-bs-toggle="modal" data-bs-target="#placesModal" aria-label="Your Places">
-						<i class="bi bi-geo-alt"></i>
-					</a>
-				</li>
-			</ul>
-			<nav class="sidebar-places sidebar-wide-only" aria-labelledby="sidebarPlacesHeading">
-				<h2 class="sidebar-heading" id="sidebarPlacesHeading">
-					<span class="lang lang-he">המקומות שלי</span>
-					<span class="lang lang-he-Latn">Your Places</span>
-					<span class="lang lang-en">Your Places</span>
-				</h2>
-				{% include places-list.html %}
-			</nav>
-			<ul class="nav nav-pills nav-flush flex-column mt-auto sidebar-actions">
-				<li class="nav-item" data-bs-toggle="tooltip" data-bs-placement="right" data-bs-original-title="Mobile App Download">
-					<a href="#" class="nav-link py-3 border-bottom rounded-0" data-bs-toggle="modal" data-bs-target="#mobileModal">
-						<i class="bi bi-phone"></i>
-						<span class="sidebar-label">
-							<span class="lang lang-he">הורדת האפליקציה</span>
-							<span class="lang lang-he-Latn">Mobile App</span>
-							<span class="lang lang-en">Mobile App</span>
-						</span>
-					</a>
-				</li>
-				<li class="nav-item" data-bs-toggle="tooltip" data-bs-placement="right" data-bs-original-title="Settings">
-					<a href="#" class="nav-link py-3 border-bottom rounded-0" data-bs-toggle="modal" data-bs-target="#settingsModal">
-						<i class="bi bi-wrench-adjustable"></i>
-						<span class="sidebar-label">
-							<span class="lang lang-he">תְצוּרָה</span>
-							<span class="lang lang-he-Latn">Settings</span>
-							<span class="lang lang-en">Settings</span>
-						</span>
-					</a>
-				</li>
-			</ul>
-			<div class="dropdown border-bottom sidebar-actions">
-				<a href="#" class="nav-link py-3 link-body-emphasis text-decoration-none dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-					<i class="bi bi-question-circle-fill"></i>
-					<span class="sidebar-label">
-						<span class="lang lang-he">מידע</span>
-						<span class="lang lang-he-Latn">About</span>
-						<span class="lang lang-en">About</span>
-					</span>
-				</a>
-				<ul class="dropdown-menu text-small shadow">
-					<li><a class="dropdown-item" data-bs-toggle="modal" data-bs-target="#aboutModal">
-						<span class="lang lang-he">על אודות</span>
-						<span class="lang lang-he-Latn">About</span>
-						<span class="lang lang-en">About</span>
-					</a></li>
-					<li><a class="dropdown-item" data-bs-toggle="modal" data-bs-target="#creditModal">
-						<span class="lang lang-he">נקודות זכות</span>
-						<span class="lang lang-he-Latn">Credits</span>
-						<span class="lang lang-en">Credits</span>
-					</a></li>
-					<li><a class="dropdown-item" data-bs-toggle="modal" data-bs-target="#haskamotModal">
-						<span class="lang lang-he">הסכמות</span>
-						<span class="lang lang-he-Latn">Haskamot</span>
-						<span class="lang lang-en">Approbations</span>
-					</a></li>
-					<li><hr class="dropdown-divider"></li>
-					<li><a class="dropdown-item" href="https://github.com/Zemaneh-Yosef/royzmanimwebsite">Source Code</a></li>
-				</ul>
-			</div>
-			<div class="sidebar-actions" data-bs-toggle="tooltip" data-bs-placement="right" data-bs-original-title="Wider sidebar" data-sidebar-tooltip>
-				<button type="button" class="nav-link py-3 w-100" data-sidebar-toggle aria-label="Wider sidebar">
-					<i class="bi bi-chevron-double-right sidebar-toggle-icon"></i>
-					<span class="sidebar-label">
-						<span class="lang lang-he">צמצם</span>
-						<span class="lang lang-he-Latn">Collapse</span>
-						<span class="lang lang-en">Collapse</span>
-					</span>
-				</button>
-			</div>
-		</div>
-		<div style="flex: 1 1; min-width: 0;">
-			<header class="navbar d-lg-none mb-1">
-				<div class="container-fluid">
-					<a class="navbar-brand" href="/">
-						{% include image.html name="logo" sizes="208px" id="logoNavbar" alt="Link to the Home Page" %}
-					</a>
-					<button class="navbar-toggler ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNavDropdown" aria-controls="navbarNavDropdown" aria-expanded="false" aria-label="Toggle navigation">
-						<span class="navbar-toggler-icon"></span>
-					</button>
-					<nav class="collapse navbar-collapse" id="navbarNavDropdown">
-						<ul class="navbar-nav ms-auto mb-2 mb-lg-0" style="text-align: end;">
-							<li class="nav-item">
-								<a class="nav-link" data-bs-toggle="modal" data-bs-target="#placesModal">
-									<span class="lang lang-he">המקומות שלי</span>
-									<span class="lang lang-he-Latn">Your Places</span>
-									<span class="lang lang-en">Your Places</span>
-								</a>
-							</li>
-							<li class="nav-item">
-								<a class="nav-link" data-bs-toggle="modal" data-bs-target="#settingsModal">
-									<span class="lang lang-he">תְצוּרָה</span>
-									<span class="lang lang-he-Latn">Settings</span>
-									<span class="lang lang-en">Settings</span>
-								</a>
-							</li>
-							<li class="nav-item">
-								<a class="nav-link" data-bs-toggle="modal" data-bs-target="#aboutModal">
-									<span class="lang lang-he">על אודות</span>
-									<span class="lang lang-he-Latn">About</span>
-									<span class="lang lang-en">About</span>
-								</a>
-							</li>
-							<li class="nav-item">
-								<a class="nav-link" data-bs-toggle="modal" data-bs-target="#creditModal">
-									<span class="lang lang-he">נקודות זכות</span>
-									<span class="lang lang-he-Latn">Credits</span>
-									<span class="lang lang-en">Credits</span>
-								</a>
-							</li>
-							<li class="nav-item">
-								<a class="nav-link" data-bs-toggle="modal" data-bs-target="#haskamotModal">
-									<span class="lang lang-he">הסכמות</span>
-									<span class="lang lang-he-Latn">Haskamot</span>
-									<span class="lang lang-en">Approbations</span>
-								</a>
-							</li>
-						</ul>
-					</nav>
-				</div>
-			</header>
-			<main class="maxWidthContainer mt-2">
-				{{ content }}
-			</main>
-		</div>
-		<!-- Modal -->
-		<div class="modal fade modal-xl" id="aboutModal" tabindex="-1" aria-labelledby="aboutModalLabel" aria-hidden="true">
-			<div class="modal-dialog">
-				<div class="modal-content">
-					<div class="modal-header">
-						<h5 class="modal-title" id="aboutModalLabel">About Our Website</h5>
-						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-					</div>
-					<div class="modal-body">{% capture my_include %}{% include about.md %}{% endcapture %}
-						{{ my_include | markdownify }}</div>
-				</div>
-			</div>
-		</div>
-		<div class="modal fade modal-xl" id="creditModal" tabindex="-1" aria-labelledby="creditModalLabel" aria-hidden="true">
-			<div class="modal-dialog">
-				<div class="modal-content">
-					<div class="modal-header">
-						<h5 class="modal-title" id="creditModalLabel">Credits</h5>
-						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-					</div>
-					<div class="modal-body">{% capture my_include %}{% include credits.md %}{% endcapture %}
-						{{ my_include | markdownify }}</div>
-				</div>
-			</div>
-		</div>
-		{% include modals/haskamot.html %}
-		{% include modals/settings.html %}
-		{% comment %}
-		{% include modals/calendar.html %}
-		{% endcomment %}
-		{% include modals/mobile.html %}
-		{% include modals/places.html %}
-		<script src="/assets/js/settings/docLoad.js" type="module"></script>
-		<script src="/assets/libraries/bootstrap/js/bootstrap.bundle.min.js"></script>
+		<main class="maxWidthContainer mt-2">
+			{{ content }}
+		</main>
+		<script src="/assets/js/settings/siteLoad.js" type="module"></script>
 	</body>
 </html>

@@ -24,7 +24,7 @@ import { nextFrame, earliestYear } from "../../misc/util.js";
 // Added at the end of <head>: after the library and plain.css, before the page's own styles, which still win.
 const fixedLayoutStyle = document.createElement("style");
 fixedLayoutStyle.textContent = `
-	:root, :root[data-theme] {
+	:root {
 		font-size: 16px;
 		color-scheme: light;
 		--text: #212529;

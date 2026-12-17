@@ -13,7 +13,7 @@ defaults:
     values:
       permalink: /:basename:output_ext
       layout: "site"
-  # The flyers keep the look they were made with: a frozen copy of the old default layout
+  # The flyers: their own layout, without the site's sidebar and header (each flyer hides them)
   - scope:
       path: "pages/flyers"
     values:

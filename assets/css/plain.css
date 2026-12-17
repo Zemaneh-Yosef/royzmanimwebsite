@@ -6,25 +6,37 @@
  * - Sizes don't grow with the screen (a wall is a TV, a printout a sheet): with --grow at 0 the spacing tokens are
  *   Bootstrap's spacers (--sp-1 .25rem, --sp-2 .5rem, --sp-5 1rem, --sp-6 1.5rem) and --pad its card padding.
  * - White, or Bootstrap's dark grey on a device set to dark, as before (the print scripts keep a printout light).
+ *   The layouts set data-theme="light", which turns the library's own dark theme off; the dark values here are
+ *   at the strength of a plain :root, so a page's own :root rules still win over them, as they did over Bootstrap's.
  */
-:root, :root[data-theme] {
+:root {
 	--grow: 0rem;
-	--font: var(--font-sans);
-	--font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", "Liberation Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+	--font: var(--font-system);
+	--font-system: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", "Liberation Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
 	--bg: #fff; --panel: #fff; --text: #212529; --muted: rgba(33, 37, 41, .75);
 	--border: #dee2e6; --card-border: rgba(0, 0, 0, .175);
 	--link: #0d6efd;
+	--card-cap: rgba(33, 37, 41, .03); /* a card header's tint */
 	--r-l: .375rem; /* cards */
 	--shadow-1: none;
 	color-scheme: light;
 }
+/* Dark: by the device's setting, unless the page fixes its look with data-look (the shul-walls, which show one look on the TV) */
 @media (prefers-color-scheme: dark) {
-	:root, :root[data-theme] {
+	:root:where(:not([data-look=light])) {
 		--bg: #212529; --panel: #212529; --text: #dee2e6; --muted: rgba(222, 226, 230, .75);
 		--border: #495057; --card-border: rgba(255, 255, 255, .15);
 		--link: #6ea8fe;
+		--card-cap: rgba(222, 226, 230, .03);
 		color-scheme: dark;
 	}
+}
+:root:where([data-look=dark]) {
+	--bg: #212529; --panel: #212529; --text: #dee2e6; --muted: rgba(222, 226, 230, .75);
+	--border: #495057; --card-border: rgba(255, 255, 255, .15);
+	--link: #6ea8fe;
+	--card-cap: rgba(222, 226, 230, .03);
+	color-scheme: dark;
 }
 html { font-size: 100%; }
 @media (prefers-reduced-motion: no-preference) { :root { scroll-behavior: smooth; } }
@@ -75,7 +87,7 @@ legend + * { clear: left; }
 	border-color: var(--card-border); background-color: var(--card-bg); color: var(--text); overflow-wrap: break-word;
 }
 /* a flush card's title (the library's .card-head) and padded part, as Bootstrap's .card-header and .card-body */
-.card-head { margin-bottom: 0; padding: var(--sp-2) var(--card-head-px); border-bottom-color: var(--card-border); background-color: rgba(33, 37, 41, .03); color: var(--card-color); font-size: inherit; font-weight: inherit; }
+.card-head { margin-bottom: 0; padding: var(--sp-2) var(--card-head-px); border-bottom-color: var(--card-border); background-color: var(--card-cap); color: var(--card-color); font-size: inherit; font-weight: inherit; }
 .card-head:first-child { border-radius: calc(var(--r-l) - var(--line)) calc(var(--r-l) - var(--line)) 0 0; }
 .card-body { flex: 1 1 auto; padding: var(--card-py) var(--card-px); color: var(--card-color); }
 .list {
