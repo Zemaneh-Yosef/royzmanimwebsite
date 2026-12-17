@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="{{ site.lang | default: 'en-US' }}" data-theme="light" data-fixed-look>
+	<head>
+		<meta charset="utf-8">
+		<meta http-equiv="X-UA-Compatible" content="IE=Edge" />
+		<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+		<meta name="viewport" id="meta-zoom" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, minimum-scale=1.0">
+
+		<title>{% if page.title and site.title != page.title %}{{ page.title }} | {% endif %}{{ site.title }}</title>
+		<meta name="description" content="The online Zemanim (Halachic Times) calendar according to Rabbi Ovadiah Yosef Zt'l for everywhere in the world." />
+		<meta name="keywords" content="Shema, Amidah, Hatzot, Chatzot, Midday, Plag, Mincha, Misheyakir, Alot Hashachar, Maran, Shulchan Aruch, Ben Ish Hai, Ben Ish Chai, Ohr Letzion, Rambam, Maimonides, Rabbi, Ovadia, Ovadiah, Yosef, Calendar, Zmanim, Daven, Davening, Zemaneh, Zemanim, זמנים, זמני, יוסף, zmanei yosef, sephardi, sfardi, sefardi, sepharadi, sephardic, sfardic" />
+
+		{% comment %} The flyers: the site's UI library with the look they were made with (plain.css, as the printouts
+		and shul-walls). They show only their own content: each flyer hides the site's sidebar and header, so the
+		layout no longer has them. {% endcomment %}
+		<link rel="stylesheet" href="/assets/libraries/ui/ui.css" />
+		<link rel="stylesheet" href="/assets/css/core.css" />
+		<link rel="stylesheet" href="/assets/css/plain.css" />
+		<link rel="stylesheet" href="/assets/css/flyer.css" />
+		<link rel="stylesheet" href="/assets/css/dark.css" media="screen and (prefers-color-scheme: dark)">
+		<link href="/favicon.ico" rel="icon" type="image/x-icon" />
+		<script type="module" src="/assets/libraries/ui/ui.js"></script>
+{% include pwa.html %}
+	</head>
+	<body>
+		{% include polyfills.html %}
+		{% include dialogs/not-supported.html %}
+		<div id="languageSelector"></div>
+		<script src="/assets/libraries/supValuesOf.js"></script>
+		<script src="/assets/js/settings/docLoadBlock.js"></script>
+		<main class="maxWidthContainer mt-2">
+			{{ content }}
+		</main>
+		<script src="/assets/js/settings/siteLoad.js" type="module"></script>
+	</body>
+</html>
