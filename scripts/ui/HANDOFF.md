@@ -15,7 +15,7 @@ Start by pulling the branch and reading this file. Before stopping, commit, and 
 without a push the other instance won't see it.
 
 **To carry on:** `git checkout ui-library && git pull`, read this file and `GUIDELINES.md`, then take the first
-unticked step under "Progress" (now: the simpler pages). Show the user each checkpoint with screenshots in light and
+unticked step under "Progress" (now: the review of four simpler pages, then the other three). Show the user each checkpoint with screenshots in light and
 dark, phone and desktop, before going on; ask before every push.
 
 ## Progress
@@ -93,16 +93,21 @@ dark, phone and desktop, before going on; ask before every push.
     coordinates show the map and 419 time zones; too-short warning; a failed search's toast; `?modalShow=tekufa`; the
     phone menu; the section links; the carousel; the approbations; no console errors; Bootstrap isn't loaded. Not
     checked: "Use my device location" (needs a real device permission), Hebrew.
-- [ ] Simpler pages (next). Still on the old `_layouts/default.html`, smallest first: `pages/parasha-kiddush.html`
-  (8 lines), `pages/404.md`, `pages/offline.html`, `pages/shaul-niyazov.md`, `pages/sunrise-test.html`,
-  `pages/horizon-3d.html`, `pages/faq.html` (610). Each moves to `layout: site` with the library's markup, as the
-  calendar did. Check each one's scripts for Bootstrap/MDB use first (`grep -n "bootstrap\|mdb\|bs\." `).
+- [ ] Simpler pages (next). Moved to `layout: site` on 2026-12-17, **waiting for the user's review** (screenshots
+  shown): `pages/parasha-kiddush.html` (the year is a library `field`), `pages/404.md` (layout only; "Go back" got
+  `href="#"`), `pages/offline.html` (library buttons, sizes from tokens, the heading is now an `h1`),
+  `pages/shaul-niyazov.md` (the library's carousel, photos whole at one height; it no longer turns by itself, as
+  Bootstrap's `data-bs-ride` did). Build diff: only those four pages changed. Checked: desktop and phone, light and
+  dark, no new console errors. Not checked: Hebrew, the offline page served by the service worker.
+  - Seen, not ours: `/parasha-kiddush` lists nothing, on `main` too: `parasha-kiddush.js` calls
+    `jCal.getParshaYearType`, which no longer exists. Told the user; not fixed unasked.
+  - Still on `_layouts/default.html`, next: `pages/sunrise-test.html`, `pages/horizon-3d.html`, `pages/faq.html` (610).
+    Check each one's scripts for Bootstrap/MDB use first (`grep -n "bootstrap\|mdb\|bs\." `).
 - [ ] Handasi (`pages/handasi-hazeman.html`, 1178 lines): the biggest left. It runs `pages/calendar.js`,
   `ui/location-modal.js`, `ui/solar-icons.js` and `modals/location.html` on Bootstrap (see the calendar's notes).
   When it moves: give it `_includes/dialogs/calendar-location.html`, then drop the Bootstrap listeners and names from
   those three scripts and the aliases in `calendar.css`, and delete `modals/location.html`. It logs errors for
   Brooklyn from `ROYZmanim.js` `getNetz`, which this branch didn't cause: mention them to the user, don't fix unasked.
-- [ ] Simpler pages
 - [ ] Clean-up, and comparison of Hazon Yosef, flyers, shul-walls and printouts with `main`: delete
   `pages/layout-preview.html` and `_includes/toasts/fail-toast-ui.html` if still unused; once no page uses
   `_layouts/default.html`, ask the user whether to delete it (the flyers have their frozen `flyer.html`; print and
@@ -119,7 +124,8 @@ dark, phone and desktop, before going on; ask before every push.
 ## Where things stand
 
 - The library is built (`scripts/ui/`, outputs in `assets/libraries/ui/`) and every component is on `/ui-sample`.
-- **Pages on the new layout:** `/` (its own layout, `home.html`), `/calendar`, and `/layout-preview` (delete at the clean-up).
+- **Pages on the new layout:** `/` (its own layout, `home.html`), `/calendar`, `/parasha-kiddush`, `/404`, `/offline`,
+  `/shaul-niyazov` (these four awaiting review), and `/layout-preview` (delete at the clean-up).
 - `/applecal` was deleted at the user's request, with no redirect.
 
 ## The goal
@@ -246,4 +252,4 @@ Preview: `bundle exec jekyll serve --incremental --safe --port 4000` (`jekyll-se
 *is* in git). With `--safe`, the WebP image copies and the old-browser step are missing, so the logos don't load;
 `bundle exec jekyll serve --incremental --port 4001` does both and takes a few seconds. Don't run both at once: they
 share `_site`. To compare pages before and after, build each with `-d` into a scratch folder and `diff -rq` them.
-On Windows, Node comes from fnm: run `fnm env --shell powershell | Out-String | Invoke-Expression` first.
+In a Linux container, build with `LANG=C.UTF-8` (otherwise Jekyll fails on the Hebrew file names). On Windows, Node comes from fnm: run `fnm env --shell powershell | Out-String | Invoke-Expression` first.

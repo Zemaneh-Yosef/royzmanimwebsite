@@ -1,34 +1,30 @@
 ---
 title: In memory of...Ḥaim Shaul Niyazov
 permalink: /shaul-niyazov
+layout: site
 ---
 
-<div id="hsnCarousel" class="carousel slide" data-bs-ride="carousel">
-  <div class="carousel-inner text-center">
-    <div class="carousel-item active">
-      <img src="/assets/images/shaul/31.jpg" alt="Hachnasat Sefer Torah">
-    </div>
-    <div class="carousel-item">
-      <img src="/assets/images/shaul/lcm.jpeg" alt="LCM Sepharadic Minyan - Selihot">
-    </div>
-    <div class="carousel-item">
-      <img src="/assets/images/shaul/55.jpg" alt="Hachnasat Sefer Torah">
-    </div>
+<div class="carousel" id="hsnCarousel">
+  <div class="carousel-track">
+    <img src="/assets/images/shaul/31.jpg" alt="Hachnasat Sefer Torah">
+    <img src="/assets/images/shaul/lcm.jpeg" alt="LCM Sepharadic Minyan - Selihot">
+    <img src="/assets/images/shaul/55.jpg" alt="Hachnasat Sefer Torah">
   </div>
-  <button class="carousel-control-prev" type="button" data-bs-target="#hsnCarousel" data-bs-slide="prev">
-    <span class="carousel-control-prev-icon" aria-hidden="true"></span>
-    <span class="visually-hidden">Previous</span>
-  </button>
-  <button class="carousel-control-next" type="button" data-bs-target="#hsnCarousel" data-bs-slide="next">
-    <span class="carousel-control-next-icon" aria-hidden="true"></span>
-    <span class="visually-hidden">Next</span>
-  </button>
+  <div class="carousel-bar">
+    <button type="button" class="btn btn-icon btn-sm" data-go="prev" aria-label="Previous"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+    <button type="button" class="carousel-dot" data-go="0" aria-current="true" aria-label="Hachnasat Sefer Torah"></button>
+    <button type="button" class="carousel-dot" data-go="1" aria-label="LCM Sepharadic Minyan - Selihot"></button>
+    <button type="button" class="carousel-dot" data-go="2" aria-label="Hachnasat Sefer Torah"></button>
+    <button type="button" class="btn btn-icon btn-sm" data-go="next" aria-label="Next"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+  </div>
 </div>
 
 <style>
-    #hsnCarousel img {
-        height: 300px;
-        display: inline-block;
+    #hsnCarousel { margin-bottom: var(--sp-5); }
+    /* The photos differ in shape: each is shown whole, at one height, centred in its slide */
+    #hsnCarousel .carousel-track img {
+        height: calc(.85 * var(--column));
+        object-fit: contain;
     }
 </style>
 
