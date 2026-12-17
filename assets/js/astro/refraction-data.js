@@ -37,10 +37,10 @@
  */
 
 import { chainProviders } from "./royzmanim-spa-corrections.js";
-import { providerFromNormals, providerFromSnapshot, snapshotProvider, snapshotHasHumidity, snapshotLacksSeaTemperature } from "../core/refraction-snapshot.js";
+import { providerFromNormals, providerFromSnapshot, snapshotProvider, snapshotHasHumidity, snapshotLacksSeaTemperature, atmosphereSourceOf } from "../core/refraction-snapshot.js";
 import { createAutoAtmosphere } from "./auto-atmosphere.js";
 import { createServerPathAtmosphere } from "./path-atmosphere.js";
-import { fetchOpenMeteoNormals, openMeteoBlockedUntil } from "./open-meteo-atmosphere.js";
+import { fetchOpenMeteoNormals, openMeteoBlockedUntil, clearOpenMeteoBlock } from "./open-meteo-atmosphere.js";
 import { fetchNearestNormals } from "./nws-atmosphere.js";
 import { forecastDomains, hazeDomains, runState } from "./model-runs.js";
 import { fetchHorizonForArea, fetchTerrainVersion, sameTerrain, terrainOf, areaContains, HorizonPendingError } from "./horizon-client.js";
@@ -124,9 +124,60 @@ const CELLS_KEY = `refraction:v${CACHE_VERSION}:cells`;
 export { providerFromNormals, snapshotProvider, providerFromSnapshot } from "../core/refraction-snapshot.js";
 
 /**
- * @typedef {{ fetchedAt: number, table: ProviderSnapshot, cell?: [number, number] | null }} CachedForecast
+ * @typedef {{ fetchedAt: number, table: ProviderSnapshot, cell?: [number, number] | null, kind?: "path" | "fallback" }} CachedForecast
  *   cell: the centre of the weather model's cell Open-Meteo answered from (null: its source reported none)
+ *   kind: "path" = Open-Meteo's path profiles; "fallback" = what stood in when they could not be had (the server's
+ *     forecast along the path, a single temperature). Entries from before it was stored: "path" when they have a cell.
  */
+
+/**
+ * Whether a stored forecast holds Open-Meteo's path profiles (rather than a fallback).
+ * @param {CachedForecast | null | undefined} f
+ */
+const isPathForecast = (f) => !!f && (f.kind ? f.kind === "path" : Array.isArray(f.cell));
+
+/** GFS publishes a run about this long after the time it starts from. */
+const GFS_PUBLISH_DELAY_MS = 5 * 60 * 60 * 1000;
+
+/**
+ * When the refraction server's forecast run could first be had (epoch ms): its cycle ("YYYYMMDDHH", the run's
+ * start, UTC) plus GFS_PUBLISH_DELAY_MS. 0 when unknown.
+ * @param {string | null | undefined} cycle
+ */
+export function serverRunAvailableAt(cycle) {
+	const m = /^(\d{4})(\d{2})(\d{2})(\d{2})$/.exec(cycle ?? "");
+	return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4]) + GFS_PUBLISH_DELAY_MS : 0;
+}
+
+/**
+ * Only the events a provider answers with profiles along the line of sight: a stored snapshot also holds what
+ * stood in where those were missing (the server's climatology, normals), which must not beat fresher data.
+ * @param {AtmosphereProvider} p @returns {AtmosphereProvider}
+ */
+const pathEventsOnly = (p) => (date, event, geo) => {
+	const spec = p(date, event, geo);
+	return atmosphereSourceOf(spec) === "forecast-path" ? spec : null;
+};
+
+/**
+ * The provider when a stored Open-Meteo path forecast is at hand but the download just made is not a complete
+ * path forecast:
+ *   - the path profiles failed: the stored ones, except that the server's forecast along the path comes first
+ *     where its run came out after they were fetched (it then holds the newer weather, for the ~7 days it
+ *     reaches); then the fallback, the normals.
+ *   - the path profiles came back incomplete (a model or the sea temperatures missing): the new ones, the stored
+ *     ones where the new have none, then the rest.
+ * The normals end the chain so that chainProviders checks every answer against this place's normal.
+ * @param {{ stored: CachedForecast, fresh: AtmosphereProvider, freshPath?: AtmosphereProvider | null,
+ *           serverForecast?: AtmosphereProvider | null, serverCycle?: string | null, normals: Normals | null }} o
+ * @returns {AtmosphereProvider}
+ */
+export function providerWithStoredPath({ stored, fresh, freshPath = null, serverForecast = null, serverCycle = null, normals }) {
+	const fromStore = pathEventsOnly(providerFromSnapshot(stored.table, null));
+	const serverNewer = !!serverForecast && serverRunAvailableAt(serverCycle) > stored.fetchedAt;
+	const head = freshPath ? [freshPath, fromStore] : serverNewer ? [serverForecast, fromStore] : [fromStore];
+	return chainProviders(...head, fresh, providerFromNormals(normals));
+}
 
 /**
  * @typedef {Object} CachedRefraction
@@ -926,9 +977,12 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 	// each kind is read from, fetched for and stored under the place that serves this location for it (placesFor)
 	const { places: p, cached, sky: storedSky } = await readStored(lat, lon);
 	inUse = [...new Set(Object.values(p).map(s => s.id))];
+	// a forced reload asks Open-Meteo again even while a 429's wait (remembered across loads) runs
+	if (options.force) clearOpenMeteoBlock();
 	const runs = !options.force && cached?.forecast
 		? await runState(forecastDomains(p.forecast.lat, p.forecast.lon), cached.forecast.fetchedAt, FORECAST_TTL_MS) : null;
-	const freshForecast = cached?.forecast && runs?.current
+	// a stored fallback is never current: Open-Meteo is asked again (unless a 429's wait still runs, here or remembered from another load)
+	const freshForecast = cached?.forecast && runs?.current && (isPathForecast(cached.forecast) || openMeteoBlockedUntil())
 		&& (!options.humidity || snapshotHasHumidity(cached.forecast.table))
 		&& (!options.seaSurface || !snapshotLacksSeaTemperature(cached.forecast.table)) ? cached.forecast : null;
 	// normals stored without dew points are fetched again when humidity is wanted
@@ -1088,6 +1142,34 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 	/** @type {AtmosphereProvider} */
 	const provider = atm?.provider ?? providerFromNormals(normals) ?? (() => null);
 
+	// read now: the snapshot below is stored when the page is idle
+	const kind = atm?.forecastSource === "open-meteo-path" ? "path" : "fallback";
+	// incomplete: the path profiles came back, but a model or the sea temperatures failed (atm.forecast.lastError)
+	const partial = kind === "path" && !!atm?.forecast?.lastError;
+
+	// A stored Open-Meteo path forecast (readStored keeps it only under FORECAST_MAX_AGE_MS old) and a download that
+	// is not a complete one: the stored set is used with it (providerWithStoredPath), and kept rather than overwritten
+	if (atm && (kind === "fallback" || partial) && isPathForecast(cached?.forecast)) {
+		const stored = /** @type {CachedForecast} */ (cached?.forecast);
+		const age = `${Math.round((Date.now() - stored.fetchedAt) / 60000)} min old`;
+		const serverNewer = !partial && serverRunAvailableAt(atm.paths?.cycle) > stored.fetchedAt;
+		notes.push(partial ? `path forecast incomplete; the stored one (${age}) fills in and is kept`
+			: serverNewer ? `path forecast download failed; the server's newer run along the path first, then the stored one (${age})`
+			: `path forecast download failed; using the stored one (${age})`);
+		return {
+			provider: providerWithStoredPath({ stored, fresh: provider, normals,
+				freshPath: partial ? atm.forecast.provider : null,
+				serverForecast: atm.paths?.forecastProvider ?? null, serverCycle: atm.paths?.cycle ?? null }),
+			horizon, normals,
+			// what the times rest on: the new download when it is in use, else the stored one
+			forecastFetchedAt: partial || serverNewer ? fetchedAt : stored.fetchedAt,
+			fromCache: !partial && !serverNewer,
+			haze: await hazeP,
+			notes,
+			horizonRetryS
+		};
+	}
+
 	if (gotForecast) {
 		// kept by the path model's cell Open-Meteo reported (none from NWS, Open-Meteo's single temperature or the
 		// server alone: then only within GPS noise)
@@ -1096,7 +1178,7 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 		// nowhere to keep it (no IndexedDB: the notification server, which loads every place's forecast itself)
 		if (typeof indexedDB !== "undefined") whenIdle(() => {
 			/** @type {CachedForecast} */
-			const forecast = { fetchedAt, table: snapshotProvider(provider, null, yesterdayAt(p.forecast.lon), FORECAST_DAYS), cell: cell ?? null };
+			const forecast = { fetchedAt, table: snapshotProvider(provider, null, yesterdayAt(p.forecast.lon), FORECAST_DAYS), cell: cell ?? null, kind };
 			writeForPlace(p.forecast, "forecast", forecast, cell);
 		});
 	} else if (cached?.forecast) {

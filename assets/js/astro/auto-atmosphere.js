@@ -29,10 +29,12 @@
  *   1. Open-Meteo path profiles (open-meteo-path.js), the next 16 days: temperatures from the ground
  *      to ~3 km at 9 points along the line of sight, plus the sea temperature where it crosses water,
  *      from the model chosen for the place (open-meteo-path.js says which). Worldwide.
- *      Until they arrive, and if they fail: a forecast at the observer only - NWS where it has a grid
- *      (US), otherwise Open-Meteo. It is fetched alongside, so it is there within a second or two.
- *   2. Your refraction-server, if serverUrl is given and the place is in its regions: typical path
- *      profiles (climatology) for dates past the forecast.
+ *      Until they arrive, and if they fail: your refraction-server's forecast along the same line of sight
+ *      (GFS, about 7 days; if serverUrl is given and the place is in its regions), then for the dates it
+ *      doesn't reach a forecast at the observer only - NWS where it has a grid (US), otherwise Open-Meteo.
+ *      The server's forecast is fetched alongside the path profiles; the single temperature too, except with
+ *      `wait` (as refraction-data.js calls it), where it is fetched only once the path profiles have failed.
+ *   2. Your refraction-server: typical path profiles (climatology) for dates past the forecast.
  *   3. Monthly normals at the observer: the average temperature at the time of sunrise and of sunset,
  *      from Open-Meteo's archive of the ERA5 reanalysis (5 years), for the exact spot.
  *   4. Otherwise: the calculator's default model.
@@ -121,9 +123,9 @@ export async function createAutoAtmosphere(latitude, longitude, options = {}) {
 		/** @type {any} */ normals: options.normals ?? null,
 	};
 
-	// the single-temperature forecast only until the path profiles are in (as before: where the paths
-	// have no profile, the server's climatology is preferred to one temperature)
-	const compose = () => chainProviders(state.path ? state.path.provider : state.single?.provider,
+	// Open-Meteo's path profiles when in; else (loading, or failed) the server's forecast along the path (GFS, about
+	// 7 days), then the single-temperature forecast for the dates it doesn't reach. Then the server's climatology, the normals.
+	const compose = () => chainProviders(...(state.path ? [state.path.provider] : [state.paths?.forecastProvider, state.single?.provider]),
 		state.paths?.provider, state.normals ? monthlyClimate(state.normals) : null);
 	let current = compose();
 	/** what the calculator holds: always the latest data @type {(date: any, event: any, geo: any) => any} */
