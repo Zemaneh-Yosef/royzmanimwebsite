@@ -499,8 +499,8 @@ class ZemanimMathBase {
 	 * The day's base levels (ZemanimConfig.baseLevel) and the times they give, or null to count as before: no
 	 * horizon set, no base candidates in it for the day's sunrise or sunset direction, or baseLevel not true.
 	 *  - listed: the elevated sunrise over the sunrise's base and the elevated sunset over the sunset's, each
-	 *    from the person's own place and height, over the land of the area's vantage point nearest it
-	 *    (ROYSPACalculator.getBaseLevelFromSet), so with a base at sea level they are the elevated times;
+	 *    from the person's own place and height, over the land the server finds for that place and eye
+	 *    (ROYSPACalculator.getBaseLevelFromSet; the area's nearest vantage point's while those can't be had), so with a base at sea level they are the elevated times;
 	 *  - hours: the pair the seasonal hours are counted from. The two bases put the Sun at different angles below
 	 *    the horizontal at the two listed times; the hours take the lower Sun's angle at both ends (the
 	 *    longer of the two days with one base at both ends), so the day is centred on hatzot with equal hours,

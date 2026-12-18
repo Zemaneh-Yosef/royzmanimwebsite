@@ -1119,7 +1119,7 @@ async function main() {
 	async function setupZmanim() {
 		if (!zmanimDay) makeZmanimDay(undefined);
 		try {
-			const r = await loadRefraction(lat, lon, { humidity: settings.refraction.humidity(), seaSurface: settings.refraction.seaSurfaceLayer() });
+			const r = await loadRefraction(lat, lon, { heightM: elevation, humidity: settings.refraction.humidity(), seaSurface: settings.refraction.seaSurfaceLayer() });
 			refData = r;                             // the sky's air and light pollution too
 			makeZmanimDay({ atmosphereProvider: r.provider, horizon: r.horizon, haze: r.haze });
 		} catch (e) {

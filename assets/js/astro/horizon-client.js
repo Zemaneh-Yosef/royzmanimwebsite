@@ -74,6 +74,31 @@ export async function fetchHorizon(baseUrl, lat, lon, options = {}) {
 }
 
 /**
+ * The base level's candidates for one place and one eye (/v1/base), with no horizon: a horizon's candidates are
+ * chosen for its vantage spots' eyes (their ground + eyeM), while the elevated times are measured from the
+ * person's own height, so the calculator asks for theirs. The answer is a set with one point (`height` the eye
+ * asked for, `ground` the ground there), whose `sunrise` / `sunset` entries lie on every multiple of the server's
+ * azimuth step (0.5 degrees) over 0-180 and 180-360 degrees, each with its `baseCandidates`; `terrain.base` names
+ * the base settings, as a horizon's does. The first request near a place can fail with HorizonPendingError while
+ * the server builds the base surface (seconds).
+ * @param {string} baseUrl @param {number} lat @param {number} lon
+ * @param {number} heightM the eye's height above sea level (required: the server assumes none)
+ * @param {{ version?: string, fetch?: typeof fetch, signal?: AbortSignal }} [options] version: as fetchHorizon's
+ * @returns {Promise<{ mode: 'base', points: any[], terrain?: { base?: string | null } }>}
+ */
+export async function fetchBase(baseUrl, lat, lon, heightM, options = {}) {
+	if (!Number.isFinite(heightM)) throw new Error('fetchBase needs the eye\'s height');
+	const q = new URLSearchParams({ lat: lat.toFixed(6), lon: lon.toFixed(6), height: String(heightM) });
+	if (options.version) q.set('v', options.version);
+	const url = `${baseUrl.replace(/\/+$/, '')}/v1/base?${q}`;
+	if (cache.has(url)) return cache.get(url);
+	const p = getJson(url, options, 'base level');
+	cache.set(url, p);
+	p.catch(() => cache.delete(url));
+	return p;
+}
+
+/**
  * What the server would build a horizon with this query from, without computing it (/v1/terrain-version):
  * compare it with a stored horizon's (terrainOf) to tell whether that one is out of date. Same arguments
  * as fetchHorizon / fetchHorizonForArea (pass area: true for the latter's).

@@ -323,6 +323,7 @@ async function refractionFor(geo, moon) {
 	// a print that runs past the forecast uses typical air on every day: no step where the forecast ends
 	const loaded = await loadRefraction(geo.getLatitude(), geo.getLongitude(), {
 		prefetch: { from: snapshotStart, days: snapshotDays },
+		heightM: geo.getElevation(),
 		moon,
 		typical: printNeedsTypicalAir(endDateForLoop, geo.getLongitude())
 	});

@@ -45,7 +45,7 @@ export async function preloadFlyerRefraction(geoLocations) {
 
 	await Promise.all([...missing].map(async ([key, geo]) => {
 		try {
-			const data = await loadRefraction(geo.getLatitude(), geo.getLongitude());
+			const data = await loadRefraction(geo.getLatitude(), geo.getLongitude(), { heightM: geo.getElevation() });
 			byPlace.set(key, { atmosphereProvider: data.provider, horizon: data.horizon });
 		} catch (e) {
 			console.error(`Refraction data failed to load for ${key}`, e);

@@ -164,7 +164,7 @@ async function refreshBase(configText = document.getElementById("zy-scheduleScre
 			console.error("Refraction code failed to load", e);
 			return;
 		}
-		const fresh = await mod.loadFreshRefraction(lat, lon, {}, () => generation === baseGeneration);
+		const fresh = await mod.loadFreshRefraction(lat, lon, { heightM: geoLocation.getElevation() }, () => generation === baseGeneration);
 		if (!fresh)
 			return;
 		try {

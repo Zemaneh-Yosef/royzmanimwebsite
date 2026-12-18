@@ -140,7 +140,9 @@
  *     removed, dips narrower than 5 km filled), the calculator traces each candidate as the visible sunrise
  *     traces a horizon point, takes the one seen highest as the horizon, and returns the height of the level
  *     surface whose horizon is seen at that same angle in the same air. The eye is the person's own place and
- *     height; the candidates come from the area's vantage point nearest it. ROYZmanim.js passes it to
+ *     height; the candidates are the server's for that place and eye (/v1/base), else, while those can't be had,
+ *     the area's vantage point nearest it (whose candidates were chosen for its own eye, and moved the times by
+ *     up to ~2 minutes where the two differ in height, e.g. Beitar Illit's sunrise). ROYZmanim.js passes it to
  *     KosherJava's horizon setters (baseLevelDay there).
  * 15. Keller & Hall's dawn-inversion correction (visible sunrise option inversionCorrection: 15 s earlier when
  *     the night is longer than 13 h and the horizon at the Sun's azimuth is at most 0.01 deg apparent). The
@@ -1419,7 +1421,15 @@ class Cache {
  *     'full'          - the whole disk (on a sloping horizon, later than 'bottom' at sunrise)
  * @typedef {{ lat: number, lon: number, ground: number, height: number,
  *             sunrise?: HorizonPoint[], sunset?: HorizonPoint[], wins?: Record<string, [number, number][]> }} HorizonSetPoint
- * @typedef {{ mode: 'point' | 'vantage', points: HorizonSetPoint[], params?: any }} HorizonSet
+ * @typedef {{ mode: 'point' | 'vantage', points: HorizonSetPoint[], params?: any, own?: OwnBase | null }} HorizonSet
+ * own: the base level's candidates for the person's own place and eye (the server's /v1/base, loadRefraction's
+ * heightM), used by getBaseLevelFromSet in place of the nearest vantage point's when `asked` is the place given.
+ * @typedef {{ asked: { lat: number, lon: number, heightM: number }, lat: number, lon: number, height: number,
+ *             ground: number, sunrise: { azimuthDeg: number, baseCandidates?: [number, number][] }[],
+ *             sunset: { azimuthDeg: number, baseCandidates?: [number, number][] }[], base: string | null }} OwnBase
+ * asked: the place and eye height requested (the location's own, as the calculator gets them); height: the eye the
+ * candidates are for (the height asked, or on land below sea level kept at 0 m, the ground there); base: the
+ * server's base settings (terrain.base) they were computed with.
  *   What the server's /v1/horizon returns (see horizon-client.js): the exact point, or the vantage
  *   points within a radius that have the lowest horizon in some direction.
  * @typedef {{ azimuthDeg: number, distanceKm: number, heightM: number, alternates?: [number, number][], floorM?: number }} DemHorizonPoint
@@ -2065,8 +2075,11 @@ export default class ROYSPACalculator extends SPACalculator {
 
 	/**
 	 * getBaseLevel for a horizon set from the server, for the person's own place and height (geoLocation: its
-	 * elevation is the eye), as the elevated sunrise without a base is. The base is the land's: it is found at
-	 * the set's point nearest that place that carries candidates in the Sun's direction (its entry nearest the
+	 * elevation is the eye), as the elevated sunrise without a base is. With the set's `own` candidates for this
+	 * very place and height (the server's /v1/base, loadRefraction's heightM), the base is found from that place
+	 * and eye, at the entry nearest the Sun's azimuth (they lie every 0.5 degrees, so at most 0.25 off), and
+	 * fromKm is 0. Without them (not asked, not yet built, or for another place or height), the base is the land's
+	 * as found at the set's point nearest that place that carries candidates in the Sun's direction (its entry nearest the
 	 * Sun's azimuth, within 1 degree), from that point's own position and eye, the ones the server chose the
 	 * candidates for (from a lower eye the sea horizon is nearer than the nearest candidate, which then reads a
 	 * little below sea level). The person's eye is then measured from that base, so with the base at sea level
@@ -2080,6 +2093,19 @@ export default class ROYSPACalculator extends SPACalculator {
 	 */
 	getBaseLevelFromSet(date, geoLocation, set, event, azimuthDeg) {
 		const lat = geoLocation.getLatitude(), lon = geoLocation.getLongitude();
+		/** @param {number} a */
+		const gapTo = a => Math.abs((((a - azimuthDeg) % 360) + 540) % 360 - 180);
+		const own = set?.own;
+		if (own && own.asked?.lat === lat && own.asked?.lon === lon && own.asked?.heightM === geoLocation.getElevation()) {
+			/** @type {any} */ let e = null;
+			for (const q of own[event] ?? [])
+				if (q.baseCandidates && (!e || gapTo(q.azimuthDeg) < gapTo(e.azimuthDeg))) e = q;
+			if (e) {
+				const spot = new GeoLocation('base', lat, lon, Math.max(0, own.height), geoLocation.getTimeZone());
+				const b = this.getBaseLevel(date, spot, e.baseCandidates, event, { heightM: own.height, groundM: own.ground });
+				if (b) return { ...b, eyeM: own.height, aboveM: Math.max(0, own.height - b.baseM), fromKm: 0 };
+			}
+		}
 		const kx = Math.cos(lat * Math.PI / 180);
 		/** @type {any} */ let entry = null;
 		/** @type {any} */ let point = null;
@@ -2089,7 +2115,7 @@ export default class ROYSPACalculator extends SPACalculator {
 			let gap = 1;
 			for (const q of /** @type {any[]} */ (p[event] ?? [])) {
 				if (!q.baseCandidates) continue;
-				const g = Math.abs((((q.azimuthDeg - azimuthDeg) % 360) + 540) % 360 - 180);
+				const g = gapTo(q.azimuthDeg);
 				if (g <= gap) { gap = g; e = q; }
 			}
 			if (!e) continue;

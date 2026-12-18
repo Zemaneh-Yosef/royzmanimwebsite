@@ -43,7 +43,8 @@ export function readStoredRefraction(lat, lon, waitMs) {
 export function refractionFromStored(cached) {
 	return {
 		atmosphereProvider: providerFromCache(cached),
-		horizon: cached?.horizon ?? null,
+		// with this location's own base candidates, when stored (the calculator uses them only for its place and height)
+		horizon: cached?.horizon ? (cached.own ? { ...cached.horizon, own: cached.own } : cached.horizon) : null,
 		haze: cached?.haze ?? null,
 		refractionStamp: cached ? refractionStamp(cached.forecast?.fetchedAt, cached.normals) : null
 	};

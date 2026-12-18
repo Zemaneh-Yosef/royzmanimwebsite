@@ -43,7 +43,7 @@ import { createServerPathAtmosphere } from "./path-atmosphere.js";
 import { fetchOpenMeteoNormals, openMeteoBlockedUntil, clearOpenMeteoBlock } from "./open-meteo-atmosphere.js";
 import { fetchNearestNormals } from "./nws-atmosphere.js";
 import { forecastDomains, hazeDomains, runState } from "./model-runs.js";
-import { fetchHorizonForArea, fetchTerrainVersion, sameTerrain, terrainOf, areaContains, HorizonPendingError } from "./horizon-client.js";
+import { fetchHorizonForArea, fetchBase, fetchTerrainVersion, sameTerrain, terrainOf, areaContains, HorizonPendingError } from "./horizon-client.js";
 import { chooseOpenMeteoModel } from "./open-meteo-path.js";
 import { horizonProblem, report } from "./atmosphere-guard.js";
 import { envelopeCellId, isClimateEnvelope, setClimateEnvelope } from "./climate-envelope.js";
@@ -107,6 +107,7 @@ const CELLS_KEY = `refraction:v${CACHE_VERSION}:cells`;
 /** @typedef {import("../core/refraction-snapshot.js").SolarEvent} SolarEvent */
 /** @typedef {import("../core/refraction-snapshot.js").AtmosphereProvider} AtmosphereProvider */
 /** @typedef {import("../core/refraction-snapshot.js").Horizon} Horizon */
+/** @typedef {import("./royzmanim-spa-corrections.js").OwnBase} OwnBase */
 /** @typedef {import("../core/refraction-snapshot.js").Normals} Normals */
 /** @typedef {import("../core/refraction-snapshot.js").ProviderSnapshot} ProviderSnapshot */
 /** @typedef {import("./star-nightfall.js").HazeData} HazeData */
@@ -186,6 +187,7 @@ export function providerWithStoredPath({ stored, fresh, freshPath = null, server
  * @property {CachedForecast | null} forecast  null when none, or older than FORECAST_MAX_AGE_MS
  * @property {HazeData | null} haze            null when none stored
  * @property {number | null} [terrainCheckedAt] when the stored horizon was last found current (epoch ms)
+ * @property {OwnBase | null} [own] the base candidates stored for this location (its own place and eye), if any
  */
 
 /**
@@ -676,9 +678,23 @@ function guardHorizon(horizon, lat, lon, source) {
 }
 
 /**
+ * The key a location's own base candidates are kept under, beside its area's horizon (several locations share one).
+ * @param {number} lat @param {number} lon
+ */
+const ownKey = (lat, lon) => `${lat},${lon}`;
+
+/**
+ * Whether a horizon set carries base candidates anywhere (from a server with the base level, where there is
+ * bare-earth terrain): only then are the person's own asked for.
+ * @param {Horizon | null} horizon
+ */
+const carriesBase = (horizon) => (horizon?.points ?? []).some(p =>
+	[...(p.sunrise ?? []), ...(p.sunset ?? [])].some((/** @type {any} */ q) => q?.baseCandidates?.length));
+
+/**
  * What is stored for a location, and the places each kind came from.
  * @param {number} lat @param {number} lon
- * @returns {Promise<{ places: Places, cached: CachedRefraction | null, sky: { blpCdM2: number | null } | null }>}
+ * @returns {Promise<{ places: Places, cached: CachedRefraction | null, sky: { blpCdM2: number | null } | null, owns: Record<string, OwnBase> }>}
  */
 async function readStored(lat, lon) {
 	const places = await placesFor(lat, lon);
@@ -691,11 +707,13 @@ async function readStored(lat, lon) {
 		forecast = null;
 	const haze = hazeFromStored(storedHaze, sky?.blpCdM2 ?? null);
 	const normals = storedNormals?.normals ?? null;
-	if (!stat && !forecast && !haze && !normals) return { places, cached: null, sky };
+	/** @type {Record<string, OwnBase>} the base candidates kept for each location the area's horizon serves */
+	const owns = stat?.owns && typeof stat.owns === "object" ? stat.owns : {};
+	if (!stat && !forecast && !haze && !normals) return { places, cached: null, sky, owns };
 	// a damaged stored horizon, or another place's (atmosphere-guard.js), is not used: downloaded again
 	const horizon = guardHorizon(stat?.horizon ?? null, lat, lon, "stored horizon");
-	return { places, sky, cached: { horizon, normals, forecast, haze,
-		terrainCheckedAt: stat?.terrainCheckedAt ?? null } };
+	return { places, sky, owns, cached: { horizon, normals, forecast, haze,
+		terrainCheckedAt: stat?.terrainCheckedAt ?? null, own: stat?.owns?.[ownKey(lat, lon)] ?? null } };
 }
 
 /**
@@ -938,7 +956,7 @@ const whenIdle = (fn) => (typeof requestIdleCallback === "function" ? requestIdl
  *
  * @param {number} lat @param {number} lon
  * @param {{ serverUrl?: string, prefetch?: { from: Temporal.PlainDate, days: number }, force?: boolean, moon?: boolean,
- *           signal?: AbortSignal, humidity?: boolean, haze?: boolean, typical?: boolean, seaSurface?: boolean }} [options]
+ *           signal?: AbortSignal, humidity?: boolean, haze?: boolean, typical?: boolean, seaSurface?: boolean, heightM?: number }} [options]
  *   prefetch: also load the server's climatology for this range (e.g. a yearly print). Only the server
  *     is asked for it: a fresh stored forecast still saves the Open-Meteo download.
  *   force: ignore the stored forecast and fetch.
@@ -952,6 +970,11 @@ const whenIdle = (fn) => (typeof requestIdleCallback === "function" ? requestIdl
  *     haze too uses only its monthly averages.
  *   seaSurface: also fetch sea-surface temperatures (for ZemanimConfig.seaSurfaceLayer). A stored forecast
  *     with water but without them is fetched again.
+ *   heightM: the location's elevation as the calendar uses it (its GeoLocation's). Where the horizon carries base
+ *     candidates, the server's for this exact place and eye (/v1/base) are added to it as `horizon.own` and kept
+ *     beside it, so the base level is the person's own and not the nearest vantage point's. Asked again when the
+ *     height or the server's base settings change; while they can't be had, `own` is left out and the calculator
+ *     takes the nearest vantage point's, as before.
  * @returns {Promise<RefractionData>}
  */
 export async function loadRefraction(lat, lon, options = {}) {
@@ -978,7 +1001,7 @@ export async function loadRefraction(lat, lon, options = {}) {
 async function loadRefractionNow(lat, lon, options, schedule) {
 	const serverUrl = options.serverUrl ?? REFRACTION_SERVER;
 	// each kind is read from, fetched for and stored under the place that serves this location for it (placesFor)
-	const { places: p, cached, sky: storedSky } = await readStored(lat, lon);
+	const { places: p, cached, sky: storedSky, owns: storedOwns } = await readStored(lat, lon);
 	inUse = [...new Set(Object.values(p).map(s => s.id))];
 	// a forced reload asks Open-Meteo again even while a 429's wait (remembered across loads) runs
 	if (options.force) clearOpenMeteoBlock();
@@ -1001,10 +1024,18 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 		if (normals && normals !== cached?.normals)
 			writeForPlace(p.normals, "normals", { normals }, /** @type {any} */ (normals).cell ?? undefined);
 	};
-	/** Store the horizon when it is new or was just checked. @param {Horizon | null} horizon */
-	const storeHorizon = (horizon) => {
-		if (horizon && (horizon !== cached?.horizon || terrainCheckedAt !== (cached?.terrainCheckedAt ?? null)))
-			writeForPlace(p.horizon, "horizon", { horizon, terrainCheckedAt }, horizonCell(horizon));
+	/**
+	 * Store the area's horizon when it is new or was just checked, or this location's own base candidates when
+	 * they are new, with those of the other locations it serves that were computed with the same base settings.
+	 * @param {Horizon | null} _horizon what horizonP gave (areaHorizon with `own`)
+	 */
+	const storeHorizon = (_horizon) => {
+		if (!areaHorizon || (areaHorizon === cached?.horizon && terrainCheckedAt === (cached?.terrainCheckedAt ?? null)
+			&& own === (cached?.own ?? null))) return;
+		const base = terrainOf(areaHorizon).base;
+		const owns = Object.fromEntries(Object.entries(storedOwns).filter(([, o]) => o?.base === base));
+		if (own) owns[ownKey(lat, lon)] = own;
+		writeForPlace(p.horizon, "horizon", { horizon: areaHorizon, terrainCheckedAt, owns }, horizonCell(areaHorizon));
 	};
 
 	// The stored horizon, checked about once a day against the server's terrain for this place and
@@ -1023,7 +1054,7 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 			return h;
 		});
 	/** @type {Promise<Horizon | null>} */
-	const horizonP = (!stored
+	const areaP = (!stored
 		? fetchHorizon(TERRAIN_VERSION)
 		: !options.force && terrainCheckedAt !== null && Date.now() - terrainCheckedAt < TERRAIN_CHECK_MS
 			? Promise.resolve(stored)
@@ -1044,6 +1075,46 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 			if (e instanceof HorizonPendingError) horizonRetryS = e.retryAfterS;
 			return cached?.horizon ?? null;
 		});
+
+	// The base candidates for this location's own place and eye (options.heightM), beside the area's horizon
+	/** @type {Horizon | null} */
+	let areaHorizon = null;
+	/** @type {OwnBase | null} */
+	let own = null;
+	/** @param {number} heightM @param {string | null} base */
+	const ownPoint = async (heightM, base) => {
+		const res = await fetchBase(serverUrl, lat, lon, heightM, { signal: options.signal, version: base ?? undefined });
+		const pt = res.points?.[0];
+		if (!pt) throw new Error("no point in the answer");
+		return { pt, base: res.terrain?.base ?? null };
+	};
+	/** @type {Promise<Horizon | null>} */
+	const horizonP = areaP.then(async h => {
+		areaHorizon = h;
+		const heightM = options.heightM;
+		if (!h || heightM === undefined || !Number.isFinite(heightM) || !carriesBase(h)) return h;
+		const base = terrainOf(h).base;
+		const kept = cached?.own;
+		if (kept && kept.asked?.lat === lat && kept.asked?.lon === lon && kept.asked?.heightM === heightM && kept.base === base) {
+			own = kept;
+			return { ...h, own };
+		}
+		try {
+			let got = await ownPoint(heightM, base);
+			// land below sea level kept at 0 m (the site holds no negative heights, e.g. the Dead Sea's shore): the eye
+			// stands on that land's ground, not hundreds of metres above it
+			if (heightM <= 0 && got.pt.ground < 0) got = await ownPoint(got.pt.ground, base);
+			const { pt } = got;
+			own = { asked: { lat, lon, heightM }, lat: pt.lat, lon: pt.lon, height: pt.height, ground: pt.ground,
+				sunrise: pt.sunrise ?? [], sunset: pt.sunset ?? [], base: got.base };
+			return { ...h, own };
+		} catch (e) {
+			notes.push(`base level: ${/** @type {Error} */ (e).message}`);
+			// the base surface near a place still being built on the server: the caller asks again then
+			if (e instanceof HorizonPendingError) horizonRetryS = Math.min(horizonRetryS ?? Infinity, e.retryAfterS);
+			return h;
+		}
+	});
 
 	// ── Typical air only (a print that runs past the forecast): the server's climatology, then the normals ──
 	if (options.typical) {

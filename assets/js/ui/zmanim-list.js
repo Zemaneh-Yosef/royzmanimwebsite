@@ -297,6 +297,8 @@ export default class ZmanimList {
 		// null: failed, or the location changed while we were loading
 		const data = await loadFreshRefraction(this.geoLocation.getLatitude(), this.geoLocation.getLongitude(), {
 			...this.refractionOptions(),
+			// the base level's candidates for this place and eye (the calculator's elevation)
+			heightM: this.geoLocation.getElevation(),
 			force: options.force === true
 		}, () => token === this._refractionToken);
 		if (token !== this._refractionToken)

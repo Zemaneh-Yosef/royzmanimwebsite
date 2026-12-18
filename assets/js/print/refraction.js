@@ -49,6 +49,7 @@ export async function loadPrintRefraction(geoLocation, first, last) {
 		// a print that runs past the forecast uses typical air on every day: no step where the forecast ends
 		refraction = await loadRefraction(geoLocation.getLatitude(), geoLocation.getLongitude(), {
 			prefetch: { from, days },
+			heightM: geoLocation.getElevation(),
 			typical: printNeedsTypicalAir(last, geoLocation.getLongitude())
 		});
 		if (refraction.notes.length)
