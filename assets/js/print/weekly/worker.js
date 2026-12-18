@@ -439,7 +439,7 @@ function messageHandler(x) {
 		highlightZmanim.push(card);
 	}
 
-	/** The cards for the day jCal is on (day-cards.js), and the week's Ḥanukka and Sefirat Ha'Omer */
+	/** The cards for the day jCal is on (day-cards.js), and the week's Ḥanoukka and Sefirat Ha'Omer */
 	function populateHighlightZmanim() {
 		const kind = holidayKind(jCal);
 		const fastJCal = fastDay(jCal);
@@ -566,7 +566,7 @@ function messageHandler(x) {
 			if (jCal.getDayOfChanukah() !== -1)
 				gridDay.titles.push(lang == 'he'
 					? "חנוכה " + hNum.formatHebrewNumber(jCal.getDayOfChanukah())
-					: "Ḥanukka " + jCal.getDayOfChanukah());
+					: "Ḥanoukka " + jCal.getDayOfChanukah());
 
 			gridDay.bold = jCal.isAssurBemelacha() || jCal.isRoshChodesh() || jCal.getYomTovIndex() in yomTovObj;
 
@@ -624,7 +624,8 @@ function messageHandler(x) {
 			}[x.data.lang])
 		}
 
-		if (jCal.getDayOfWeek() == KosherZmanim.Calendar.SUNDAY
+		// Purim Meshulash is Jerusalem's (walled cities'): only an Israel print can have it
+		if (x.data.israel && jCal.getDayOfWeek() == KosherZmanim.Calendar.SUNDAY
 			&& jCal.getJewishMonth() == KosherZmanim.JewishDate[(jCal.isJewishLeapYear() ? "ADAR_II" : "ADAR")]
 			&& jCal.getJewishDayOfMonth() == 16) {
 			specialElems.push(x.data.lang == "he" ? "פורים משולש" : "Purim Meshulash");
@@ -637,8 +638,8 @@ function messageHandler(x) {
 		} else if (jCal.getDayOfChanukah() == 8) {
 			specialElems.push({
 				"he": "זאת חנוכה",
-				"en": "Ḥanuka Day",
-				"he-Latn": "Yom Ḥanuka"
+				"en": "Ḥanoukka Day",
+				"he-Latn": "Yom Ḥanoukka"
 			}[x.data.lang]);
 
 		}
@@ -870,13 +871,13 @@ function messageHandler(x) {
 	const tachanunAffectedMonths = [
 		/*{
 			month: WebsiteLimudCalendar.KISLEV,
-			message: () => (x.data.lang == "he" ? "אין אומרים תחנון בחנוכה" : "No Taḥanun said throughout Ḥanukka"),
+			message: () => (x.data.lang == "he" ? "אין אומרים תחנון בחנוכה" : "No Taḥanun said throughout Ḥanoukka"),
 			endDay: jCal.isKislevShort() ? 29 : 30,
 			startDay: 17
 		}, */
 		/* {
 			month: WebsiteLimudCalendar.TEVES,
-			message: () => (x.data.lang == "he" ? "אין אומרים תחנון בחנוכה" : "No Taḥanun said throughout Ḥanukka"),
+			message: () => (x.data.lang == "he" ? "אין אומרים תחנון בחנוכה" : "No Taḥanun said throughout Ḥanoukka"),
 			endDay: jCal.isKislevShort() ? 3 : 2,
 			startDay: 0
 		}, */
@@ -903,7 +904,7 @@ function messageHandler(x) {
 					+ fancyDate(purimKatan.getDate().add({ days: 1 }))
 					+ ` (Shushan Purim${katan})`;
 				return {
-					"he": "אין אומרים תחנון בפורים",
+					"he": "אין אומרים תחנון בפורים" + (katan ? " קטן" : ""),
 					"en": en,
 					"he-Latn": en,
 				}[x.data.lang];
@@ -1194,7 +1195,7 @@ function messageHandler(x) {
 			if (useEarlyTimes) {
 				const earlyEndLabel = x.data.lang == "he" ? "סוף מוקדם: " : "Early End: ";
 				const earlyEndTime = fmt(blTimes.endEarlyIkar, dtFBLevana)
-					+ ` <s style="font-size: .8em">(${fmt(blTimes.endStretch, defaulTF)})</s>`;
+					+ ` <s style="font-size: .8em">(${fmt(blTimes.endEarlyStretch, defaulTF)})</s>`;
 
 				if (Temporal.ZonedDateTime.compare(blTimes.endStrict, blTimes.endEarlyIkar) < 0) {
 					// Rema is earlier than early time - append to endTime with <br>
@@ -1296,7 +1297,7 @@ function messageHandler(x) {
 				dayLength: 'long',
 				monthLength: 'short',
 				ordinal: true
-			}).en);
+			})[x.data.lang]);
 		}
 
 		tekufaContainer.appendChild(tekufaTitle);
@@ -1363,7 +1364,7 @@ function messageHandler(x) {
 					if (omerCount >= 7) {
 						let subOmerInfo = (Temporal.PlainDate.compare(dateRange[1], day) >= 0) ?
 							Math.floor(omerCount / 7) + ' week' + (Math.floor(omerCount / 7) > 1 ? 's' : '')
-							+ (omerCount % 7 ? ' + ' + omerCount % 7 + ' day' + (omerCount % 7 ? 's' : '') : '')
+							+ (omerCount % 7 ? ' + ' + omerCount % 7 + ' day' + (omerCount % 7 > 1 ? 's' : '') : '')
 							: (omerCount % 7 ? getOrdinal(omerCount % 7, 'html') + " day" : '');
 
 						omerHTML += ' <span class="fs-sm">(' + subOmerInfo + ')</span>';
@@ -1407,7 +1408,7 @@ function messageHandler(x) {
 			const cardDateRange = [...highlight.datesToZman.keys()].sort(Temporal.PlainDate.compare);
 			const dateElem = highlightCard.getElementsByClassName("cardDate")[0];
 			if (cardDateRange.length == 1) {
-				dateElem.innerHTML = WebsiteLimudCalendar.formatFancyDate(cardDateRange[0], { dayLength: "short", monthLength: "short", ordinal: true })["en"]
+				dateElem.innerHTML = WebsiteLimudCalendar.formatFancyDate(cardDateRange[0], { dayLength: "short", monthLength: "short", ordinal: true })[x.data.lang]
 			} else if (x.data.lang == 'he'
 				&& cardDateRange.length == 2
 				&& cardDateRange[0].until(cardDateRange[1]).total('days') == 1

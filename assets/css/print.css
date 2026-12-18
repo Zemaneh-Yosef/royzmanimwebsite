@@ -1,0 +1,206 @@
+/* =========================================================
+   Printouts: one set of fonts and one type scale for every printout
+   (the monthly calendars in pages/print). The weekly calendar in _includes/printcal/weekly.html is the reference they follow.
+
+   - Text uses the weekly calendar's fonts: EB Garamond, with SBL Hebrew for Hebrew. Both are bundled, so every
+     computer prints the same. Covers and branding (the זמני יוסף mark, cover titles, parsha names, sponsor boxes)
+     keep their own display fonts: they are a design of their own, not text.
+   - Every font size on a printout is a step of the scale below, used directly or through a role token
+     (--cal-…). Nothing sets a size of its own: a layout that needs more room picks a lower step or changes
+     its layout, and assets/js/print/fit.js shrinks a page that still overflows (never below 90%).
+   ========================================================= */
+
+@import url("/assets/fonts/eb-garamond/stylesheet.css");
+@import url("/assets/fonts/sbl/stylesheet.css");
+@import url("/assets/css/print-fit.css");
+
+:root {
+	--print-font: 'EB Garamond', 'SBL Hebrew', 'Noto Emoji', 'Times New Roman', serif;
+
+	/* The scale, taken from the Weekly calendar: its 9pt body text is step 0, and its 11/13/16pt headings are steps 1-3 (each step 1.2x the one below) */
+	--step-ratio: 1.2;
+	--step-0: 9pt;
+	--step-1: calc(var(--step-0) * var(--step-ratio));
+	--step-2: calc(var(--step-1) * var(--step-ratio));
+	--step-3: calc(var(--step-2) * var(--step-ratio));
+	--step-4: calc(var(--step-3) * var(--step-ratio));
+	--step-5: calc(var(--step-4) * var(--step-ratio));
+	--step-6: calc(var(--step-5) * var(--step-ratio));
+	--step-7: calc(var(--step-6) * var(--step-ratio));
+	--step-8: calc(var(--step-7) * var(--step-ratio));
+	--step-9: calc(var(--step-8) * var(--step-ratio));
+	--step-10: calc(var(--step-9) * var(--step-ratio));
+	--step--1: calc(var(--step-0) / var(--step-ratio));
+	--step--2: calc(var(--step--1) / var(--step-ratio));
+	--step--3: calc(var(--step--2) / var(--step-ratio));
+	--step--4: calc(var(--step--3) / var(--step-ratio));
+
+	/* Roles in the monthly grid: a layout sets these to steps, never to sizes */
+	--cal-text: var(--step--1);    /* column headers, dates, plain cell text */
+	--cal-time: var(--step-0);     /* a time alone in its cell */
+	--cal-month: var(--step-1);    /* the month's name in the top-left header */
+	--cal-special: var(--step--2); /* the holiday / parasha column */
+	--cal-note: var(--step--3);    /* small print under a time or a label: omer count, "(1st night)", Hebrew date */
+
+	/* Running text: the explanations and their footnotes */
+	--print-body: var(--step-0);
+	--print-footnote: var(--step--1);
+
+	/* A layout's --print-page-height is its page height inside the margins, less this: content exactly as tall as
+	   the page area can round up past it in Chrome's print and start a blank page */
+	--print-page-slack: 2mm;
+}
+
+html,
+body {
+	font-family: var(--print-font);
+	/* the UI library's body rule reads --font */
+	--font: var(--print-font);
+}
+
+/* Headings in running text: on the scale, not on the screen's (plain.css grows them with the window's width) */
+/* Headings follow the Weekly calendar: h1 16pt, h2 13pt, h3 11pt (steps 3, 2, 1); lower levels stay at h3's size. */
+.explanationPreface h1, .pagedjs_pages h1 { font-size: var(--step-3); }
+.explanationPreface h2, .pagedjs_pages h2 { font-size: var(--step-2); }
+.explanationPreface :is(h3, h4, h5, h6), .pagedjs_pages :is(h3, h4, h5, h6) { font-size: var(--step-1); }
+
+/* =========================================================
+   Monthly grid: the rules every monthly layout shares
+   ========================================================= */
+
+/* =========================================================
+   Any paper, one orientation
+   A monthly layout is designed on one page area, --print-area-width × --print-area-height (its design paper
+   less its margins), and its @page names only the orientation, so it prints on whatever paper the print
+   dialog picks. In print, everything is scaled to that paper's page area, keeping its proportions (the
+   smaller of the two ratios, so it is centred on paper of another shape). A layout that sets no page area
+   (the pocket ones, which keep their paper) isn't scaled: the zoom is then invalid, which leaves it at 1.
+   ========================================================= */
+@media print {
+	body {
+		zoom: min(calc(100vw / var(--print-area-width)), calc(100vh / var(--print-area-height)));
+	}
+
+	/* The page layout's empty settings hook comes before everything: Chrome takes it for content, so the first
+	   month's break before it made a blank first page (the Weekly hides it too) */
+	#languageSelector {
+		display: none;
+	}
+
+	/* paged.js's pages (cover, explanations) are the design area too (export.js): centred like the months */
+	.pagedjs_page {
+		margin-inline: auto !important;
+	}
+}
+
+/* One month = one printed page: its grid and the footer under it. export.js wraps them;
+   --print-page-height is the layout's page height inside its margins. fit.js checks it holds. */
+.printMonth {
+	break-before: page;
+	width: var(--print-area-width, auto);
+	margin-inline: auto;
+	height: var(--print-page-height, auto);
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+.printMonth > .tableGrid {
+	break-before: auto;
+}
+
+.tableGrid {
+	width: 100%;
+	display: grid;
+	text-align: center;
+	font-size: var(--cal-text);
+}
+
+.tableCell {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	height: 100%;
+	line-height: 1;
+}
+
+.tableCellHasIcon {
+	filter: grayscale(1);
+}
+
+.tableHeader {
+	font-weight: bold;
+	padding-inline: .125em;
+}
+
+.special {
+	display: flex;
+}
+
+.tableCell:not([data-time-for-shita="special"]) > .flexElemWorkaround:only-child {
+	font-size: var(--cal-time);
+}
+
+[data-time-for-shita="special"] {
+	font-size: var(--cal-special);
+}
+
+/* Small print: the omer count, "(1st night)", a second holiday name on a crowded day */
+.omerText,
+.calNote {
+	font-size: var(--cal-note);
+}
+
+[data-zyData="date"] {
+	font-size: var(--cal-month);
+}
+
+.flexElemWorkaround svg,
+.flexElemWorkaround img {
+	height: 1em;
+	vertical-align: bottom;
+}
+
+.flexElemWorkaround svg {
+	width: 1em;
+}
+
+.flexElemWorkaround svg path {
+	fill: black;
+}
+
+.borderRow {
+	border-bottom: 1px solid #21252922;
+}
+
+.lastRow {
+	border-bottom: 3px solid #21252922;
+}
+
+.hebMidWord {
+	unicode-bidi: isolate;
+}
+
+.hebSrc {
+	unicode-bidi: plaintext;
+}
+
+.mb-0 {
+	margin-bottom: 0;
+}
+
+/* Running text */
+.explanationPreface {
+	font-size: var(--print-body);
+}
+
+/* A footnote's number, raised over the text it marks */
+.pagedjs_area [data-footnote-call] {
+	display: inline-block;
+	vertical-align: top;
+	font-size: var(--step--3);
+}
+
+.pagedjs_footnote_inner_content {
+	font-size: var(--print-footnote);
+}

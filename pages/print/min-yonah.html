@@ -4,10 +4,7 @@ permalink: /print/yonah-top
 layout: nothing
 ---
 
-<link href="/assets/fonts/print/stylesheet.css" rel="stylesheet" />
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,200;0,300;0,400;0,500;0,600;0,700;0,800;1,200;1,300;1,400;1,500;1,600;1,700;1,800&display=swap" rel="stylesheet">
+<link href="/assets/css/print.css" rel="stylesheet" />
 
 <style>
 	:root {
@@ -17,9 +14,23 @@ layout: nothing
 		--margin-inner: 0.55in;
 		--page-bg: linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,.5) 100%), url("/assets/images/shul-wall/yonah-bg.png") center/cover no-repeat;
 		--ink-color: white;
-		--body-font: 'Barlow', "SBL Hebrew", 'Times New Roman', serif;
 		--divider-color: #b3b3b3;
 		--sidebar-width: 0.65in;
+
+		/* Sizes are steps of the type scale in /assets/css/print.css (which also holds the grid rules every
+		   monthly layout shares); the roles below are this layout's choices of step */
+		--print-page-height: calc(9in - var(--margin-outer) - var(--margin-inner) - var(--print-page-slack));
+		--cal-time: var(--step-1);
+		--page-text: var(--step-2);     /* the page's own text: schedules, labels */
+		--page-note: var(--step-0);     /* small print under a schedule line */
+		--page-prose: var(--step-2);    /* the About us text */
+		--page-title: var(--step-5);    /* the sidebar's month names, "Rabbis & Avrechim" */
+		--day-text: var(--step-3);      /* a day in the month grid, and its Gregorian date */
+		--day-label: var(--step-2);     /* the weekday names above the month grid */
+		--day-title: var(--step-2);     /* a holiday's name inside a day */
+		--day-heb: var(--step-0);       /* a day's Hebrew date */
+		--day-special: var(--step-1);   /* a day's candle lighting / havdala times */
+		--day-range: var(--step--1);    /* a holiday's date range */
 	}
 
 	* {
@@ -30,7 +41,6 @@ layout: nothing
 
 	.page .fw-600 { font-weight: 600; }
 	.page .fw-bold { font-weight: bold; }
-	.page .mb-0 { margin-bottom: 0; }
 
 	/* =========================================================
    @page — print page size and margins
@@ -51,7 +61,6 @@ layout: nothing
 			margin: 0 !important;
 			padding: 0 !important;
 			background: var(--page-bg);
-			font-family: var(--body-font);
 			-webkit-print-color-adjust: exact;
 			print-color-adjust: exact;
 		}
@@ -92,7 +101,6 @@ layout: nothing
 	@media screen {
 		body {
 			background: #e9e9e9;
-			font-family: var(--body-font);
 			display: flex;
 			flex-direction: column;
 			align-items: center;
@@ -126,6 +134,7 @@ layout: nothing
 		position: relative;
 		padding: var(--margin-inner) var(--margin-right) var(--margin-outer) var(--margin-left);
 		font-weight: 500;
+		font-size: var(--page-text);
 	}
 
 	.calPage {
@@ -144,38 +153,13 @@ layout: nothing
 		display: grid;
 		text-align: center;
 		line-height: 1;
-		font-size: .65em;
-	}
-
-	.tableCell {
-		display: flex;
-		flex-direction: column;
-		justify-content: center;
-		height: 100%;
-		line-height: 1;
-	}
-
-	.tableCellHasIcon {
-		filter: grayscale(1);
-	}
-
-	.tableHeader {
-		font-weight: bold;
-		padding-right: .125em;
-		padding-left: .125em;
-	}
-
-	.special {
-		display: flex;
 	}
 
 	.omerText {
-		font-size: .675em;
 		margin-top: .25rem;
 	}
 
 	[data-zyData="date"] {
-		font-size: 1.5em;
 		grid-row: 1 / span 2;
 		grid-column-end: span 2;
 	}
@@ -185,56 +169,18 @@ layout: nothing
 	}
 
 	.footerFind h5 {
-		font-size: 1.1rem;
+		font-size: var(--step-2);
 		margin-top: 1rem;
 		font-weight: 700;
 	}
 
 	.footerFind > div {
 		line-height: 1.3;
-		font-size: .9em;
-	}
-
-	.tableCell:not([data-time-for-shita="special"]) > .flexElemWorkaround:only-child {
-		font-size: 2.75ex;
-	}
-
-	.flexElemWorkaround svg,
-	.flexElemWorkaround img {
-		height: 1em;
-		vertical-align: bottom;
-	}
-
-	.flexElemWorkaround svg {
-		width: 1em;
-	}
-
-	.flexElemWorkaround svg path {
-		fill: black;
+		font-size: var(--step-1);
 	}
 
 	.columnSplit, .pagedjs_footnote_inner_content {
 		columns: var(--description-columns, 4);
-	}
-
-	.borderRow {
-		border-bottom: 1px solid #21252922;
-	}
-
-	.lastRow {
-		border-bottom: 3px solid #21252922;
-	}
-
-	.hebMidWord {
-		unicode-bidi: isolate;
-	}
-
-	.hebSrc {
-		unicode-bidi: plaintext;
-	}
-
-	*.mb-0 {
-		margin-bottom: 0;
 	}
 
 	.imageHolder {
@@ -311,7 +257,7 @@ layout: nothing
 	.sidebar h3 {
 		margin: 0;
 		font-weight: 600;
-		font-size: 0.32in;
+		font-size: var(--page-title);
 		letter-spacing: 0.03em;
 		line-height: 1.25;
 		text-align: center;
@@ -341,7 +287,7 @@ layout: nothing
 	.day-label {
 		text-align: center;
 		font-weight: 600;
-		font-size: calc(var(--cell-size, 1in) * 0.16);
+		font-size: var(--day-label);
 		text-transform: uppercase;
 		letter-spacing: 0.04em;
 		display: flex;
@@ -361,7 +307,7 @@ layout: nothing
 		corner-shape: squircle;
 
 		padding: var(--padding);
-		font-size: calc(var(--cell-size, 1in) * 0.2);
+		font-size: var(--day-text);
 		display: grid;
         line-height: 1.3;
 	}
@@ -388,7 +334,7 @@ layout: nothing
 		align-self: center;
 		text-align: center;
 		line-height: 1;
-		font-size: .785em;
+		font-size: var(--day-title);
 	}
 
 	.day-cell .fancyElem .title {
@@ -397,14 +343,14 @@ layout: nothing
 
 	.day-cell .range {
 		margin-top: .75em;
-		font-size: .6em;
+		font-size: var(--day-range);
 	}
 
     .day-cell .hebDate {
         grid-area: 1 / 1;
         justify-self: end;
 		align-self: start;
-        font-size: .65em;
+        font-size: var(--day-heb);
         color: hsl(0, 0%, 80%);
     }
 
@@ -412,7 +358,7 @@ layout: nothing
 		grid-area: 1 / 1;
 		justify-self: end;
 		align-self: end;
-		font-size: .7em;
+		font-size: var(--day-special);
 		color: hsl(0, 0%, 90%);
 	}
 
@@ -441,7 +387,7 @@ layout: nothing
 		font-weight: 600;
 		text-decoration: underline;
 		margin-bottom: 1rem;
-		font-size: 1.15em;
+		font-size: var(--step-2);
 	}
 
 	.day-cell svg {
@@ -483,8 +429,30 @@ layout: nothing
 		text-align: right;
 	}
 
-	.fs-sm {
-		font-size: .75em;
+	.fs-sm,
+	.schedNote {
+		font-size: var(--page-note);
+	}
+
+	.schedNote {
+		font-weight: 400;
+	}
+
+	.templeBG h5 {
+		font-size: var(--step-2);
+		text-align: center;
+		margin-bottom: .25rem;
+		margin-top: .5rem;
+		font-weight: 700;
+	}
+
+	#teamTitle {
+		font-size: var(--page-title);
+	}
+
+	#aboutBM .aboutText {
+		font-size: var(--page-prose);
+		text-align: justify;
 	}
 
 	hr {
@@ -508,7 +476,7 @@ layout: nothing
 		overflow: hidden;
 		text-align: center;
 		font-weight: 700;
-		font-size: 1.25rem;
+		font-size: var(--step-3);
 	}
 
 	.gridForTest > div:first-child {
@@ -603,7 +571,7 @@ layout: nothing
 			</div>
 			<div>
 				<img src="/assets/images/shul-wall/ohel-michael-logo.svg" style="filter: invert(1); width: 75%; height: 75%; overflow: visible; margin-bottom: 1rem;">
-				<br><span style="font-size: 1.75rem;">Rabbis & Avrechim</span>
+				<br><span id="teamTitle">Rabbis & Avrechim</span>
 			</div>
 			<div class="imgNameTag">
 				<img src="/assets/images/print/yona/WhatsApp Image 2026-08-12 at 1.35.59 PM.jpeg">
@@ -693,6 +661,7 @@ layout: nothing
 
 			text-align: center;
 			font-weight: 700;
+			/* The title banner is a design of its own, like a cover title: its size is its proportion to the banner */
 			font-size: 5.85rem;
 			padding-top: 2.75rem;
 		}
@@ -703,7 +672,7 @@ layout: nothing
 	</style>
 	<div id="topBanner">ABOUT US</div>
 	<img src="/assets/images/print/yona/310cd93a-39e4-491e-b4e0-f23b5759f1f5.jpeg" style="object-fit: cover; object-position: 20%;">
-	<div style="font-size: 1.18rem; text-align: justify;">
+	<div class="aboutText">
 		<p style="margin-top: 7rem; margin-bottom: 2rem;">Beth Medrash Ohel Michael was built around a belief that Torah should not live on the sidelines of a busy life — it should be at its center. What began as a place to create more opportunities for working men to learn has grown into a true hub of Torah, tefillah, friendship, and community. Every day, men with full schedules and real responsibilities make the choice to carve out time for something greater — to sit down with a chavruta, join a chabura, come before work, stay after a long day, and make Torah a permanent part of who they are.</p>
 		<p>But what makes Beth Medrash Ohel Michael special extends far beyond the seder. It is the energy of a <strong>vibrant Shabbat kiddush</strong>, the feeling of <strong>davening with purpose and kavanah</strong>, the warmth of families coming together for our <strong>holiday and community events</strong>, the sight of fathers and sons learning side by side at <strong>Avot U’Banim</strong>, and the countless moments throughout the year that turn a Beth Medrash into a true community. From the first seder at 5:30 in the morning until the final learning of the night, there is a spirit here that is difficult to describe but easy to feel. Our goal is not simply to add more hours of learning, but to help build lives shaped by Torah — stronger homes, deeper friendships, meaningful tefillah, genuine connection, and baalei batim who proudly see themselves as Bnei Torah.</p>
 	</div>
@@ -747,19 +716,19 @@ layout: nothing
 		<div class="footerFind" data-zyfooter-tekufa data-zyfooter-hametz data-zyfooter-levana data-zyfooter-yomkippur></div>
 		<div class="schedule">
 			<div class="templeBG">
-				<h5 style="text-align: center; margin-bottom: .25rem; margin-top: .5rem; font-weight: 700;">Weekday Schedule</h5>
+				<h5>Weekday Schedule</h5>
 				<div data-zyWeekdaySchedule>
 					<div>
 						<div class="weekScheduleTitle">
 							1<sup>st</sup> Shacharit
-							<div style="font-weight: 400; font-size: .7em;">Preceeded by learning at 6:15</div>
+							<div class="schedNote">Preceeded by learning at 6:15</div>
 						</div>
 						<div>6:55 AM <span class="fs-sm">(Torah Days)</span><br>7:00 AM <span class="fs-sm">(Other Days)</span></div>
 					</div>
 					<div>
 						<div class="weekScheduleTitle">
 							2<sup>nd</sup> Shacharit
-							<div style="font-weight: 400; font-size: .7em;">
+							<div class="schedNote">
 								Preceeded by <span data-zyTeshuvaText="Selihot|learning"></span> at 7:45
 							</div>
 						</div>
@@ -768,7 +737,7 @@ layout: nothing
 					<div>
 						<div class="weekScheduleTitle">
 							3<sup>rd</sup> Shacharit
-							<div style="font-weight: 400; font-size: .7em;">Followed by Morning Kollel;<br>Public Facing Shiur on Sunday</div>
+							<div class="schedNote">Followed by Morning Kollel;<br>Public Facing Shiur on Sunday</div>
 						</div>
 						<div>9:12 AM</div>
 					</div>

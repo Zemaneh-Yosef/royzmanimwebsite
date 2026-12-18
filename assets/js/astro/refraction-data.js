@@ -764,9 +764,11 @@ async function loadClimateEnvelope(serverUrl, lat, lon, signal) {
  * Haze for a place: stored parts reused while fresh, the rest fetched. Never throws.
  * @param {number} lat @param {number} lon @param {string} serverUrl @param {string[]} notes
  * @param {{ force?: boolean, signal?: AbortSignal, reference?: boolean, schedule?: { at: number }, sky?: Spot,
- *           storedSky?: { blpCdM2: number | null } | null }} options
+ *           storedSky?: { blpCdM2: number | null } | null, typical?: boolean }} options
  *   reference: a reference place (loadReferenceHaze): normals and calibration only - no forecast, no light
  *   pollution - stored outside the place index.
+ *   typical: the monthly averages only, no forecast (loadRefraction's `typical`, for a print that runs past the
+ *     forecast), so all its days use the same kind of haze. A stored forecast is kept for later, not used.
  *   schedule: lowered to when the haze forecast's next run is due.
  *   sky: the place the light pollution is read for and stored under (placesFor), with what it has stored.
  * @returns {Promise<HazeData | null>}
@@ -782,10 +784,10 @@ async function loadHaze(lat, lon, serverUrl, notes, options) {
 	// haze stored before the hourly series were kept is fetched again once
 	const normalsOk = st && st.normals?.aod?.length && now - (st.normalsFetchedAt ?? 0) < HAZE_NORMALS_MAX_AGE_MS;
 	// CAMS's forecast: again once CAMS has a newer run (NOAA's stand-in: after HAZE_TTL_MS)
-	const runs = options.reference || st?.forecastFetchedAt == null ? null
+	const runs = options.reference || options.typical || st?.forecastFetchedAt == null ? null
 		: st.forecastSource === "gefs" ? { current: now - st.forecastFetchedAt < HAZE_TTL_MS, nextCheckAt: st.forecastFetchedAt + HAZE_TTL_MS }
 		: await runState(hazeDomains(lat, lon), st.forecastFetchedAt, HAZE_TTL_MS);
-	const forecastOk = options.reference || (!options.force && runs?.current === true && st?.forecast !== undefined);
+	const forecastOk = options.reference || options.typical || (!options.force && runs?.current === true && st?.forecast !== undefined);
 	const calibrationOk = st?.calibratedAt != null && now - st.calibratedAt < HAZE_CALIBRATION_MAX_AGE_MS;
 	const [normals, fc, lp, scale] = await Promise.all([
 		normalsOk ? null : fetchHazeNormals(lat, lon).catch((/** @type {Error} */ e) => { notes.push(`haze normals: ${e.message}`); return null; }),
@@ -833,7 +835,7 @@ async function loadHaze(lat, lon, serverUrl, notes, options) {
 		if (!options.reference) writeForPlace(here, "haze", out, normals?.cell ?? undefined);
 		else writeReference(key, out);
 	}
-	return hazeFromStored(out, blp ?? storedBlp);
+	return hazeFromStored(options.typical ? { ...out, forecast: null } : out, blp ?? storedBlp);
 }
 
 /**
@@ -946,7 +948,8 @@ const whenIdle = (fn) => (typeof requestIdleCallback === "function" ? requestIdl
  *     or normals without them are fetched again once; if that fails, the stored ones are used dry.
  *   haze: load the haze data (default true; false skips it and `haze` comes back null).
  *   typical: typical air only - the server's climatology, then the monthly normals - with no forecast, for a
- *     print that runs past the forecast (printNeedsTypicalAir), so all its days use the same kind of air.
+ *     print that runs past the forecast (printNeedsTypicalAir), so all its days use the same kind of air; the
+ *     haze too uses only its monthly averages.
  *   seaSurface: also fetch sea-surface temperatures (for ZemanimConfig.seaSurfaceLayer). A stored forecast
  *     with water but without them is fetched again.
  * @returns {Promise<RefractionData>}
@@ -979,7 +982,8 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 	inUse = [...new Set(Object.values(p).map(s => s.id))];
 	// a forced reload asks Open-Meteo again even while a 429's wait (remembered across loads) runs
 	if (options.force) clearOpenMeteoBlock();
-	const runs = !options.force && cached?.forecast
+	// a typical-air print uses no forecast, so whether a newer run is out doesn't matter (and isn't asked)
+	const runs = !options.force && !options.typical && cached?.forecast
 		? await runState(forecastDomains(p.forecast.lat, p.forecast.lon), cached.forecast.fetchedAt, FORECAST_TTL_MS) : null;
 	// a stored fallback is never current: Open-Meteo is asked again (unless a 429's wait still runs, here or remembered from another load)
 	const freshForecast = cached?.forecast && runs?.current && (isPathForecast(cached.forecast) || openMeteoBlockedUntil())
@@ -991,7 +995,7 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 	const notes = [];
 	/** @type {Promise<HazeData | null>} */
 	const hazeP = options.haze === false ? Promise.resolve(null)
-		: loadHaze(p.haze.lat, p.haze.lon, serverUrl, notes, { force: options.force, signal: options.signal, schedule, sky: p.sky, storedSky });
+		: loadHaze(p.haze.lat, p.haze.lon, serverUrl, notes, { force: options.force, signal: options.signal, schedule, sky: p.sky, storedSky, typical: options.typical });
 	/** Store the normals when they were just downloaded. @param {Normals | null} normals */
 	const storeNormals = (normals) => {
 		if (normals && normals !== cached?.normals)

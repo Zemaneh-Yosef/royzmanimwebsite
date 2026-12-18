@@ -185,6 +185,12 @@ async function workerCalcInputs(zmanLister, range) {
 			console.info("Refraction (export):", typical.notes);
 		provider = typical.provider;
 		normals = typical.normals ?? normals;
+		// the haze the page already has, without its forecast: every day gets the monthly averages, like the air.
+		// Not loaded again (haze: false above): it only moves Tzet Shabbat, not worth more requests to Open-Meteo
+		if (config.haze?.forecast) {
+			const { forecastSource: _source, ...haze } = config.haze;
+			config.haze = { ...haze, forecast: null, forecastFetchedAt: null };
+		}
 	}
 	return {
 		config,

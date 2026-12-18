@@ -4,45 +4,30 @@ permalink: /print/min
 layout: nothing
 ---
 
-<link href="/assets/fonts/print/stylesheet.css" rel="stylesheet" />
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,200;0,300;0,400;0,500;0,600;0,700;0,800;1,200;1,300;1,400;1,500;1,600;1,700;1,800&display=swap" rel="stylesheet">
+<link href="/assets/css/print.css" rel="stylesheet" />
 
 <style>
+	/* Sizes are steps of the type scale in /assets/css/print.css, which also holds the grid rules every monthly
+	   layout shares. Only this layout's own choices are here. */
+	@page {
+		size: portrait;
+		margin: 10mm;
+	}
+
+	:root {
+		/* Designed on portrait Letter inside the 10mm margins; printed on any portrait paper (print.css) */
+		--print-area-width: calc(8.5in - 20mm);
+		--print-area-height: calc(11in - 20mm);
+		--print-page-height: calc(var(--print-area-height) - var(--print-page-slack));
+		--cal-time: var(--step-1);
+	}
+
 	.tableGrid {
-		width: 100%;
-		display: grid;
-		text-align: center;
 		line-height: 1.1;
-		page-break-before: always;
-	}
-
-	.tableCell {
-		display: flex;
-		flex-direction: column;
-		justify-content: center;
-		height: 100%;
-		line-height: 1;
-	}
-
-	.tableCellHasIcon {
-		filter: grayscale(1);
-	}
-
-	.tableHeader {
-		font-weight: bold;
-		padding-right: .125em;
-		padding-left: .125em;
-	}
-
-	.special {
-		display: flex;
 	}
 
 	.explanationPreface {
 		line-height: 1.25;
-		font-size: .79em;
 		word-break: keep-all;
 	}
 
@@ -68,7 +53,7 @@ layout: nothing
 	.explanationPreface ul li:not(.pagedjs_pages > .pagedjs_page > .pagedjs_sheet > .pagedjs_pagebox > .pagedjs_area > div li[data-split-from]:first-of-type)::marker,
 	.pagedjs_pages ol li:not(.pagedjs_pages > .pagedjs_page > .pagedjs_sheet > .pagedjs_pagebox > .pagedjs_area > div li[data-split-from]:first-of-type)::marker,
 	.pagedjs_pages ul li:not(.pagedjs_pages > .pagedjs_page > .pagedjs_sheet > .pagedjs_pagebox > .pagedjs_area > div li[data-split-from]:first-of-type)::marker {
-		font-size: 14px;
+		font-size: var(--step-1);
 		content: "\2022  ";
 	}
 
@@ -79,20 +64,16 @@ layout: nothing
 	#differences p,
 	#differences ol,
 	#differences ul {
-		font-size: .865rem;
+		font-size: var(--step-1);
+	}
+
+	#differences h6 {
+		font-size: var(--step-2);
 	}
 
 	.explanationPreface h6,
 	.pagedjs_pages h6 {
 		margin-bottom: .125rem;
-	}
-
-	.pagedjs_footnote_inner_content {
-		font-size: .65rem;
-	}
-
-	body {
-		font-family: "Spectral", serif;
 	}
 
 	.explanationPreface .fakeListItem,
@@ -119,10 +100,6 @@ layout: nothing
 		right: -8px; /* Position the bullet point to the left of the text */
 	}
 
-	.omerText {
-		font-size: .675em;
-	}
-
 	[data-zyBranding] {
 		text-align: center;
 		line-height: 1.2;
@@ -145,7 +122,6 @@ layout: nothing
 	}
 
 	[data-zyData="date"] {
-		font-size: 1.5em;
 		grid-row: 1 / span 2;
 		grid-column-end: span 2;
 	}
@@ -157,55 +133,17 @@ layout: nothing
 	.zyCalFooter > .sides:last-child {
 		display: flex;
 		justify-content: space-around;
-		font-size: .6rem;
+		font-size: var(--step--1);
 		text-align: center;
 	}
 
 	.zyCalFooter > .sides:last-child h5 {
-		font-size: .85rem;
+		font-size: var(--step-1);
 		margin-bottom: 0;
-	}
-
-	.tableCell:not([data-time-for-shita="special"]) > .flexElemWorkaround:only-child {
-		font-size: 2.75ex;
-	}
-
-	.flexElemWorkaround svg,
-	.flexElemWorkaround img {
-		height: 1em;
-		vertical-align: bottom;
-	}
-
-	.flexElemWorkaround svg {
-		width: 1em;
-	}
-
-	.flexElemWorkaround svg path {
-		fill: black;
 	}
 
 	.columnSplit, .pagedjs_footnote_inner_content {
 		columns: var(--description-columns, 4);
-	}
-
-	.borderRow {
-		border-bottom: 1px solid #21252922;
-	}
-
-	.lastRow {
-		border-bottom: 3px solid #21252922;
-	}
-
-	.hebMidWord {
-		unicode-bidi: isolate;
-	}
-
-	.hebSrc {
-		unicode-bidi: plaintext;
-	}
-
-	*.mb-0 {
-		margin-bottom: 0;
 	}
 </style>
 
@@ -252,11 +190,5 @@ layout: nothing
 		{% endfor %}
 	</div>
 </main>
-
-<script>
-	const style = document.createElement('style');
-	style.innerHTML = `.tableGrid { font-size: .65em; }`;
-	document.head.appendChild(style);
-</script>
 
 <script src="/assets/js/print/monthly/export.js" type="module"></script>

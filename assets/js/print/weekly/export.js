@@ -35,6 +35,7 @@ import { printConfig, printCalendar } from "./config.js";
 import { setHiloulotYear } from "./hiloulot-add.js";
 import { nextFrame } from "../../misc/util.js";
 import { renderHorizonProfiles } from "./horizon-profile.js";
+import { fitPages } from "../fit.js";
 
 const WORKER_URL = '/assets/js/print/weekly/worker.js';
 
@@ -681,13 +682,35 @@ progress.set("Finishing the moon pages…");
 await mRender.monthPagesReady;
 insertMonthGrids(config.language, monthGridDays);
 
+/**
+ * A common year's Adar is month 12 (as the moon and hiloulot pages number it), yet of the two static Adar pages,
+ * 12 is about Adar I, which only a leap year has, and 13 is the Purim one. So at a common year's Adar the
+ * Purim page stands in for 12, and the Adar I page is left out.
+ * @param {Element} page @param {number} month @param {{ month: number, year: number }} slot
+ */
+function staticAdarMonth(page, month, slot) {
+	if ((month !== 12 && month !== 13) || page.hasAttribute('data-monthYear') || page.classList.contains('hiloulot')
+		|| slot.month !== 12 || isHebrewLeapYear(slot.year))
+		return month;
+	return month === 13 ? 12 : -1;
+}
+
+function isHebrewLeapYear(/** @type {number} */ year) {
+	return Temporal.PlainDate.from({ calendar: 'hebrew', year, month: 1, day: 1 }).monthsInYear === 13;
+}
+
 // A static list, so the copies inserted below are never picked up again
 for (const page of document.querySelectorAll('[data-monthPrefix]')) {
 	const month = Number(page.getAttribute('data-monthPrefix'));
 	const year = page.hasAttribute('data-monthYear') ? Number(page.getAttribute('data-monthYear')) : null;
-	const slots = prefixSlots.filter(slot => slot.month === month && (year === null || slot.year === year));
-	if (!slots.length)
+	const slots = prefixSlots.filter(slot => slot.month === staticAdarMonth(page, month, slot)
+		&& (year === null || slot.year === year));
+	if (!slots.length) {
+		// the Adar I page in a print whose only Adar is a common year's
+		if (prefixSlots.some(slot => slot.month === 12 && staticAdarMonth(page, month, slot) === -1))
+			page.remove();
 		continue; // its month doesn't start in this print: left where it is, as before
+	}
 
 	slots.forEach((slot, index) => {
 		let placed = page;
@@ -711,7 +734,30 @@ baseTable.remove();
 
 insertBackZemanim();
 await preparePrint();
+await fitAllPages();
 progress.done();
+
+/**
+ * Safety net for a page whose content still overflows its 4in×6in box: fit.js shrinks it (never below 90%).
+ * Runs once fonts are in and the header fit and fitty have settled, as they change what a page holds.
+ */
+async function fitAllPages() {
+	await document.fonts.ready;
+	for (let i = 0; i < 3; i++) // the header fit runs two frames after layout, fitty on the next
+		await nextFrame();
+
+	const pages = [...document.querySelectorAll('.page')].filter(page => page.getClientRects().length);
+	const text = (/** @type {Element | null | undefined} */ el) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+	const label = (/** @type {HTMLElement} */ page, /** @type {number} */ index) => {
+		const name = text(page.querySelector('.secondPageHeader'))
+			|| text(page.querySelector('.templateDateInner'))
+			|| text(page.querySelector('h1, h2'));
+		return `page ${index + 1}${name ? ` (${name.slice(0, 60)})` : ''}`;
+	};
+	const { shrunk, overflowing } = fitPages(pages, label);
+	if (shrunk.length || overflowing.length)
+		console.info('print fit: shrunk', shrunk.map(page => label(page, pages.indexOf(page))), 'overflowing', overflowing.map(page => label(page, pages.indexOf(page))));
+}
 
 function insertBackZemanim() {
 	/**

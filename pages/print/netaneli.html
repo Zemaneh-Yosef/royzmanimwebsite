@@ -15,99 +15,41 @@ layout: nothing
 	<p>However, you are free to look at descriptions</p>
 </noscript>
 
-<link href="/assets/fonts/print/stylesheet.css" rel="stylesheet" />
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,200;0,300;0,400;0,500;0,600;0,700;0,800;1,200;1,300;1,400;1,500;1,600;1,700;1,800&display=swap" rel="stylesheet">
+<link href="/assets/css/print.css" rel="stylesheet" />
 
 <style>
+	/* Sizes are steps of the type scale in /assets/css/print.css, which also holds the grid rules every monthly
+	   layout shares. Only this layout's own choices are here. */
+	@page {
+		size: portrait;
+		margin: 10mm;
+	}
+
+	:root {
+		/* Designed on portrait Letter inside the 10mm margins; printed on any portrait paper (print.css) */
+		--print-area-width: calc(8.5in - 20mm);
+		--print-area-height: calc(11in - 20mm);
+		--print-page-height: calc(var(--print-area-height) - var(--print-page-slack));
+	}
+
+	/* No Rabbenu Tam: a column fewer */
+	:root[data-no-rt] {
+		--cal-time: var(--step-1);
+	}
+
+	/* ?shabbatOnly without Rabbenu Tam has fewer columns still: larger text */
+	:root[data-wide-grid] {
+		--cal-text: var(--step-0);
+		--cal-time: var(--step-2);
+	}
+
 	.tableGrid {
-		width: 100%;
-		display: grid;
-		text-align: center;
 		line-height: 1.3;
-		page-break-before: always;
-	}
-
-	.tableCell {
-		display: flex;
-		flex-direction: column;
-		justify-content: center;
-		height: 100%;
-		line-height: 1;
-	}
-
-	.tableCellHasIcon {
-		filter: grayscale(1);
-	}
-
-	.tableHeader {
-		font-weight: bold;
-		padding-right: .125em;
-		padding-left: .125em;
-	}
-
-	.special {
-		display: flex;
-	}
-
-	#differences {
-		page-break-before: always;
-	}
-
-	#differences p,
-	#differences ol,
-	#differences ul {
-		font-size: .865rem;
 	}
 
 	body {
-		--font: "Spectral", "Hadassah Friedlaender", "Noto Emoji", serif;
 		font-weight: 500;
 	}
-
-	.omerText {
-		font-size: .675em;
-	}
-
-	[data-zyBranding] {
-		font-family: 'Guttman Mantova-Decor', 'Javar';
-		display: flex;
-		flex-direction: column;
-		text-align: center;
-		justify-items: center;
-		line-height: .8;
-	}
-
-	[data-zyBranding] .rotatedText {
-		width: 125px;
-	}
-
-	.hebrewTitle {
-		font-size: 1.5rem;
-		margin-top: -1.75rem;
-		position: relative;
-		line-height: .8;
-		margin-bottom: 0;
-	}
-
-	[data-zyBranding] .bi {
-		opacity: 0.3;
-		top: -3.5px;
-		position: absolute;
-		font-size: 1.65em;
-	}
-
-	[data-zyBranding] .genDate {
-		font-family: 'Spectral';
-		grid-row: 2;
-		margin-top: .1rem;
-	}
-
-	/*[data-zyBranding] .pageLogo {
-		width: 42px;
-		padding-top: 1rem;
-	} */
 
 	.zyCalFooter {
 		display: flex;
@@ -126,7 +68,6 @@ layout: nothing
 	}
 
 	[data-zyData="date"] {
-		font-size: 1.5em;
 		grid-row: 1 / span 2;
 		grid-column-end: span 2;
 	}
@@ -138,101 +79,17 @@ layout: nothing
 	.zyCalFooter > .sides:last-child {
 		display: flex;
 		justify-content: space-around;
-		font-size: .6rem;
+		font-size: var(--step--1);
 		text-align: center;
 	}
 
 	.zyCalFooter > .sides:last-child h5 {
-		font-size: .85rem;
+		font-size: var(--step-1);
 		margin-bottom: 0;
-	}
-
-	.tableCell:not([data-time-for-shita="special"]) > .flexElemWorkaround:only-child {
-		font-size: 2.75ex;
-	}
-
-	.flexElemWorkaround svg,
-	.flexElemWorkaround img {
-		height: 1em;
-		vertical-align: bottom;
-	}
-
-	.flexElemWorkaround svg {
-		width: 1em;
-	}
-
-	.flexElemWorkaround svg path {
-		fill: black;
-	}
-
-	#cover {
-		height: calc(8.5in - 5mm);
-		width: calc(11in - 5mm);
-		display: grid;
-		align-items: center;
-		justify-items: center;
-	}
-
-	#title {
-		align-self: start;
-		justify-self: center;
-		text-align: center;
-		z-index: 3;
-	}
-
-	#logo {
-		width: 45%;
-	}
-
-	#bgCover {
-		width: 100%;
-	}
-
-	#cover > * {
-		grid-area: 1/1;
-	}
-
-	#cover [data-zyLocationText] {
-		padding-bottom: 3.5em;
-    	font-size: 2em;
-		unicode-bidi: plaintext;
-	}
-
-	#credits {
-		font-weight: 500;
-		z-index: 3;
-		align-self: end;
-		text-align: center;
-		justify-self: center;
-		line-height: 1.2;
-	}
-
-	#cover [data-zyLocationText] span {
-		font-weight: 700;
 	}
 
 	.columnSplit, .pagedjs_footnote_inner_content {
 		columns: var(--description-columns, 4);
-	}
-
-	.borderRow {
-		border-bottom: 1px solid #21252922;
-	}
-
-	.lastRow {
-		border-bottom: 3px solid #21252922;
-	}
-
-	.hebMidWord {
-		unicode-bidi: isolate;
-	}
-
-	.hebSrc {
-		unicode-bidi: plaintext;
-	}
-
-	.mb-0 {
-		margin-bottom: 0;
 	}
 
 	.tableHeader[data-zyHeaderContainer] {
@@ -288,9 +145,10 @@ if (new URL(window.location.href).searchParams.has('noRT')) {
 		noRTText.remove();
 	}
 
-	const style = document.createElement('style');
-	style.innerHTML = `.tableGrid { font-size: .${new URL(window.location.href).searchParams.has('shabbatOnly') ? "775" : "665"}em; }`;
-	document.head.appendChild(style);
+	// Fewer columns without Rabbenu Tam: larger text (see :root[data-wide-grid])
+	document.documentElement.setAttribute('data-no-rt', '');
+	if (new URL(window.location.href).searchParams.has('shabbatOnly'))
+		document.documentElement.setAttribute('data-wide-grid', '');
 } else {
 	document.querySelectorAll('[data-nort-text]').forEach(elem => elem.remove());
 
@@ -300,10 +158,6 @@ if (new URL(window.location.href).searchParams.has('noRT')) {
 		}
 		RTText.remove();
 	}
-
-	const style = document.createElement('style');
-	style.innerHTML = `.tableGrid { font-size: .58em; }`;
-	document.head.appendChild(style);
 }
 </script>
 

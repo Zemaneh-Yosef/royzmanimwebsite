@@ -6,86 +6,41 @@
 
 {% capture expl %}{% include printcal/pocket/fundamental-text.md %}{% endcapture %}
 
+<link href="/assets/css/print.css" rel="stylesheet" />
+{% comment %} Guttman Mantova(-Decor): the card titles and Hanuka nights, a design of their own {% endcomment %}
 <link href="/assets/fonts/print/stylesheet.css" rel="stylesheet" />
 <link rel="stylesheet" href="/assets/libraries/OpenLayers/ol.css" />
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,200;0,300;0,400;0,500;0,600;0,700;0,800;1,200;1,300;1,400;1,500;1,600;1,700;1,800&display=swap" rel="stylesheet">
 
 <style>
-	.tableGrid {
-		width: 100%;
-		display: grid;
-		text-align: center;
-		line-height: 1.3;
-		page-break-before: always;
-	}
-
-	.tableCell {
-		display: flex;
-		flex-direction: column;
-		justify-content: center;
-		height: 100%;
-		line-height: 1;
-	}
-
-	.tableCellHasIcon {
-		filter: grayscale(1);
-	}
-
-	.tableHeader {
-		font-weight: bold;
-		padding-right: .125em;
-		padding-left: .125em;
-	}
-
-	.special {
-		display: flex;
-	}
-
+	/* Sizes are steps of the type scale in /assets/css/print.css, which also holds the grid rules every monthly
+	   layout shares. Only this layout's own choices are here. */
 	body {
-		--font: "Spectral", "Hadassah Friedlaender", serif;
+		font-size: var(--step-2);
 		font-weight: 600;
 	}
 
-	.omerText {
-		font-size: .675em;
+	.tableGrid {
+		line-height: 1.3;
 	}
 
 	[data-zyData="date"] {
-		font-size: 1.5em;
 		grid-row: 1 / span 2;
 		grid-column-end: span 2;
 	}
 
+	/* The holiday column has no header: the month's name spans it */
 	[data-zyData="special"] {
 		display: none;
-	}
-
-	.tableCell:not([data-time-for-shita="special"]) > .flexElemWorkaround:only-child {
-		font-size: 2.75ex;
 	}
 
 	[data-time-for-shita="date"] > .flexElemWorkaround:first-child {
 		margin-top: 1px;
 	}
 
-	.flexElemWorkaround svg,
-	.flexElemWorkaround img {
-		height: 1em;
-		vertical-align: bottom;
-	}
 
-	.flexElemWorkaround svg {
-		width: 1em;
-	}
-
-	.flexElemWorkaround svg path {
-		fill: black;
-	}
-
+	/* The cover: its own design. Its page has no margin, so it is the whole page tall */
 	#cover {
-		height: 100vh;
+		height: var(--print-cover-height);
 		width: 100%;
 		display: grid;
 		align-items: center;
@@ -139,25 +94,8 @@
 		padding-bottom: .25in;
 	}
 
-	.borderRow {
-		border-bottom: 1px solid #21252922;
-	}
-
-	.lastRow {
-		border-bottom: 3px solid #21252922;
-	}
-
-	.hebMidWord {
-		unicode-bidi: isolate;
-	}
-
-	.hebSrc {
-		unicode-bidi: plaintext;
-	}
-
 	.hebrewTitle {
-		font-family: 'Frank Ruhl Libre';
-		font-size: 1.25em;
+		font-size: var(--step-3);
 		font-weight: 700;
 	}
 
@@ -165,7 +103,7 @@
 		display: grid;
 		grid-template-columns: 55% 45%;
 		column-gap: 6px;
-		font-size: 9.5px;
+		font-size: var(--step--1);
 		line-height: 1.3;
 		margin-bottom: .6rem;
 	}
@@ -174,7 +112,12 @@
 		text-align: center;
 		font-weight: 800;
 		grid-column: span 2;
-		font-size: 1.2em;
+		font-size: var(--step-0);
+	}
+
+	.numberTable .numberNote {
+		font-size: var(--step--3);
+		font-weight: 400;
 	}
 
 	.numberTable > *:nth-child(even) {
@@ -208,9 +151,9 @@
 			<div>Visual Sunrise Details</div>
 			<div>Radius</div>
 			<div data-zyReplace="sunriseRadius"></div>
-			<div>Earliest Offset<div style="font-size: .7em; font-weight: 400;">(When Visual Sunrise is <i>earlier</i> than sea-level)</div></div>
+			<div>Earliest Offset<div class="numberNote">(When Visual Sunrise is <i>earlier</i> than sea-level)</div></div>
 			<div data-zyReplace="earliestOffset"></div>
-			<div>Latest Offset<div style="font-size: .7em; font-weight: 400;">(When Visual Sunrise is <i>later</i> than sea-level)</div></div>
+			<div>Latest Offset<div class="numberNote">(When Visual Sunrise is <i>later</i> than sea-level)</div></div>
 			<div data-zyReplace="latestOffset"></div>
 		</div>
 		<div class="numberTable" data-zyFind="adjustmentsTable">
@@ -232,11 +175,11 @@
 				Latitude: <span data-zyReplace="latitude"></span><br>
 				Longitude: <span data-zyReplace="longitude"></span><br>
 				Elevation: <span data-zyReplace="elevation"></span>
-				<div class="techCredits" style="font-size: .55rem; margin-top: .5rem;">
+				<div class="techCredits mapCredits">
 					<span style="text-decoration: underline;">Map Credits</span><br>
-					© OpenFreeMap <span style="font-size: .9em;">openfreemap.org</span><br>
-					© OpenMapTiles <span style="font-size: .9em;">openmaptiles.org</span><br>
-					© OpenStreetMap contributors <span style="font-size: .9em;">openstreetmap.org/copyright</span>
+					© OpenFreeMap <span>openfreemap.org</span><br>
+					© OpenMapTiles <span>openmaptiles.org</span><br>
+					© OpenStreetMap contributors <span>openstreetmap.org/copyright</span>
 				</div>
 			</div>
 		</div>
@@ -276,16 +219,16 @@
 	}
 
 	#sponsorCompany {
-		font-size: .85rem;
 		font-weight: 600;
 		display: grid;
 		grid-template-columns: auto 1fr;
 		gap: 6px;
 		align-items: center;
 
+		/* The sponsor box: its own design */
 		font-family: "Barlow";
 		text-transform: uppercase;
-		font-size: .65rem;
+		font-size: var(--step--1);
 		line-height: 1.2;
 	}
 
@@ -296,7 +239,7 @@
 
 	#sponsorMemory {
 		text-align: center;
-		font-size: .85rem;
+		font-size: var(--step-1);
 	}
 </style>
 
@@ -316,19 +259,23 @@
 
 	#techLeft h1 {
 		font-weight: 800;
-		font-family: "Cinzel";
-		font-size: 1.05rem;
+		font-size: var(--step-2);
 		margin-bottom: 0;
 		text-align: center;
 	}
 
 	#techLeft .textCont {
-		font-size: .75rem;
+		font-size: var(--step-0);
 		margin-bottom: .5rem;
 	}
 
 	.techCredits {
-		font-size: .75em;
+		font-size: var(--step--1);
+	}
+
+	.mapCredits {
+		margin-top: .5rem;
+		font-size: var(--step--2);
 	}
 
 	.qrCode {
@@ -338,7 +285,7 @@
 	#qrCodeCont {
 		display: flex;
 		justify-content: space-around;
-		font-size: .75rem;
+		font-size: var(--step-0);
 		text-align: center;
 	}
 
@@ -414,7 +361,7 @@
 #intCover {
     display: grid;
     grid-template-columns: 250px 1fr;
-    height: calc(100vh - .55in);
+    height: var(--print-page-height);
     align-items: center;
 	page-break-before: always;
 }
@@ -437,7 +384,7 @@
 	/* margin-left: 3rem; */
 	width: fit-content;
 	justify-self: center;
-	font-size: .9rem;
+	font-size: var(--step-1);
 	text-align: left;
 }
 
@@ -448,7 +395,7 @@
 }
 
 #intCredits {
-	font-size: .7rem;
+	font-size: var(--step-0);
 	font-weight: 500;
 	align-self: end;
 }
@@ -609,10 +556,6 @@
 </div>
 
 <style>
-	.mb-0 {
-		margin-bottom: 0;
-	}
-
 	.importantCard {
 		box-shadow: inset 0 0 4px #222222;
 		border-radius: 1.5rem;
@@ -637,10 +580,10 @@
 
 	.importantCardTitleText {
 		writing-mode: sideways-lr;
-		font-family: "Guttman Mantova", "Cinzel", var(--font);
+		font-family: "Guttman Mantova", "Cinzel", var(--print-font);
 		text-align: center;
 		align-content: center;
-    	font-size: 40px;
+    	font-size: 40px; /* fitty sizes it (export.js) */
         padding-block-start: 8px;
         padding-block-end: 16px;
 		padding-inline-start: 10px;
@@ -682,8 +625,8 @@
 
 	.secondSide {
 		page-break-before: always;
-		width: calc(100vw - .52in);
-		height: calc(100vh - .52in);
+		width: 100%;
+		height: var(--print-page-height);
 		display: grid;
 		grid-template-rows: 100%;
 	}
@@ -732,7 +675,7 @@
 		justify-content: center;
 		justify-items: center;
 		align-items: center;
-		font-size: 12px;
+		font-size: var(--step-0);
 		font-weight: 600;
 	}
 
@@ -755,6 +698,10 @@
 		grid-column: span 2;
 	}
 
+	.hanukahCard {
+		font-size: var(--step-1);
+	}
+
 	.HanukaDay {
 		font-family: "Guttman Mantova";
 	}
@@ -768,7 +715,7 @@
 	.miscTimes {
 		display: flex;
 		justify-content: space-around;
-		font-size: .6rem;
+		font-size: var(--step--1);
 		text-align: center;
 	}
 
@@ -777,7 +724,7 @@
 	}
 
 	.miscTimes h5 {
-		font-size: .85rem;
+		font-size: var(--step-1);
 		margin-bottom: 0;
 		font-weight: 600;
 	}
@@ -788,8 +735,7 @@
 
 	.specialShabPar {
 		font-weight: 500;
-		font-size: .8em;
-		font-family: "sbl_hebrewregular";
+		font-size: var(--step--2);
 		line-height: 1;
 	}
 </style>

@@ -15,31 +15,43 @@ layout: nothing
 	<p>However, you are free to look at descriptions</p>
 </noscript>
 
+<link href="/assets/css/print.css" rel="stylesheet" />
+{% comment %} Guttman Mantova(-Decor): the cover, the title and the אוצר המאורות mark, designs of their own {% endcomment %}
 <link href="/assets/fonts/print/stylesheet.css" rel="stylesheet" />
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,200;0,300;0,400;0,500;0,600;0,700;0,800;1,200;1,300;1,400;1,500;1,600;1,700;1,800&display=swap" rel="stylesheet">
 
 <style>
+	/* Sizes are steps of the type scale in /assets/css/print.css, which also holds the grid rules every monthly
+	   layout shares. Only this layout's own choices are here. */
+	:root {
+		/* Designed on landscape Letter inside the 10mm margins; printed on any landscape paper (print.css) */
+		--print-area-width: calc(11in - 20mm);
+		--print-area-height: calc(8.5in - 20mm);
+		--print-page-height: calc(var(--print-area-height) - var(--print-page-slack));
+		--cal-text: var(--step-0);
+		--cal-time: var(--step-1);
+		--cal-month: var(--step-3);
+		--cal-note: var(--step--2);
+	}
+
 	.tableGrid {
-		width: 100%;
-		display: grid;
-		text-align: center;
-		font-size: .8em;
-		page-break-before: always;
-		line-height: 1.6;
+		line-height: 1.15;
+	}
+
+	/* A time stays on one line ("3:50:16 AM EST"): a wrapped one makes its row, and the month, taller than the page */
+	.tableCell:not([data-time-for-shita="special"]) {
+		white-space: nowrap;
 	}
 
 	.tableCell {
 		display: flex;
 		justify-content: center;
 		align-items: center;
-		height: 100%;
 		filter: grayscale(1);
 	}
 
-	.tableCell:not([data-time-for-shita="date"]) {
-		flex-direction: column;
+	/* print.css stacks a cell's contents; the date alone is one line: "Fri. 1 - כ״ב טבת" */
+	.tableCell[data-time-for-shita="date"] {
+		flex-direction: row;
 	}
 
 	.tableCell[data-time-for-shita="date"] > span:first-child::after {
@@ -49,19 +61,11 @@ layout: nothing
 	}
 
 	.tableHeader {
-		font-weight: bold;
-		padding-right: .125em;
-		padding-left: .125em;
 		line-height: 1;
-	}
-
-	.special {
-		display: flex;
 	}
 
 	.explanationPreface {
 		line-height: 1.25;
-		font-size: .775em;
 		word-break: keep-all;
 	}
 
@@ -89,20 +93,12 @@ layout: nothing
 	#differences p,
 	#differences ol,
 	#differences ul {
-		font-size: .865rem;
+		font-size: var(--step-1);
 	}
 
 	.explanationPreface h6,
 	.pagedjs_pages h6 {
 		margin-bottom: .125rem;
-	}
-
-	.pagedjs_footnote_inner_content {
-		font-size: .65em;
-	}
-
-	body {
-		font-family: "Spectral", serif;
 	}
 
 	:dir(ltr) .explanationPreface .customBulletList::before,
@@ -134,7 +130,7 @@ layout: nothing
 		right: -12.5px; /* Position the bullet point to the left of the text */
 		position: absolute;
 		font-weight: 700;
-		font-size: 1.5em;
+		font-size: var(--step-2);
 		line-height: 1;
 	}
 
@@ -156,10 +152,6 @@ layout: nothing
 
 	.customBulletListFinale#bulletM::before {
 		content: "מ";
-	}
-
-	.omerText {
-		font-size: .675em;
 	}
 
 	[data-zyBranding] {
@@ -190,14 +182,13 @@ layout: nothing
 
 	.hebrewTitle {
 		line-height: .8;
-		font-size: 1.5rem;
+		font-size: var(--step-4);
 		margin-bottom: 0;
 	}
 
 	[data-zyData="date"] {
 		grid-column-end: span 2;
 		grid-row: 1 / span 2;
-		font-size: 1.75em;
 	}
 
 	[data-zyData="special"], [data-zyData="dateSec"] {
@@ -205,11 +196,11 @@ layout: nothing
 	}
 
 	.zyCalFooter > .sides {
-		font-size: .6rem;
+		font-size: var(--step--1);
 	}
 
 	.zyCalFooter > .sides:first-child h5 {
-		font-size: 1rem;
+		font-size: var(--step-2);
 	}
 
 	.zyCalFooter > .sides:last-child {
@@ -219,12 +210,12 @@ layout: nothing
 	}
 
 	.zyCalFooter > .sides:last-child h5 {
-		font-size: .85rem;
+		font-size: var(--step-1);
 		margin-bottom: 0;
 	}
 
 	[data-zyBranding] .genDate {
-		font-family: 'Spectral';
+		font-family: var(--print-font);
 	}
 
 	[data-zyBranding] .bi {
@@ -236,23 +227,11 @@ layout: nothing
 		transform: translateX(-50%);
 	}
 
-	.tableCell:not([data-time-for-shita="special"]) > .flexElemWorkaround:only-child {
-		font-size: 2.75ex;
-	}
-
-	.flexElemWorkaround svg {
-		height: 1em;
-		width: 1em;
-		vertical-align: bottom;
-	}
-
-	.flexElemWorkaround svg path {
-		fill: black;
-	}
-
 	#cover {
-		height: calc(8.5in - 8mm);
-		width: calc(11in - 5mm);
+		/* one page: the design area, as tall as a month (print.css) */
+		height: var(--print-page-height);
+		width: var(--print-area-width);
+		margin-inline: auto;
 		display: grid;
 		align-items: center;
 		justify-items: center;
@@ -300,20 +279,8 @@ layout: nothing
 		columns: var(--description-columns, 3);
 	}
 
-	.borderRow {
-		border-bottom: 1px solid #21252922;
-	}
-
 	[data-time-for-shita="special"] {
 		line-height: 1;
-	}
-
-	.hebMidWord {
-		unicode-bidi: isolate;
-	}
-
-	.hebSrc {
-		unicode-bidi: plaintext;
 	}
 
 	.divFakeParagraph {
@@ -410,32 +377,9 @@ layout: nothing
 
 <style>
 	@page {
-		size: letter landscape;
+		size: landscape;
 		bleed: 0;
 		margin: 10mm;
-	}
-
-	.pagedjs_pagebox {
-		display: block;
-		height: calc(var(--pagedjs-pagebox-height) - 5mm);
-	}
-
-	.pagedjs_page.pagedjs_right_page {
-		height: calc(var(--pagedjs-height-right) - 5mm);
-	}
-
-	.pagedjs_page.pagedjs_left_page {
-		height: calc(var(--pagedjs-height-left) - 5mm);
-	}
-
-	.pagedjs_right_page .pagedjs_sheet {
-		display: block;
-		height: calc(var(--pagedjs-height-right) - 5mm);
-	}
-
-	.pagedjs_left_page .pagedjs_sheet {
-		display: block;
-		height: calc(var(--pagedjs-height-left) - 5mm);
 	}
 
 	.pagedjs_page:last-child {
@@ -447,11 +391,6 @@ layout: nothing
 		flex-direction: column;
 	}
 
-	.pagedjs_area [data-footnote-call] {
-		display: inline-block;
-		vertical-align: top;
-	    font-size: .6em;
-	}
 </style>
 
 <div style="page-break-before: always;">
@@ -460,7 +399,7 @@ layout: nothing
 			<div class="explanationPreface">
 				<h4 style="text-align: center; font-family: 'Guttman Mantova-Decor'; line-height: 1; margin-bottom: 0;">קונטרס כי יזרח השמש</h4>
 				<p style="text-align: center;">The benefits of תפילה בהנץ החמה, calculating, leniencies, so on and so forth...</p>
-				<div class="columnSplit" style="font-size: .885rem;" data-lang-extract>
+				<div class="columnSplit" data-lang-extract>
 					<span class="lang lang-en">{{ netzExpl | markdownify }}</span>
 					<span class="lang lang-he-Latn">{{ netzExpl | markdownify }}</span>
 					<span class="lang lang-he">{{ netzHbExpl | markdownify }}</span>
@@ -470,7 +409,7 @@ layout: nothing
 					<span class="lang lang-he-Latn">Zemaneh Hashemesh</span>
 					<span class="lang lang-he">זמני השמש</span>
 				</h5>
-				<div class="columnSplit" style="font-size: .79rem;" data-lang-extract>
+				<div class="columnSplit" data-lang-extract>
 					<span class="lang lang-en">{{ timesExpl | markdownify }}</span>
 					<span class="lang lang-he-Latn">{{ timesExpl | markdownify }}</span>
 					<span class="lang lang-he" dir="ltr">{{ timesHbExpl | markdownify }}</span>

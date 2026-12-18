@@ -15,47 +15,33 @@ layout: nothing
 	<p>However, you are free to look at descriptions</p>
 </noscript>
 
+<link href="/assets/css/print.css" rel="stylesheet" />
+{% comment %} Guttman Mantova-Decor: the זמני יוסף mark in the footer, a design of its own {% endcomment %}
 <link href="/assets/fonts/print/stylesheet.css" rel="stylesheet" />
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,200;0,300;0,400;0,500;0,600;0,700;0,800;1,200;1,300;1,400;1,500;1,600;1,700;1,800&display=swap" rel="stylesheet">
 
 <style>
+	/* Sizes are steps of the type scale in /assets/css/print.css, which also holds the grid rules every monthly
+	   layout shares. Only this layout's own choices are here. */
+	:root {
+		/* Designed on landscape Letter inside the 10mm margins; printed on any landscape paper (print.css) */
+		--print-area-width: calc(11in - 20mm);
+		--print-area-height: calc(8.5in - 20mm);
+		--print-page-height: calc(var(--print-area-height) - var(--print-page-slack));
+		--cal-time: var(--step-1);
+	}
+
+	/* ?shabbatOnly without Rabbenu Tam has fewer columns: larger text */
+	:root[data-wide-grid] {
+		--cal-text: var(--step-0);
+		--cal-time: var(--step-2);
+	}
+
 	.tableGrid {
-		width: 100%;
-		display: grid;
-		text-align: center;
 		line-height: 1.1;
-		page-break-before: always;
-	}
-
-	.tableCell {
-		display: flex;
-		flex-direction: column;
-		justify-content: center;
-		height: 100%;
-		line-height: 1;
-	}
-
-	.tableCellHasIcon {
-		filter: grayscale(1);
-	}
-
-	.tableHeader {
-		font-weight: bold;
-		padding-right: .125em;
-		padding-left: .125em;
-	}
-
-
-
-	.special {
-		display: flex;
 	}
 
 	.explanationPreface {
 		line-height: 1.25;
-		font-size: .7825em;
 		word-break: keep-all;
 	}
 
@@ -81,7 +67,7 @@ layout: nothing
 	.explanationPreface ul li:not(.pagedjs_pages > .pagedjs_page > .pagedjs_sheet > .pagedjs_pagebox > .pagedjs_area > div li[data-split-from]:first-of-type)::marker,
 	.pagedjs_pages ol li:not(.pagedjs_pages > .pagedjs_page > .pagedjs_sheet > .pagedjs_pagebox > .pagedjs_area > div li[data-split-from]:first-of-type)::marker,
 	.pagedjs_pages ul li:not(.pagedjs_pages > .pagedjs_page > .pagedjs_sheet > .pagedjs_pagebox > .pagedjs_area > div li[data-split-from]:first-of-type)::marker {
-		font-size: 14px;
+		font-size: var(--step-1);
 		content: "\2022  ";
 	}
 
@@ -92,20 +78,16 @@ layout: nothing
 	#differences p,
 	#differences ol,
 	#differences ul {
-		font-size: .865rem;
+		font-size: var(--step-1);
+	}
+
+	#differences h6 {
+		font-size: var(--step-2);
 	}
 
 	.explanationPreface h6,
 	.pagedjs_pages h6 {
 		margin-bottom: .125rem;
-	}
-
-	.pagedjs_footnote_inner_content {
-		font-size: .65rem;
-	}
-
-	body {
-		font-family: "Spectral", serif;
 	}
 
 	.explanationPreface .fakeListItem,
@@ -137,10 +119,7 @@ layout: nothing
 		right: -8px; /* Position the bullet point to the left of the text */
 	}
 
-	.omerText {
-		font-size: .675em;
-	}
-
+	/* The זמני יוסף mark: its own design (its sizes are its proportions, not text sizes) */
 	[data-zyBranding] {
 		font-family: 'Guttman Mantova-Decor', 'Javar';
 		display: flex;
@@ -155,7 +134,7 @@ layout: nothing
 	}
 
 	.hebrewTitle {
-		font-size: 1.5rem;
+		font-size: var(--step-4);
 		margin-top: -1.75rem;
 		position: relative;
 		line-height: .8;
@@ -170,15 +149,10 @@ layout: nothing
 	}
 
 	[data-zyBranding] .genDate {
-		font-family: 'Spectral';
+		font-family: var(--print-font);
 		grid-row: 2;
 		margin-top: .1rem;
 	}
-
-	/*[data-zyBranding] .pageLogo {
-		width: 42px;
-		padding-top: 1rem;
-	} */
 
 	.zyCalFooter {
 		display: flex;
@@ -197,11 +171,11 @@ layout: nothing
 	}
 
 	[data-zyData="date"] {
-		font-size: 1.5em;
 		grid-row: 1 / span 2;
 		grid-column-end: span 2;
 	}
 
+	/* The holiday column has no header: the month's name spans it */
 	[data-zyData="special"] {
 		display: none;
 	}
@@ -209,36 +183,21 @@ layout: nothing
 	.zyCalFooter > .sides:last-child {
 		display: flex;
 		justify-content: space-around;
-		font-size: .6rem;
+		font-size: var(--step--1);
 		text-align: center;
 	}
 
 	.zyCalFooter > .sides:last-child h5 {
-		font-size: .85rem;
+		font-size: var(--step-1);
 		margin-bottom: 0;
 	}
 
-	.tableCell:not([data-time-for-shita="special"]) > .flexElemWorkaround:only-child {
-		font-size: 2.75ex;
-	}
-
-	.flexElemWorkaround svg,
-	.flexElemWorkaround img {
-		height: 1em;
-		vertical-align: bottom;
-	}
-
-	.flexElemWorkaround svg {
-		width: 1em;
-	}
-
-	.flexElemWorkaround svg path {
-		fill: black;
-	}
-
+	/* The cover: its own design */
 	#cover {
-		height: calc(8.5in - 5mm);
-		width: calc(11in - 5mm);
+		/* one page: the design area, as tall as a month (print.css) */
+		height: var(--print-page-height);
+		width: var(--print-area-width);
+		margin-inline: auto;
 		display: grid;
 		align-items: center;
 		justify-items: center;
@@ -265,7 +224,7 @@ layout: nothing
 
 	#cover [data-zyLocationText] {
 		padding-bottom: 3.5em;
-    	font-size: 2em;
+		font-size: 2em;
 		unicode-bidi: plaintext;
 	}
 
@@ -286,24 +245,25 @@ layout: nothing
 		columns: var(--description-columns, 4);
 	}
 
-	.borderRow {
-		border-bottom: 1px solid #21252922;
-	}
-
-	.lastRow {
-		border-bottom: 3px solid #21252922;
-	}
-
-	.hebMidWord {
-		unicode-bidi: isolate;
-	}
-
-	.hebSrc {
-		unicode-bidi: plaintext;
-	}
-
 	.backExplainer .columnSplit {
 		margin-bottom: .5rem;
+	}
+
+	/* The app badges under "See more from…" */
+	.advert .storeBadge {
+		display: inline-block;
+		width: 8%;
+		margin-inline: .35rem;
+		padding: .35rem;
+		border-radius: .5rem;
+		background: black;
+		text-align: center;
+		font-size: var(--step--1);
+	}
+
+	.advert .storeBadge > div {
+		border-radius: .35rem;
+		background: white;
 	}
 </style>
 
@@ -394,32 +354,9 @@ layout: nothing
 
 <style>
 	@page {
-		size: letter landscape;
+		size: landscape;
 		bleed: 0;
 		margin: 10mm;
-	}
-
-	.pagedjs_pagebox {
-		display: block;
-		height: calc(var(--pagedjs-pagebox-height) - 5mm);
-	}
-
-	.pagedjs_page.pagedjs_right_page {
-		height: calc(var(--pagedjs-height-right) - 5mm);
-	}
-
-	.pagedjs_page.pagedjs_left_page {
-		height: calc(var(--pagedjs-height-left) - 5mm);
-	}
-
-	.pagedjs_right_page .pagedjs_sheet {
-		display: block;
-		height: calc(var(--pagedjs-height-right) - 5mm);
-	}
-
-	.pagedjs_left_page .pagedjs_sheet {
-		display: block;
-		height: calc(var(--pagedjs-height-left) - 5mm);
 	}
 
 	.pagedjs_page:last-child {
@@ -431,15 +368,6 @@ layout: nothing
 		flex-direction: column;
 	}
 
-	.pagedjs_area [data-footnote-call] {
-		display: inline-block;
-		vertical-align: top;
-	    font-size: .6em;
-	}
-
-	.mb-0 {
-		margin-bottom: 0;
-	}
 </style>
 
 <div style="page-break-before: always;">
@@ -476,20 +404,20 @@ layout: nothing
 					See more from...<br>
 					<img src="/assets/images/print/ZY-b&w-banner.png" style="margin-bottom: .5rem; width: 30%;">
 					<div style="color: white;">
-                        <div style="margin-right: .35rem; display: inline-block; border-radius: .5rem; background: black; width: 8%; padding: .35rem; text-align: center; font-size: .8em;">
-                            <div style="border-radius: .35rem; background: white;">
+                        <div class="storeBadge">
+                            <div>
                                 <img src="/assets/images/app-store.svg" style="width: 100%">
                             </div>
                             App Store
                         </div>
-                        <div style="margin-left: .35rem; margin-right: .35rem; display: inline-block; border-radius: .5rem; background: black; width: 8%; padding: .35rem; text-align: center; font-size: .8em;">
-                            <div style="border-radius: .35rem; background: white;">
+                        <div class="storeBadge">
+                            <div>
                                 <img src="/assets/images/play-store.svg" style="width: 100%">
                             </div>
                             Play Store
                         </div>
-						<div style="margin-left: .35rem; display: inline-block; border-radius: .5rem; background: black; width: 8%; padding: .35rem; text-align: center; font-size: .8em;">
-                            <div style="border-radius: .35rem; background: white;">
+						<div class="storeBadge">
+                            <div>
                                 <img src="/assets/images/globe.svg" style="width: 100%; padding: .5rem;">
                             </div>
                             royzmanim.com
@@ -514,9 +442,9 @@ if (new URL(window.location.href).searchParams.has('noRT')) {
 		noRTText.remove();
 	}
 
-	const style = document.createElement('style');
-	style.innerHTML = `.tableGrid { font-size: .${new URL(window.location.href).searchParams.has('shabbatOnly') ? "775" : "665"}em; }`;
-	document.head.appendChild(style);
+	// Fewer columns without Rabbenu Tam on a Shabbat-only print: larger steps (see :root[data-wide-grid])
+	if (new URL(window.location.href).searchParams.has('shabbatOnly'))
+		document.documentElement.setAttribute('data-wide-grid', '');
 } else {
 	document.querySelectorAll('[data-nort-text]').forEach(elem => elem.remove());
 
@@ -527,9 +455,6 @@ if (new URL(window.location.href).searchParams.has('noRT')) {
 		RTText.remove();
 	}
 
-	const style = document.createElement('style');
-	style.innerHTML = `.tableGrid { font-size: .65em; }`;
-	document.head.appendChild(style);
 }
 </script>
 

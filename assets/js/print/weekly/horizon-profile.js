@@ -39,7 +39,9 @@ function declinationAt(/** @type {number} */ year, /** @type {number} */ month, 
 /** @returns {number | null} */
 function sunAzimuthAtHorizon(/** @type {number} */ latDeg, /** @type {number} */ decl, /** @type {'sunrise'|'sunset'} */ event) {
 	const phi = latDeg * D2R;
-	const c = -Math.tan(phi) * Math.tan(decl);
+	// Azimuth from north where the sun crosses the horizon: cos A = sin δ / cos φ
+	// (-tan φ·tan δ is the hour angle's cosine, which only matches at the equinox)
+	const c = Math.sin(decl) / Math.cos(phi);
 	if (Math.abs(c) > 1) return null;
 	const a = Math.acos(c) / D2R;
 	return event === "sunrise" ? a : 360 - a;

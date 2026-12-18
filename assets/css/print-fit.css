@@ -1,0 +1,33 @@
+/* fit.js's marks: a page it had to shrink, and one it couldn't fit even at 90%. Used by every printout:
+   print.css imports it, and the weekly calendar links it directly. */
+/* The page keeps its size; what is on it shrinks, all of it by the same factor */
+[data-print-fit] > * {
+	zoom: var(--print-fit);
+}
+
+.printFitWarning {
+	position: fixed;
+	bottom: 0;
+	inset-inline: 0;
+	z-index: 9999;
+	padding: .4rem .8rem;
+	font: 600 13px/1.4 system-ui, sans-serif;
+	background: #b45309;
+	color: white;
+	text-align: center;
+}
+
+[data-print-overflow] {
+	outline: 3px dashed #b45309;
+	outline-offset: -3px;
+}
+
+@media print {
+	.printFitWarning {
+		display: none !important;
+	}
+
+	[data-print-overflow] {
+		outline: none;
+	}
+}

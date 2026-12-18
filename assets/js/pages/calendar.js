@@ -19,6 +19,7 @@ import { mourningInfo, tachanunChoice, calendarForRules } from "../core/dayRules
 import { nextTekufaInfo, tekufaMonthNames } from "../core/tekufot.js";
 
 import exportFriendly from "../features/export.js";
+import { bindPrintDialog } from "../features/print-dialog.js";
 import { ZmanNotificationScheduler, plainText } from "../features/zmanNotifications.js";
 import { calendarChanged } from "../features/notificationsModal.js";
 import { placeKey } from "../core/notificationText.js";
@@ -289,6 +290,7 @@ export default class zmanimListUpdater extends ZmanimList {
 	 */
 	_initButtons() {
 		this.exportManager.bindModal(this);
+		bindPrintDialog();
 
 		const downloadBtn = document.getElementById('downloadModalBtn');
 		if (downloadBtn) {

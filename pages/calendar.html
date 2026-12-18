@@ -142,11 +142,11 @@ upNextText, subShita, data-subZmanId, the ids) are the old page's: ui/zmanim-lis
 						<span class="lang lang-he-Latn">Copy</span>
 						<span class="lang lang-en">Copy</span>
 					</button>
-					<button type="button" class="zemanimAction" disabled>
+					<button type="button" class="zemanimAction" data-dialog="#printModal">
 						<span class="btn btn-icon" aria-hidden="true"><i class="bi bi-printer"></i></span>
-						<span class="lang lang-he">הדפסה (בקרוב)</span>
-						<span class="lang lang-he-Latn">Print (soon)</span>
-						<span class="lang lang-en">Print (soon)</span>
+						<span class="lang lang-he">הדפסה</span>
+						<span class="lang lang-he-Latn">Print</span>
+						<span class="lang lang-en">Print</span>
 					</button>
 				</div>
 				<div class="card card-flush">
@@ -667,6 +667,7 @@ upNextText, subShita, data-subZmanId, the ids) are the old page's: ui/zmanim-lis
 {% include dialogs/calendar-seasonal-hour.html %}
 {% include dialogs/calendar-location.html %}
 {% include dialogs/calendar-export.html %}
+{% include dialogs/calendar-print.html %}
 {% include dialogs/calendar-notifications.html %}
 
 <link rel="stylesheet" href="/assets/libraries/OpenLayers/ol.css" />

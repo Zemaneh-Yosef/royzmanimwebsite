@@ -10,92 +10,26 @@ layout: nothing
 	<p>However, you are free to look at descriptions</p>
 </noscript>
 
+<link href="/assets/css/print.css" rel="stylesheet" />
+{% comment %} Guttman Mantova: the card titles and Hanuka nights, a design of their own {% endcomment %}
 <link href="/assets/fonts/print/stylesheet.css" rel="stylesheet" />
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Emoji:wght@300..700&family=Spectral:ital,wght@0,200;0,300;0,400;0,500;0,600;0,700;0,800;1,200;1,300;1,400;1,500;1,600;1,700;1,800&display=swap" rel="stylesheet">
 
 <style>
-	.tableGrid {
-		width: 100%;
-		display: grid;
-		text-align: center;
-		line-height: 1.3;
-		page-break-before: always;
-	}
-
-	.tableCell {
-		display: flex;
-		flex-direction: column;
-		justify-content: center;
-		height: 100%;
-		line-height: 1;
-	}
-
-	.tableCellHasIcon {
-		filter: grayscale(1);
-	}
-
-	.tableHeader {
-		font-weight: bold;
-		padding-right: .125em;
-		padding-left: .125em;
-	}
-
-	.special {
-		display: flex;
-	}
-
+	/* Sizes are steps of the type scale in /assets/css/print.css, which also holds the grid rules every monthly
+	   layout shares. Only this layout's own choices are here. */
 	body {
-		--font: "Spectral", "Hadassah Friedlaender", "Noto Emoji", serif;
+		font-size: var(--step-2);
 		font-weight: 600;
 	}
 
-	.omerText {
-		font-size: .675em;
-	}
-
-	[data-zyData="date"] {
-		font-size: 1.5em;
-	}
-
-	.tableCell:not([data-time-for-shita="special"]) > .flexElemWorkaround:only-child {
-		font-size: 2.75ex;
+	.tableGrid {
+		line-height: 1.3;
 	}
 
 	[data-time-for-shita="date"] > .flexElemWorkaround:first-child {
 		margin-top: 1px;
 	}
 
-	.flexElemWorkaround svg,
-	.flexElemWorkaround img {
-		height: 1em;
-		vertical-align: bottom;
-	}
-
-	.flexElemWorkaround svg {
-		width: 1em;
-	}
-
-	.flexElemWorkaround svg path {
-		fill: black;
-	}
-
-	.borderRow {
-		border-bottom: 1px solid #21252922;
-	}
-
-	.lastRow {
-		border-bottom: 3px solid #21252922;
-	}
-
-	.hebMidWord {
-		unicode-bidi: isolate;
-	}
-
-	.hebSrc {
-		unicode-bidi: plaintext;
-	}
 
 </style>
 
@@ -276,10 +210,6 @@ layout: nothing
 </div>
 
 <style>
-	.mb-0 {
-		margin-bottom: 0;
-	}
-
 	.importantCard {
 		box-shadow: inset 0 0 4px #222222;
 		border-radius: 1.5rem;
@@ -304,10 +234,10 @@ layout: nothing
 
 	.importantCardTitleText {
 		writing-mode: sideways-lr;
-		font-family: "Guttman Mantova", "Spectral", serif;
+		font-family: "Guttman Mantova", "Cinzel", var(--print-font);
 		text-align: center;
 		align-content: center;
-    	font-size: 40px;
+    	font-size: 40px; /* fitty sizes it (export.js) */
         padding-block-start: 8px;
         padding-block-end: 16px;
 		padding-inline-start: 10px;
@@ -349,8 +279,8 @@ layout: nothing
 
 	.secondSide {
 		page-break-before: always;
-		width: calc(100vw - .52in);
-		height: calc(100vh - .52in);
+		width: 100%;
+		height: var(--print-page-height);
 		display: grid;
 		grid-template-rows: 100%;
 	}
@@ -399,7 +329,7 @@ layout: nothing
 		justify-content: center;
 		justify-items: center;
 		align-items: center;
-		font-size: 12px;
+		font-size: var(--step-0);
 		font-weight: 600;
 	}
 
@@ -422,6 +352,15 @@ layout: nothing
 		grid-column: span 2;
 	}
 
+	.hanukahCard {
+		font-size: var(--step-1);
+	}
+
+	.hanukahTitle {
+		font-size: var(--step-3);
+		font-weight: 700;
+	}
+
 	.HanukaDay {
 		font-family: "Guttman Mantova";
 	}
@@ -435,7 +374,7 @@ layout: nothing
 	.miscTimes {
 		display: flex;
 		justify-content: space-around;
-		font-size: .6rem;
+		font-size: var(--step--1);
 		text-align: center;
 	}
 
@@ -444,7 +383,7 @@ layout: nothing
 	}
 
 	.miscTimes h5 {
-		font-size: .85rem;
+		font-size: var(--step-1);
 		margin-bottom: 0;
 		font-weight: 600;
 	}
@@ -457,8 +396,12 @@ layout: nothing
 <script src="/assets/js/print/monthly/export.js" type="module"></script>
 
 <style>
-	.tableGrid {
-		font-size: .65em;
+	:root {
+		--print-page-height: calc(5.5in - .5in - var(--print-page-slack));
+		--cal-text: var(--step--1);
+		--cal-time: var(--step-0);
+		--cal-month: var(--step-1);
+		--cal-note: var(--step--3);
 	}
 
 	@page {
@@ -476,27 +419,39 @@ layout: nothing
 	}
 
 	.importantCardTimes.complexTimes {
-		font-size: 15px;
+		font-size: var(--step-0);
 	}
 
 	.yomKippurTimes .importantCardTimes.complexTimes {
-		font-size: 13px;
+		font-size: var(--step-0);
 	}
 
 	.importantCardTimes:not(.complexTimes) {
-		font-size: 18px;
+		font-size: var(--step-2);
 	}
 
 	.rabbenuTamAppend {
-		font-size: .8em;
+		font-size: var(--step-0);
+	}
+
+	.importantCardTimes.complexTimes .rabbenuTamAppend {
+		font-size: var(--step--1);
+	}
+
+	.importantCardTimes:not(.complexTimes) .rabbenuTamAppend {
+		font-size: var(--step-1);
+	}
+
+	.yomKippurTimes .importantCardTimes.complexTimes .rabbenuTamAppend {
+		font-size: var(--step--1);
 	}
 
 	.importantCardContentText {
-		font-size: .8em;
+		font-size: var(--step--1);
 	}
 
 	.yomKippurTimes .importantCardDates {
-		font-size: 10px;
+		font-size: var(--step--1);
 	}
 
 	.secondSide:not(.hanukahSplitter):not(.miscTimesSplitter) .importantCard:not(.tallImportantCard) {
@@ -512,7 +467,7 @@ layout: nothing
 	}
 
 	.DateOfHanuka {
-		font-size: .5em;
+		font-size: var(--step--2);
 	}
 
 	.importantTimes[data-importantItems="2"] .importantCard:not(.tallImportantCard),

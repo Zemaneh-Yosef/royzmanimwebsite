@@ -44,6 +44,12 @@ const hNum = new HebrewNumberFormatter();
 	pocket: boolean;
   }} singlePageParams */
 
+/** A day of a packed Shabbat-only print that is a Motza'ei Shabbat (or Yom Tov) for Birkat Halevana
+ * @typedef {{ date: string, key: string, label: string, day: number, gregorianMonth: number, gregorian: string, gregorianDay: string }} PackedLevana */
+/** A month of a packed Shabbat-only print, for the page to lay out (export.js packShabbatPages): the grid with its
+ * headers only, each day's cells, and the footer items, each with the (ISO) day it belongs to
+ * @typedef {{ grid: string, rows: { date: string, html: string }[], footer: { date: string, kind: 'before'|'after', html: string }[], levana: PackedLevana[] }} PackedMonth */
+
 /**
  * Sent once per worker, after the RefractionInit and before any month (see print/monthly/export.js): everything in
  * singlePageParams that is the same for every month. The months then only carry `month` and `date`.
@@ -298,9 +304,9 @@ function messageHandler(x) {
 						"he-Latn": "Rosh Ḥodesh",
 						'en': "New Month"
 					}[x.data.lang]));
-					if (jCal.isChanukah())
+					if (jCal.isChanukah()) // shares the day with Ḥanuka's name: small print (print.css)
 						// @ts-ignore
-						rHelem.style.fontSize = ".8em";
+						rHelem.classList.add("calNote");
 
 					div.appendChild(rHelem);
 					div.style.fontWeight = "bold";
@@ -384,8 +390,18 @@ function messageHandler(x) {
 			case 'dateSec':
 				let primaryDate = flexWorkAround.cloneNode(true);
 				let secondaryDate = flexWorkAround.cloneNode(true);
+				// the first date follows the printed calendar, which the year chose (export.js); the other calendar's goes second
+				const hebrewMonths = x.data.calendar == 'hebrew';
 				switch (x.data.lang) {
 					case 'en':
+						if (hebrewMonths) {
+							primaryDate.appendChild(document.createTextNode(
+								jCal.getDate().toLocaleString('en', { weekday: "short" }) + ". " +
+								jCal.getDate().toLocaleString('en-u-ca-hebrew', { month: 'long', day: "numeric" })
+							));
+							secondaryDate.appendChild(document.createTextNode(jCal.getDate().toLocaleString('en', { month: "short", day: "numeric" })));
+							break;
+						}
 						// @ts-ignore
 						primaryDate.innerHTML =
 							x.data.shabbatOnly ? jCal.formatFancyDate({ dayLength: "short", monthLength: "short", ordinal: false}).en : (
@@ -398,6 +414,15 @@ function messageHandler(x) {
 						));
 						break;
 					case 'he-Latn':
+						if (!hebrewMonths) {
+							// Shabbat-only pages have no month heading, so the day says its month
+							primaryDate.appendChild(document.createTextNode(
+								jCal.getDate().toLocaleString('en', { weekday: "short" }) + ". " +
+								jCal.getDate().toLocaleString('en', x.data.shabbatOnly ? { month: "short", day: 'numeric' } : { day: 'numeric' })
+							));
+							secondaryDate.appendChild(document.createTextNode(jCal.getDate().toLocaleString('en-u-ca-hebrew', { month: 'long', day: "numeric" })));
+							break;
+						}
 						primaryDate.appendChild(document.createTextNode(
 							jCal.getDate().toLocaleString('en', { weekday: "short" }) + ". " +
 							jCal.getDate().toLocaleString('en-u-ca-hebrew', { month: 'long', day: "numeric" })
@@ -405,8 +430,22 @@ function messageHandler(x) {
 						secondaryDate.appendChild(document.createTextNode(jCal.getDate().toLocaleString('en', { month: "short", day: "numeric" })));
 						break;
 					case 'he':
+						if (!hebrewMonths) {
+							primaryDate.appendChild(document.createTextNode(
+								n2hebDateOrdinal(jCal.getDate().dayOfWeek) + " - " + (x.data.shabbatOnly
+									? jCal.getDate().toLocaleString('he', { month: "short", day: 'numeric' })
+									: jCal.getDate().withCalendar('iso8601').day)
+							));
+							secondaryDate.appendChild(document.createTextNode(
+								hNum.formatHebrewNumber(jCal.getJewishDayOfMonth()) + " " +
+								jCal.getDate().toLocaleString('he-u-ca-hebrew', { month: 'long' })
+							));
+							break;
+						}
 						primaryDate.appendChild(document.createTextNode(
 							n2hebDateOrdinal(jCal.getDate().dayOfWeek) + " - " + hNum.formatHebrewNumber(jCal.getJewishDayOfMonth())
+							// Shabbat-only pages have no month heading, so the day says its month
+							+ (x.data.shabbatOnly ? " " + jCal.getDate().toLocaleString('he-u-ca-hebrew', { month: 'long' }) : "")
 						));
 						secondaryDate.appendChild(document.createTextNode(jCal.getDate().toLocaleString('en', { month: "short", day: "numeric" })));
 				}
@@ -710,14 +749,15 @@ function messageHandler(x) {
 	if (dateSel && !x.data.shabbatOnly) {
 		dateSel.appendChild(document.createTextNode(
 			jCal.getDate()
+				// the printed calendar's month (the year chose it: export.js), in the print's language
 				.toLocaleString(
-					x.data.lang == "he" ? 'he-u-ca-hebrew' : x.data.lang == "he-Latn" ? 'en-u-ca-hebrew' : 'en',
+					(x.data.lang == "he" ? 'he' : 'en') + (x.data.calendar == 'hebrew' ? '-u-ca-hebrew' : '-u-ca-gregory'),
 					{ month: "long" }
 				)
 		));
 		if (!x.data.oneYear) {
 			dateSel.appendChild(document.createTextNode(
-				x.data.lang == 'he'
+				x.data.lang == 'he' && x.data.calendar == 'hebrew'
 				? ` (${hNum.formatHebrewNumber(jCal.getJewishYear())})`
 				: " '" + plainDate.withCalendar(x.data.calendar).year.toString().slice(-2)
 			));
@@ -776,7 +816,12 @@ function messageHandler(x) {
 	plainDateForceCal = plainDate.withCalendar('iso8601');
 	let initTekuf = zmanCalc.nextTekufa(x.data.tekufaMidpoint !== "hatzoth");
 	let halfDaysInMonth = plainDate.daysInMonth;
-	if (x.data.shabbatOnly) {
+	/** Shabbat-only outside the pocket layouts: one month a task, its rows and footer items each with their day, and
+	 * the page (export.js packShabbatPages) puts on each page as many as fit */
+	const packed = x.data.shabbatOnly && !x.data.pocket;
+	/** @type {PackedLevana[]} the Motza'ei Shabbat days for Birkat Halevana, for the footer of the page they land on */
+	const levanaDays = [];
+	if (x.data.shabbatOnly && !packed) {
 		if (plainDate.add({ months: 1 }).year == plainDate.year)
 			halfDaysInMonth += plainDate.add({ months: 1 }).daysInMonth;
 	} else if (x.data.pocket) {
@@ -804,6 +849,16 @@ function messageHandler(x) {
 				jewishMonthsInSecMonth.get(bLevIndex).push(jCal.getJewishDayOfMonth())
 			else
 				jewishMonthsInSecMonth.set(bLevIndex, [jCal.getJewishDayOfMonth()])
+			if (packed)
+				levanaDays.push({
+					date: plainDateForceCal.toString(),
+					key: bLevIndex,
+					label: jCal.formatJewishMonth()[x.data.lang == "he" ? "he" : "en"],
+					day: jCal.getJewishDayOfMonth(),
+					gregorianMonth: jCal.getGregorianMonth(),
+					gregorian: monthForLocale('en', "short")[jCal.getDate().month] + " " + getOrdinal(jCal.getGregorianDayOfMonth(), true),
+					gregorianDay: getOrdinal(jCal.getGregorianDayOfMonth(), true)
+				});
 		}
 
 		const newWeekSeparator = !x.data.shabbatOnly && index !== halfDaysInMonth && jCal.getDayOfWeek() == 7;
@@ -815,9 +870,11 @@ function messageHandler(x) {
 			if (shitaName !== 'blank') {
 				if (newWeekSeparator)
 					cell.classList.add('lastRow')
-				else if (index !== halfDaysInMonth)
+				else if (index !== halfDaysInMonth || packed) // packed: the page takes it off its own last row
 					cell.classList.add('borderRow');
 			}
+			if (packed)
+				cell.setAttribute('data-row', plainDateForceCal.toString());
 
 			monthTable.appendChild(cell)
 		}
@@ -1053,6 +1110,7 @@ function messageHandler(x) {
 			}, {})
 
 		const tekufaContainer = document.createElement("div");
+		tekufaContainer.setAttribute('data-tekufa', ''); // after the Birkat Halevana days on a packed page
 		const tekufaTitle = document.createElement("h5");
 		tekufaTitle.appendChild(document.createTextNode({
 			he: "תקופת " + tekufaMonth.he,
@@ -1091,7 +1149,7 @@ function messageHandler(x) {
 				dayLength: 'long',
 				monthLength: 'short',
 				ordinal: true
-			})
+			})[x.data.lang]
 		}
 
 		tekufaContainer.appendChild(tekufaTitle);
@@ -1165,6 +1223,7 @@ function messageHandler(x) {
 				hametzContainer.appendChild(hametzTiming);
 			}
 
+			hametzContainer.setAttribute('data-date', zmanimOfErev[0].toString());
 			thisMonthFooter.lastElementChild.appendChild(hametzContainer);
 		} else if (yomKippur && thisMonthFooter.lastElementChild.hasAttribute('data-zyfooter-yomkippur')) {
 			const zmanimOfYK = [...yomKippur.datesToZman.entries()].find(([date, data]) => 'birkatKohanim' in data);
@@ -1209,10 +1268,12 @@ function messageHandler(x) {
 
 			yKContainer.appendChild(yKTitle);
 			yKContainer.appendChild(yKTiming);
+			yKContainer.setAttribute('data-date', zmanimOfYK[0].toString());
 			thisMonthFooter.lastElementChild.appendChild(yKContainer);
 		}
 
-		if (thisMonthFooter.lastElementChild.hasAttribute('data-zyfooter-levana')) {
+		// packed: the page writes the Birkat Halevana days from levanaDays, for the days it holds
+		if (thisMonthFooter.lastElementChild.hasAttribute('data-zyfooter-levana') && !packed) {
 			if (!x.data.shabbatOnly) {
 				const bLContain = handleSingleBL();
 				if (bLContain)
@@ -1266,8 +1327,30 @@ function messageHandler(x) {
 
 		if (thisMonthFooter.lastElementChild.hasAttribute('data-zyfooter-tekufa')) {
 			const tekufaContainer = handleTekufa(thisMonthFooter.lastElementChild.getAttribute('data-zyfooter-tekufa') == 'beforeHatzot');
-			if (tekufaContainer)
+			if (tekufaContainer) {
+				tekufaContainer.setAttribute('data-date', initTekuf.toPlainDate().withCalendar('iso8601').toString());
 				thisMonthFooter.lastElementChild.appendChild(tekufaContainer);
+			}
+		}
+
+		if (packed) {
+			/** @type {Map<string, string>} each day's cells */
+			const rows = new Map();
+			for (const cell of monthTable.querySelectorAll('[data-row]')) {
+				const date = cell.getAttribute('data-row');
+				rows.set(date, (rows.get(date) ?? '') + cell.outerHTML);
+				cell.remove();
+			}
+			/** @type {PackedMonth} */
+			const packedMonth = {
+				grid: monthTable.outerHTML,
+				rows: [...rows].map(([date, html]) => ({ date, html })),
+				footer: [...thisMonthFooter.lastElementChild.children].map(item => ({
+					date: item.getAttribute('data-date'), kind: item.hasAttribute('data-tekufa') ? 'after' : 'before', html: item.outerHTML
+				})),
+				levana: thisMonthFooter.lastElementChild.hasAttribute('data-zyfooter-levana') ? levanaDays : []
+			};
+			return { month: x.data.month, sunriseOffsets, htmlContent: [], packed: packedMonth };
 		}
 
 		return { month: x.data.month, sunriseOffsets, htmlContent: [monthTable.outerHTML, thisMonthFooter.outerHTML] };

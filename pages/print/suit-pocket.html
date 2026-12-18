@@ -7,9 +7,18 @@ layout: nothing
 {% include printcal/layout/pocket.html %}
 
 <style>
-	.tableGrid {
-		font-size: .5em;
+	/* Sizes are steps of the type scale in /assets/css/print.css. The page height is the @page height inside its
+	   margins; the cover has none. */
+	:root {
+		--print-page-height: calc(4.25in - .5in - var(--print-page-slack));
+		--print-cover-height: 4.25in;
+		--cal-text: var(--step--2);
+		--cal-time: var(--step--1);
+		--cal-month: var(--step-0);
+		--cal-note: var(--step--4);
 	}
+
+	/* Each month's grid starts a printed page */
 
 	@page {
 		size: 6.87in 4.25in;
@@ -22,27 +31,39 @@ layout: nothing
 	}
 
 	.importantCardTimes.complexTimes {
-		font-size: 15px;
+		font-size: var(--step-0);
 	}
 
 	.yomKippurTimes .importantCardTimes.complexTimes {
-		font-size: 13px;
+		font-size: var(--step-0);
 	}
 
 	.importantCardTimes:not(.complexTimes) {
-		font-size: 18px;
+		font-size: var(--step-2);
 	}
 
 	.rabbenuTamAppend {
-		font-size: .8em;
+		font-size: var(--step-0);
+	}
+
+	.importantCardTimes.complexTimes .rabbenuTamAppend {
+		font-size: var(--step--1);
+	}
+
+	.importantCardTimes:not(.complexTimes) .rabbenuTamAppend {
+		font-size: var(--step-1);
+	}
+
+	.yomKippurTimes .importantCardTimes.complexTimes .rabbenuTamAppend {
+		font-size: var(--step--1);
 	}
 
 	.importantCardContentText {
-		font-size: .8em;
+		font-size: var(--step--1);
 	}
 
 	.yomKippurTimes .importantCardDates {
-		font-size: 10px;
+		font-size: var(--step--1);
 	}
 
 	.secondSide:not(.hanukahSplitter):not(.miscTimesSplitter) .importantCard:not(.tallImportantCard) {
@@ -58,7 +79,7 @@ layout: nothing
 	}
 
 	.DateOfHanuka {
-		font-size: .5em;
+		font-size: var(--step--2);
 	}
 
 	.importantTimes[data-importantItems="2"] .importantCard:not(.tallImportantCard),

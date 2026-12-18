@@ -273,10 +273,15 @@ span.levanaStruck, s.levanaStruck { text-decoration: line-through; }
 
 /* ─── Export ─── */
 .export-block { margin-bottom: var(--sp-4); }
-.export-dates { flex-wrap: wrap; }
-.export-dates > .field { flex: 1 1 calc(.6 * var(--column)); }
+.export-dates, .print-dates { flex-wrap: wrap; }
+.export-dates > .field, .print-dates > .field { flex: 1 1 calc(.6 * var(--column)); }
 .export-dates input { cursor: pointer; }
-.export-presets { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+.export-presets, .print-presets { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+/* the print dialog (features/print-dialog.js) */
+.print-presets { margin-bottom: var(--sp-3); }
+.print-range { margin: var(--sp-3) 0 0; font-weight: 600; }
+.print-setting { margin-top: var(--sp-3); }
+.print-setting > .segmented { margin-top: var(--sp-2); }
 #export-data-note { margin: var(--sp-2) 0 0; line-height: 1.6; }
 #export-status { min-height: 1.5em; margin-top: var(--sp-1); }
 .export-tabs { font-size: var(--fs-s); }

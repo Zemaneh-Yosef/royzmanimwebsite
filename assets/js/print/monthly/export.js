@@ -6,6 +6,7 @@ import { HebrewNumberFormatter } from "../../core/WebsiteCalendar.js";
 import { Previewer } from "../../../libraries/paged.js"
 import fitty from "../../../libraries/fitty.js";
 import QrCode from "../../../libraries/qrCode.js";
+import { fitPages, overflows } from "../fit.js";
 
 import { ZemanFunctions, zDTFromFunc } from "../../core/ROYZmanim.js";
 import { zemanimOptions, zemanimConfigFrom, elevationInUse } from "../../core/zmanimSettings.js";
@@ -91,14 +92,24 @@ if (navigator.userAgentData?.brands?.some((/** @type {{ brand: string }} */ b) =
 });
 
 const printParam = new URLSearchParams(window.location.search);
-if (printParam.has('lessContrast')) {
+// softerContrast (lessContrast in older links)
+if (printParam.has('softerContrast') || printParam.has('lessContrast')) {
 	document.documentElement.style.setProperty('--bg', 'snow');
 	document.documentElement.style.setProperty('--text', '#1A0033');
 }
 
-const cal = settings.language() == 'en' ? 'iso8601' : 'hebrew';
+const yearParam = parseInt(printParam.get('year'));
+const monthParam = parseInt(printParam.get('month'));
+/** The year given decides the calendar (above 4000 is a Hebrew year, as in the Weekly); without one, the language
+ * does. The months, their headings and the first date of each row follow it (worker.js)
+ * @type {'iso8601'|'hebrew'} */
+const cal = !isNaN(yearParam) ? (yearParam > 4000 ? 'hebrew' : 'iso8601')
+	: settings.language() == 'en' ? 'iso8601' : 'hebrew';
 const dateForCal = {
-	month: (printParam.has('currentMonth') && !printParam.has('year') ? Temporal.Now.plainDateISO().withCalendar(cal).month : 1),
+	// the first month printed, in that year's calendar (the print runs from it to the year's end). currentMonth is
+	// for links made outside the site, not the print dialog
+	month: monthParam >= 1 ? monthParam
+		: printParam.has('currentMonth') && !printParam.has('year') ? Temporal.Now.plainDateISO().withCalendar(cal).month : 1,
 	// not before the Gregorian calendar's first whole year
 	year: Math.max(earliestYear(cal), printParam.has('year') ? parseInt(printParam.get('year')) : Temporal.Now.plainDateISO().withCalendar(cal).year),
 }
@@ -227,7 +238,7 @@ let plainDateForLoop = Temporal.Now.plainDateISO()
 	.with({ month: dateForCal.month, day: 1, year: dateForCal.year })
 const monthsForCal = plainDateForLoop.monthsInYear + (printParam.has('continueToNext') ? plainDateForLoop.add({ years: 1 }).monthsInYear : 0);
 const yearsForDisplay = [...new Set([plainDateForLoop.year, plainDateForLoop.with({ month: 1 }).add({ months: monthsForCal - 1 }).year])]
-	.map(year => settings.language() == "he" ? new HebrewNumberFormatter().formatHebrewNumber(year) : year)
+	.map(year => settings.language() == "he" && cal == 'hebrew' ? new HebrewNumberFormatter().formatHebrewNumber(year) : year)
 	.join(" - ")
 
 const title = geoLocation.getLocationName() + ` (${yearsForDisplay})`
@@ -239,10 +250,13 @@ for (const locName of document.querySelectorAll("[data-zyLocationText]"))
 const jewishYears = {};
 
 const firstYearMonths = plainDateForLoop.monthsInYear;
+/** Shabbat-only outside the pocket layouts: a month a task, and the pages hold as many days as fit (packShabbatPages).
+ * The pocket ones keep two months a page */
+const packShabbat = printParam.has('shabbatOnly') && !location.pathname.includes('pocket');
 /** @type {number[]} */
 const monthsToPrint = [];
 for (let mIndex = plainDateForLoop.month; mIndex <= monthsForCal;
-	mIndex = !printParam.has('shabbatOnly') ? mIndex + 1
+	mIndex = !printParam.has('shabbatOnly') || packShabbat ? mIndex + 1
 		: mIndex <= firstYearMonths && mIndex + 2 > firstYearMonths + 1 ? firstYearMonths + 1 : mIndex + 2) {
 	const jewishYear = plainDateForLoop.with({ month: 1 }).add({ months: mIndex - 1 }).withCalendar('hebrew').year.toString();
 
@@ -341,6 +355,8 @@ if (fundamentalTable) {
 
 /** The months' HTML, in print order. @type {string[][]} */
 const monthResults = new Array(arrayOfFuncParams.length);
+/** Shabbat-only: the months' days and footer items, in print order. @type {import('./worker.js').PackedMonth[]} */
+const packedResults = new Array(arrayOfFuncParams.length);
 
 const monthsStarted = performance.now();
 progress.set(`Calculating months: 0 / ${arrayOfFuncParams.length}`);
@@ -386,6 +402,8 @@ try {
 					return failAll(new Error(`Month ${respData.month}: ${respData.error}`));
 
 				monthResults[current] = respData.htmlContent;
+				if ('packed' in respData)
+					packedResults[current] = respData.packed;
 				Object.assign(sunriseOffsets, respData.sunriseOffsets);
 
 				completed++;
@@ -412,9 +430,19 @@ try {
 }
 
 progress.set("Laying out the pages…");
-// One HTML parse per month instead of one per page
-for (const htmlData of monthResults)
-	baseTable.parentElement.insertAdjacentHTML('beforeend', htmlData.join(''));
+// One HTML parse per month instead of one per page. Each .printMonth is one printed page: print.css sizes it to
+// the page and fit.js checks it holds. A grid and the footer after it share a page; in the pocket layouts the
+// grid and its card side are a page each.
+const partsPerPage = location.pathname.includes('pocket') ? 1 : 2;
+// every month must have come back packed (a worker from before packing, still cached, sends the old pages)
+if (packShabbat && packedResults.length && packedResults.every(Boolean))
+	await packShabbatPages(packedResults);
+else for (const htmlData of monthResults) {
+	let html = '';
+	for (let i = 0; i < htmlData.length; i += partsPerPage)
+		html += '<div class="printMonth">' + htmlData.slice(i, i + partsPerPage).join('') + '</div>';
+	baseTable.parentElement.insertAdjacentHTML('beforeend', html);
+}
 
 if (footer)
 	footer.remove();
@@ -453,6 +481,7 @@ async function preparePrint() {
 	/** @type {HTMLElement} */
 	const finalExplanation = document.querySelector('[data-printFind]');
 	if (!finalExplanation){
+		await fitMonths();
 		progress.done();
 		if (!location.pathname.includes('pocket'))
 			window.print();
@@ -586,9 +615,21 @@ async function preparePrint() {
 	document.body.prepend(renderTo);
 	window.scrollTo(0, 0);
 
+	// A layout with a design page area (print.css) has paged.js make its pages that size, without margins, and
+	// as tall as a month (--print-page-height: the area less the slack that keeps a page from spilling over):
+	// the layout's own @page gives the margins, and print.css scales everything to the paper
+	const area = designPageArea();
+	const pageSheets = ["/assets/css/footnotes.css"];
+	if (area)
+		pageSheets.push({ "/print-area.css": `@page { size: ${area.width}px ${area.height}px; margin: 0; }` });
+
 	const paged = new Previewer();
-	const flow = await paged.preview(finalExplanation, ["/assets/css/footnotes.css"], renderTo);
+	const flow = await paged.preview(finalExplanation, pageSheets, renderTo);
 	console.log("Rendered", flow.total, "pages.");
+
+	// paged.js's own @page rules name a paper size, which would override the layout's (orientation only)
+	if (area)
+		dropPagedPageRules();
 
 	// The layout is final: without this, every resize below (moving the pages back, unsetting their heights)
 	// would have paged.js re-check the pages a frame later and move content between them, or throw doing so
@@ -674,6 +715,158 @@ async function preparePrint() {
 		await nextFrame();
 	}
 
+	await fitMonths();
 	progress.done();
 	window.print();
+}
+
+/** The layout's page in px: its design area's width and a month's height (print.css), or null if it has no area */
+function designPageArea() {
+	const probe = document.createElement('div');
+	probe.style.cssText = 'position: absolute; visibility: hidden; width: var(--print-area-width, 0px); height: var(--print-page-height, 0px);';
+	document.body.appendChild(probe);
+	const { width, height } = probe.getBoundingClientRect();
+	probe.remove();
+	return width && height ? { width, height } : null;
+}
+
+/** Removes the @page rules paged.js put in the document, leaving the layout's own */
+function dropPagedPageRules() {
+	for (const sheet of document.styleSheets) {
+		const owner = sheet.ownerNode;
+		if (!(owner instanceof HTMLStyleElement) || owner.closest('[data-pagedjs-ignore]'))
+			continue;
+		// paged.js's style elements are the ones it marks, and the one it fills as it goes, which isn't marked
+		const pagedOwned = owner.hasAttribute('data-pagedjs-inserted-styles') || !owner.textContent.trim();
+		if (!pagedOwned)
+			continue;
+		for (let i = sheet.cssRules.length - 1; i >= 0; i--)
+			if (sheet.cssRules[i] instanceof CSSPageRule)
+				sheet.deleteRule(i);
+	}
+}
+
+/**
+ * Shabbat-only pages: as many days as fit on each, not two months a page (which left a page a third empty, or half
+ * on the last). Days in a row (Friday and Shabbat, Erev Yom Tov and the days after it) stay on one page. Each page
+ * gets the footer items of its own days: an item belongs to the page from whose first day up to the next page's it
+ * falls, so the tekufa (any day of the week) and the like aren't lost between pages.
+ * @param {import('./worker.js').PackedMonth[]} months
+ */
+async function packShabbatPages(months) {
+	await document.fonts.ready;
+	const rows = months.flatMap(month => month.rows);
+	const items = months.flatMap(month => month.footer);
+	const levana = months.flatMap(month => month.levana);
+
+	/** @type {{ date: string, html: string }[][]} */
+	const runs = [];
+	for (const row of rows) {
+		const last = runs.at(-1)?.at(-1);
+		if (last && Temporal.PlainDate.from(last.date).add({ days: 1 }).toString() == row.date)
+			runs.at(-1).push(row);
+		else
+			runs.push([row]);
+	}
+
+	/** The footer with its notes side empty: each page fills its own */
+	const footerBase = /** @type {HTMLElement | null} */ (footer?.cloneNode(true) ?? null);
+	footerBase?.lastElementChild?.replaceChildren();
+	const container = baseTable.parentElement;
+
+	/** ISO days compare as strings. `from` null: from the first day; `until` null: to the last
+	 * @param {string} date @param {string | null} from @param {string | null} until */
+	const within = (date, from, until) => (from === null || date >= from) && (until === null || date < until);
+
+	/** @param {HTMLElement} page @param {string | null} from @param {string | null} until */
+	function fillFooter(page, from, until) {
+		const side = page.querySelector('.zyCalFooter')?.lastElementChild;
+		if (!side) return;
+		const html = items.filter(item => item.kind == 'before' && within(item.date, from, until)).map(item => item.html);
+		const days = levana.filter(day => within(day.date, from, until));
+		if (days.length)
+			html.push(levanaHTML(days));
+		html.push(...items.filter(item => item.kind == 'after' && within(item.date, from, until)).map(item => item.html));
+		side.innerHTML = html.join('');
+	}
+
+	const newPage = () => {
+		const page = document.createElement('div');
+		page.className = 'printMonth';
+		page.innerHTML = months[0].grid;
+		if (footerBase) page.append(footerBase.cloneNode(true));
+		container.append(page);
+		return page;
+	};
+	/** @param {HTMLElement} page @param {{ html: string }[]} run @returns {Element[]} the cells added */
+	const addRun = (page, run) => {
+		const grid = page.querySelector('.tableGrid');
+		const before = grid.children.length;
+		grid.insertAdjacentHTML('beforeend', run.map(row => row.html).join(''));
+		return [...grid.children].slice(before);
+	};
+	/** The last row on a page has no line under it @param {HTMLElement} page */
+	const closePage = (page) => {
+		const cells = page.querySelectorAll('[data-row]');
+		const last = cells[cells.length - 1]?.getAttribute('data-row');
+		for (const cell of cells)
+			if (cell.getAttribute('data-row') == last) cell.classList.remove('borderRow');
+	};
+
+	let page = newPage();
+	/** The first day this page's footer covers (null: everything before it too) */
+	let from = null;
+	let empty = true;
+	for (let i = 0; i < runs.length; i++) {
+		const run = runs[i];
+		const next = runs[i + 1]?.[0].date ?? null;
+		const added = addRun(page, run);
+		fillFooter(page, from, next);
+		if (!empty && overflows(page)) {
+			// doesn't fit: the page ends before this run, which starts the next one
+			added.forEach(cell => cell.remove());
+			fillFooter(page, from, run[0].date);
+			closePage(page);
+			from = run[0].date;
+			page = newPage();
+			addRun(page, run);
+			fillFooter(page, from, next);
+		}
+		empty = false;
+	}
+	closePage(page);
+}
+
+/**
+ * The Birkat Halevana note of a Shabbat-only page: each month's Motza'ei Shabbat (and Yom Tov) from its 7th to its 14th
+ * @param {import('./worker.js').PackedLevana[]} days
+ */
+function levanaHTML(days) {
+	/** @type {Map<string, import('./worker.js').PackedLevana[]>} */
+	const byMonth = new Map();
+	for (const day of days)
+		byMonth.set(day.key, [...(byMonth.get(day.key) ?? []), day]);
+	const lang = settings.language();
+	const title = {
+		he: "מוצאי שבת ויו\"ט לברכת הלבנה",
+		en: "Shabbat & YT for Birkath Ha'Levana",
+		"he-Latn": "Shabbat & YT for Birkath Ha'Levana"
+	}[lang];
+	const lines = [...byMonth.values()].map(month => month[0].label + " - " + (lang == "en"
+		// the Gregorian month only where it changes
+		? month.map((day, i) => i == 0 || day.gregorianMonth != month[i - 1].gregorianMonth ? day.gregorian : day.gregorianDay).join(', ')
+		: month.map(day => day.day).join(', ')));
+	return `<div><h5>${title}</h5><p class="mb-0">${lines.join('<br>')}<br></p></div>`;
+}
+
+/** Shrinks a month that overflows its page (print.css, fit.js), once its fonts are in */
+async function fitMonths() {
+	await document.fonts.ready;
+	await nextFrame();
+	const pages = [...document.getElementsByClassName('printMonth')];
+	const monthOf = (/** @type {Element} */ page) =>
+		page.querySelector('[data-zyData="date"], [data-zyData="datePri"]')?.textContent?.trim();
+	// a pocket card side has no month title of its own: it is named after the grid before it
+	fitPages(pages, (page, index) => monthOf(page)
+		|| (index > 0 && monthOf(pages[index - 1]) ? monthOf(pages[index - 1]) + ' (cards)' : `page ${index + 1}`));
 }

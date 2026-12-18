@@ -19,3 +19,13 @@
     font-style: normal;
     unicode-range: U+0590-05FF, U+FB1D-FB4F; /* Hebrew block + presentation forms */
 }
+
+/* The same file under its own name, for the printouts' Hebrew (assets/css/print.css) */
+@font-face {
+    font-family: 'SBL Hebrew';
+    src: url('sbl_hbrw-webfont.woff2') format('woff2'),
+         url('sbl_hbrw-webfont.woff') format('woff');
+    font-weight: normal;
+    font-style: normal;
+    font-display: block;
+}

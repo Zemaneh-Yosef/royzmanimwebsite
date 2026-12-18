@@ -1,0 +1,127 @@
+{% comment %} The calendar's print dialog: builds a Full-Print link (pages/print/full.html) for this place.
+	Script: features/print-dialog.js. The other printouts are URL only. {% endcomment %}
+<div class="dialog" id="printModal" role="dialog" aria-modal="true" aria-labelledby="printModalLabel" hidden>
+	<div class="dialog-box">
+		<div class="dialog-head">
+			<h2 class="dialog-title" id="printModalLabel">
+				<span class="lang lang-he">הדפסת לוח שנה</span>
+				<span class="lang lang-he-Latn">Print a calendar</span>
+				<span class="lang lang-en">Print a calendar</span>
+			</h2>
+			<button type="button" class="btn btn-close" data-close aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+		</div>
+		<div class="dialog-body">
+			<div class="tabs" id="printTabs" role="tablist" aria-label="Print options">
+				<button id="print-calendar-tab" data-tab="#print-calendar-pane" type="button" role="tab" aria-selected="true">
+					<i class="bi bi-calendar3" aria-hidden="true"></i>
+					<span class="lang lang-he">הלוח</span>
+					<span class="lang lang-he-Latn">Calendar</span>
+					<span class="lang lang-en">Calendar</span>
+				</button>
+				<button id="print-display-tab" data-tab="#print-display-pane" type="button" role="tab" aria-selected="false">
+					<i class="bi bi-wrench-adjustable" aria-hidden="true"></i>
+					<span class="lang lang-he">תצוגה</span>
+					<span class="lang lang-he-Latn">Display</span>
+					<span class="lang lang-en">Display</span>
+				</button>
+			</div>
+
+			<div id="print-calendar-pane" role="tabpanel" aria-labelledby="print-calendar-tab" tabindex="0">
+				<div class="field-row print-dates">
+					<label class="field">
+						<input type="number" id="print-year" inputmode="numeric" placeholder=" ">
+						<span class="field-label"><span class="lang lang-he">שנה</span>
+							<span class="lang lang-he-Latn">Year</span>
+							<span class="lang lang-en">Year</span></span>
+					</label>
+					<label class="field">
+						<select id="print-month"></select>
+						<span class="field-label"><span class="lang lang-he">מחודש</span>
+							<span class="lang lang-he-Latn">From the month of</span>
+							<span class="lang lang-en">From the month of</span></span>
+					</label>
+				</div>
+				<p class="field-hint">
+					<span class="lang lang-he">שנה עברית (כמו תשפ״ז = 5787) מודפסת לפי החודשים העבריים, ושנה לועזית (כמו 2027) לפי החודשים הלועזיים.</span>
+					<span class="lang lang-he-Latn">A Jewish year (such as 5787) prints by the Jewish months, a Gregorian year (such as 2027) by the Gregorian months.</span>
+					<span class="lang lang-en">A Jewish year (such as 5787) prints by the Jewish months, a Gregorian year (such as 2027) by the Gregorian months.</span>
+				</p>
+				<div class="print-presets">
+					<button type="button" class="btn btn-sm" data-print-year="hebrew">
+						<span class="lang lang-he">השנה העברית</span>
+						<span class="lang lang-he-Latn">This Jewish year</span>
+						<span class="lang lang-en">This Jewish year</span>
+					</button>
+					<button type="button" class="btn btn-sm" data-print-year="iso8601">
+						<span class="lang lang-he">השנה הלועזית</span>
+						<span class="lang lang-he-Latn">This Gregorian year</span>
+						<span class="lang lang-en">This Gregorian year</span>
+					</button>
+				</div>
+
+				<label class="check"><input type="checkbox" class="switch" id="print-continueToNext"><span>
+					<span class="lang lang-he">להמשיך גם לשנה שאחריה</span>
+					<span class="lang lang-he-Latn">Continue into the following year</span>
+					<span class="lang lang-en">Continue into the following year</span></span></label>
+				<label class="check"><input type="checkbox" class="switch" id="print-shabbatOnly"><span>
+					<span class="lang lang-he">שבתות וימים טובים בלבד</span>
+					<span class="lang lang-he-Latn">Shabbath and Yom Tov only</span>
+					<span class="lang lang-en">Shabbat and holidays only</span></span></label>
+				<label class="check" id="print-mergeTzet-row"><input type="checkbox" class="switch" id="print-mergeTzet"><span>
+					<span class="lang lang-he">צאת הכוכבים השני רק כשצריך</span>
+					<span class="lang lang-he-Latn">The second Tzeth only where needed</span>
+					<span class="lang lang-en">The second nightfall only where needed</span></span></label>
+				<label class="check"><input type="checkbox" class="switch" id="print-softerContrast"><span>
+					<span class="lang lang-he">ניגודיות רכה</span>
+					<span class="lang lang-he-Latn">Softer contrast</span>
+					<span class="lang lang-en">Softer contrast</span></span></label>
+
+				<p class="print-range" id="print-range" aria-live="polite"></p>
+			</div>
+
+			<div id="print-display-pane" role="tabpanel" aria-labelledby="print-display-tab" hidden tabindex="0">
+				<p class="field-hint">
+					<span class="lang lang-he">לפי ההגדרות של האתר, לשינוי בהדפסה הזאת בלבד.</span>
+					<span class="lang lang-he-Latn">From the site's settings; a change here is for this printout only.</span>
+					<span class="lang lang-en">From the site's settings; a change here is for this printout only.</span>
+				</p>
+				<div class="print-setting">
+					<div class="fw-bold">
+						<span class="lang lang-he">שפה</span>
+						<span class="lang lang-he-Latn">Language</span>
+						<span class="lang lang-en">Language</span>
+					</div>
+					<div class="segmented" role="radiogroup" aria-label="Language">
+						<input type="radio" name="print-language" id="print-lang-he" value="he" autocomplete="off" />
+						<label for="print-lang-he">Hebrew - עברית</label>
+						<input type="radio" name="print-language" id="print-lang-he-Latn" value="he-Latn" autocomplete="off" />
+						<label for="print-lang-he-Latn">English - Transliterated</label>
+						<input type="radio" name="print-language" id="print-lang-en" value="en" autocomplete="off" />
+						<label for="print-lang-en">English</label>
+					</div>
+				</div>
+				<div class="print-setting">
+					<div class="fw-bold">
+						<span class="lang lang-he">תבנית השעה</span>
+						<span class="lang lang-he-Latn">Time format</span>
+						<span class="lang lang-en">Time format</span>
+					</div>
+					<div class="segmented" role="radiogroup" aria-label="Time format">
+						<input type="radio" name="print-timeFormat" id="print-time-h23" value="h23" autocomplete="off" />
+						<label for="print-time-h23">Full Clock</label>
+						<input type="radio" name="print-timeFormat" id="print-time-h12" value="h12" autocomplete="off" />
+						<label for="print-time-h12">AM/PM</label>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="dialog-foot">
+			<button type="button" class="btn btn-primary" id="printOpenBtn">
+				<i class="bi bi-printer" aria-hidden="true"></i>
+				<span class="lang lang-he">פתיחה להדפסה</span>
+				<span class="lang lang-he-Latn">Open for printing</span>
+				<span class="lang lang-en">Open for printing</span>
+			</button>
+		</div>
+	</div>
+</div>
