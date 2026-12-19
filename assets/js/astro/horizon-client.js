@@ -33,16 +33,17 @@
  * @typedef {{ radiusKm?: number, bbox?: BoundingBox | [number, number, number, number], area?: boolean, gridM?: number, eyeM?: number,
  *             heightM?: number, minKm?: number, moon?: boolean, outline?: boolean, version?: string, fetch?: typeof fetch,
  *             signal?: AbortSignal }} HorizonOptions
- *   radiusKm: 0 (default) = the exact coordinates; > 0 = search vantage points within that radius
- *             (the server caps it, default 3 km), each with its own ground height + eyeM.
- *   bbox:     search every spot inside this box instead of a circle ([south, west, north, east] or an
+ *   radiusKm: 0 (default) = the exact coordinates; > 0 = search the peaks within that radius (one per 1 km
+ *             square at most, as ChaiTables' Mosaic Search; the server caps it, default 3 km), each with its own
+ *             ground height + eyeM.
+ *   bbox:     search the peaks inside this box instead of a circle ([south, west, north, east] or an
  *             object). Its centre is the reference point. The server caps the centre-to-corner
- *             distance (default 3 km) and widens the grid for large boxes (default max 1200 spots).
+ *             distance (default 3 km) and searches the highest 1200 peaks at most.
  *   area:     search the whole official area containing lat/lon (a neighbourhood, village or city from the
  *             server's areas.json) instead; the result's `area` names it. A point in no known area gets the
  *             request as given (radiusKm / heightM), with `area: null` and an `areaNote`.
- *   gridM:    vantage grid spacing, metres (default 100).
- *   eyeM:     eye above the ground (default 1.7 m).
+ *   gridM:    with moon, the spacing of the grid of spots the Moon's horizon is taken over, metres (default 100).
+ *   eyeM:     eye above the ground (default 1.8 m: ChaiTables' observer height).
  *   heightM:  observer height above sea level, for radiusKm 0 (e.g. an upper floor); default ground + eyeM.
  *             Use the same height in the GeoLocation for the elevated sunrise.
  *   minKm:    ignore terrain nearer than this (default 1 km: the observer's own building / hilltop).

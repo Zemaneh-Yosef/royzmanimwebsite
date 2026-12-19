@@ -39,7 +39,8 @@ import { EARLIEST_DATE, notBeforeEarliest } from "../misc/util.js";
 const R_EARTH = 6371008.8;
 /** Refraction coefficient of standard air, as the server picks its horizon points with (terrain.py). */
 const K_STANDARD = 0.13;
-const EYE_M = 1.7;
+/** The eye above the ground where the server gives no height: ChaiTables' 1.8 m observer, as the server's terrain.EYE_M. */
+const EYE_M = 1.8;
 /** How far the eye view looks down / up (deg). */
 const TILT_MIN = -30, TILT_MAX = 25;
 /** The lens's vertical field of view (deg). */
