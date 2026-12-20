@@ -167,6 +167,21 @@ import { specProblem, groundTemperature, anomalyProblem, report } from './atmosp
 
 /** Seconds by which the inversion correction advances the sunrise (Keller & Hall 2022). */
 const INVERSION_SECONDS = 15;
+/**
+ * How far below a single ray's threshold (HorizonThresholds.thrFloor) the table's can lie, in degrees: the table
+ * checks its interpolation to 1e-4 deg at the midpoints (_refractionTable), and between them it was found off by up
+ * to 4.2e-4 deg (four places, 25 points each, standard air and monthly air at -15, 10 and 30 C), so twenty times
+ * that or more. It only decides which vantage
+ * points are traced, never a time; it costs points within ~3 s of the best being traced (the Sun climbs at most
+ * ~0.004 deg/s), which changes nothing but the work.
+ */
+const THRESHOLD_SLACK_DEG = 0.01;
+/**
+ * The steps (deg of apparent elevation) at which _cannotBeat takes single rays, each standing for the elevations up
+ * to the next: finer costs more rays, coarser rules out fewer points. 0.02 deg is ~5 s of the Sun's climb, against
+ * the minutes between the vantage points' times. Like THRESHOLD_SLACK_DEG it decides only which points are traced.
+ */
+const THRESHOLD_LEVEL_DEG = 0.02;
 /** 0 at x = a, 1 at x = b, linear between, clamped (a may exceed b). @param {number} x @param {number} a @param {number} b */
 function linearRamp(x, a, b) { return Math.min(1, Math.max(0, (x - a) / (b - a))); }
 
@@ -1419,8 +1434,11 @@ class Cache {
  * are traced. Each value is the one tracing the whole profile gives.
  * azimuthDeg: the points' azimuths, ascending. appAt(k) / thrAt(k): the k-th point's apparent elevation and the
  * true altitude the Sun must reach there (deg). lowerBound: a true altitude no threshold is below, known without
- * tracing a ridge. apparentDeg / thresholdDeg: every point's (traces the rest).
+ * tracing a ridge. apparentDeg / thresholdDeg: every point's (traces the rest). thrFloor(app): a true altitude no
+ * threshold of a point seen at apparent altitude app or higher is below, from a single ray (null where thresholds
+ * need not climb with the apparent altitude: setEarlySunImages).
  * @typedef {{ azimuthDeg: number[], appAt: (k: number) => number, thrAt: (k: number) => number, lowerBound: number,
+ *   thrFloor: ((app: number) => number) | null,
  *   readonly apparentDeg: number[], readonly thresholdDeg: number[] }} HorizonThresholds
  */
 
@@ -1484,6 +1502,8 @@ export default class ROYSPACalculator extends SPACalculator {
 		this._refrTableCache = new Cache(64);
 		/** horizon thresholds per profile (see _horizonThresholds) @type {WeakMap<object, Cache<HorizonThresholds>>} */
 		this._thresholdCache = new WeakMap();
+		/** per HorizonSet, the point that gave each event's best time last (traced first next time) @type {WeakMap<object, Record<string, HorizonSetPoint>>} */
+		this._setWinners = new WeakMap();
 		this._seaSurfaceLayer = false;
 		this._humidity = false;
 		this._terrainRays = true;
@@ -1802,7 +1822,7 @@ export default class ROYSPACalculator extends SPACalculator {
 	 * @returns {number} epoch milliseconds (UTC), or NaN if the Sun is not seen to rise that day
 	 */
 	getVisibleSunrise(date, geoLocation, profile, options = {}) {
-		if (!Array.isArray(profile)) return this._fromSet(date, geoLocation, profile, 'sunrise', options)[0]?.epochMs ?? NaN;
+		if (!Array.isArray(profile)) return this._fromSet(date, geoLocation, profile, 'sunrise', options, true)[0]?.epochMs ?? NaN;
 		return this._visibleEvent(date, geoLocation, profile, 'sunrise', options);
 	}
 
@@ -1816,7 +1836,7 @@ export default class ROYSPACalculator extends SPACalculator {
 	 * @returns {number} epoch milliseconds (UTC), or NaN
 	 */
 	getVisibleSunset(date, geoLocation, profile, options = {}) {
-		if (!Array.isArray(profile)) return this._fromSet(date, geoLocation, profile, 'sunset', options)[0]?.epochMs ?? NaN;
+		if (!Array.isArray(profile)) return this._fromSet(date, geoLocation, profile, 'sunset', options, true)[0]?.epochMs ?? NaN;
 		return this._visibleEvent(date, geoLocation, profile, 'sunset', options);
 	}
 
@@ -1898,8 +1918,10 @@ export default class ROYSPACalculator extends SPACalculator {
 	/**
 	 * @param {Temporal.PlainDate} date @param {GeoLocation} geo @param {HorizonSet} set
 	 * @param {'sunrise'|'sunset'} event @param {VisibleOptions} options
+	 * @param {boolean} [bestOnly] only the best time is wanted (getVisibleSunrise / getVisibleSunset): points that
+	 *   cannot beat it are not traced, and the result holds the best alone
 	 */
-	_fromSet(date, geo, set, event, options) {
+	_fromSet(date, geo, set, event, options, bestOnly = false) {
 		if (!set?.points?.length) throw new Error('Not a horizon profile or HorizonSet');
 		// A GeoLocation cannot be below sea level; the real height goes to the horizon model separately
 		/** @param {HorizonSetPoint} p */
@@ -1954,19 +1976,109 @@ export default class ROYSPACalculator extends SPACalculator {
 				if (near.length) pts = near;
 			}
 		}
+		/** @param {HorizonSetPoint} p */
+		const observerOf = p => ({ heightM: p.height, groundM: p.ground, nearM: (set.params?.minKm ?? 1) * 1000 });
+		// Only the best wanted: the point that was best last time (usually yesterday) first, and then every other point
+		// that could still beat the best so far (_cannotBeat). The best is the one tracing every point finds.
+		let winners = null;
+		if (bestOnly && pts.length > 1) {
+			winners = this._setWinners.get(set);
+			if (!winners) this._setWinners.set(set, winners = {});
+			const last = winners[event];
+			if (last && pts.includes(last)) pts = [last, ...pts.filter(p => p !== last)];
+		}
+		/** @type {{ epochMs: number, lat: number, lon: number, height: number }[]} */
 		const out = [];
+		/** @type {HorizonSetPoint | null} */
+		let bestPoint = null;
 		for (const p of pts) {
+			const g = pointGeo(p), profile = /** @type {HorizonPoint[]} */ (p[event]);
 			let ms = NaN;
 			try {
-				ms = this._visibleEvent(date, pointGeo(p), /** @type {HorizonPoint[]} */ (p[event]), event, opts,
-					{ heightM: p.height, groundM: p.ground, nearM: (set.params?.minKm ?? 1) * 1000 });
+				if (bestPoint && this._cannotBeat(date, g, profile, event, opts, observerOf(p), out[0].epochMs)) continue;
+				ms = this._visibleEvent(date, g, profile, event, opts, observerOf(p));
 			} catch (e) {
 				console.error('Visible ' + event + ' failed for vantage point', p.lat, p.lon, e);
 			}
-			if (Number.isFinite(ms)) out.push({ epochMs: ms, lat: p.lat, lon: p.lon, height: p.height });
+			if (!Number.isFinite(ms)) continue;
+			const r = { epochMs: ms, lat: p.lat, lon: p.lon, height: p.height };
+			if (!winners) { out.push(r); continue; }
+			if (!bestPoint || (event === 'sunrise' ? ms < out[0].epochMs : ms > out[0].epochMs)) { out[0] = r; bestPoint = p; }
 		}
+		if (winners && bestPoint) winners[event] = bestPoint;
 		out.sort((a, b) => event === 'sunrise' ? a.epochMs - b.epochMs : b.epochMs - a.epochMs);
 		return out;
+	}
+
+	/**
+	 * Whether a vantage point's visible sunrise (sunset) is sure to come no earlier (later) than bestMs, the best
+	 * another point gives, so that tracing it cannot change the set's time. Going back from then (forward, at
+	 * sunset) minute by minute, the Sun only sinks until its top is below the lowest threshold, the sea horizon's;
+	 * in each minute it is no higher than at the minute's end nearer bestMs, and its limb no farther in azimuth
+	 * than sd / cos(altitude) from its path. If in every minute the top of the disk is below every threshold
+	 * along that stretch, the point is not seen sooner. Each stretch's thresholds come from its lowest apparent
+	 * elevation through single rays (thrFloor), taken at THRESHOLD_LEVEL_DEG steps below it, so the point's
+	 * refraction table need not be built: that rests on thresholds climbing with the apparent elevation, as the
+	 * coarse search of every visible sunrise already does (HorizonThresholds.lowerBound). With the inversion rule a
+	 * sunrise can come up to INVERSION_SECONDS sooner (on long nights), so the test starts that much later. False whenever this cannot be
+	 * shown (setEarlySunImages; a ray that does not get through).
+	 * @param {Temporal.PlainDate} date @param {GeoLocation} geo the point's @param {HorizonPoint[]} profile
+	 * @param {'sunrise'|'sunset'} event @param {VisibleOptions} options @param {{ heightM: number, groundM: number, nearM: number }} observer
+	 * @param {number} bestMs
+	 */
+	_cannotBeat(date, geo, profile, event, options, observer, bestMs) {
+		const th = this._horizonThresholds(date, geo, profile, event, observer);
+		const thrFloor = th.thrFloor;
+		if (!thrFloor) return false;
+		const dir = event === 'sunrise' ? 1 : -1;
+		const sd = this.getApparentSolarRadius(date);
+		// the inversion rule's most: its whole correction scaled by the night-length part of the weight alone (the
+		// horizon part is at most 1), and none with path air (_visibleEvent)
+		let lead = 0;
+		if (options.inversionCorrection && event === 'sunrise' && !this._airIsPath(date, event, geo)) {
+			const night = this._nightHours(date, geo);
+			lead = INVERSION_SECONDS * (this._inversionRamp ? linearRamp(night, 12.5, 13.5) : night > 13 ? 1 : 0);
+			if (!(lead >= 0)) lead = INVERSION_SECONDS;
+		}
+		const jdT = (bestMs + dir * lead * 1000) / 86400000 + JD_UNIX_EPOCH;
+		const floor0 = thrFloor(-Infinity);                    // the lowest threshold (the sea horizon's)
+		if (!Number.isFinite(floor0)) return false;
+		const az = th.azimuthDeg, n = az.length;
+		/** first index with az >= a (n if none) @param {number} a */
+		const lowerIdx = a => { let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (az[m] < a) lo = m + 1; else hi = m; } return lo; };
+		/** the lowest apparent elevation of the points from a to b (deg, a <= b, b - a < 360) and the one beyond each end @param {number} a @param {number} b */
+		const appMinIn = (a, b) => {
+			const a0 = ((a % 360) + 360) % 360, b0 = a0 + (b - a);
+			let i = lowerIdx(a0) - 1, m = Infinity;
+			// from the point before a to the first point at or past b, around 360 if need be
+			for (let k = 0; k <= n; k++, i++) {
+				const j = ((i % n) + n) % n, x = az[j] + 360 * Math.floor((i) / n);
+				m = Math.min(m, th.appAt(j));
+				if (x >= b0) break;
+			}
+			return m;
+		};
+		/** thrFloor at the THRESHOLD_LEVEL_DEG step at or below app (memoized) @type {Map<number, number>} */
+		const levels = new Map();
+		/** @param {number} app */
+		const floorAt = app => {
+			const q = Math.floor(app / THRESHOLD_LEVEL_DEG);
+			let v = levels.get(q);
+			// below the sea horizon a ray meets the surface: there the sea horizon's threshold, the lowest
+			if (v === undefined) { v = thrFloor(q * THRESHOLD_LEVEL_DEG); if (!Number.isFinite(v)) v = floor0; levels.set(q, v); }
+			return v;
+		};
+		let [altHi, azHi] = this._sunTrue(jdT, geo);
+		for (let k = 1; k <= 720 && altHi + sd >= floor0; k++) {       // half a day at most
+			const [alt, az0] = this._sunTrue(jdT - dir * k / 1440, geo);
+			const azLo = az0 + 360 * Math.round((azHi - az0) / 360);
+			const pad = sd / Math.max(Math.cos(Math.max(Math.abs(alt), Math.abs(altHi)) * DEG), 1e-6);
+			const a = Math.min(azLo, azHi) - pad, b = Math.max(azLo, azHi) + pad;
+			const app = b - a >= 360 ? Math.min(...az.map((_, j) => th.appAt(j))) : appMinIn(a, b);
+			if (!(altHi + sd < floorAt(app))) return false;
+			altHi = alt; azHi = azLo;
+		}
+		return altHi + sd < floor0;
 	}
 
 	/**
@@ -2313,7 +2425,10 @@ export default class ROYSPACalculator extends SPACalculator {
 		const azimuthDeg = order.map(azOf);
 		/** @type {(k: number) => number} */
 		let thrAt;
+		/** @type {number} */
 		let lowerBound;
+		/** @type {((app: number) => number) | null} */
+		let thrFloor = null;
 		if (this._earlySunImages) {
 			// the lowest true altitude a ray at or above each table node reaches: it needs the table as high as the
 			// highest point, so every point is traced first, as before
@@ -2341,10 +2456,21 @@ export default class ROYSPACalculator extends SPACalculator {
 			};
 			// every point is at or above the sea horizon over the lowest floor (seaAlt), so its threshold is at or above
 			// that horizon's (the true altitude climbs with the apparent one)
-			lowerBound = seaAlt - refrAt(seaAlt);
+			lowerBound = NaN;
+			// a true altitude no threshold of a point seen at or above apparent altitude `app` is below, from one ray
+			// rather than the table: the same climb, less THRESHOLD_SLACK_DEG for the table's interpolation
+			thrFloor = app => {
+				// -Infinity: the lowest threshold, the sea horizon's. Below the sea horizon the ray meets the surface (NaN)
+				const a = app === -Infinity ? seaAlt : app, r = scale * atm.refraction(ho, a === seaAlt && (ho > floorM || near) ? a + 1e-7 : a, R, floorM, near);
+				return Number.isFinite(r) ? a - r - THRESHOLD_SLACK_DEG : -Infinity;
+			};
 		}
+		const lazyLower = Number.isNaN(lowerBound);
 		return {
-			azimuthDeg, appAt, thrAt, lowerBound,
+			azimuthDeg, appAt, thrAt, thrFloor,
+			// read by every sunrise traced with these thresholds; built on first read, since its refraction builds
+			// the table's lowest (and costliest) degree, which a point ruled out by thrFloor never needs
+			get lowerBound() { if (lazyLower && Number.isNaN(lowerBound)) lowerBound = seaAlt - refrAt(seaAlt); return lowerBound; },
 			get apparentDeg() { return azimuthDeg.map((_, k) => appAt(k)); },
 			get thresholdDeg() { return azimuthDeg.map((_, k) => thrAt(k)); },
 		};

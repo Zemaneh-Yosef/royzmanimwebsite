@@ -1,11 +1,13 @@
 // @ts-check
 /**
  * visible-horizon-client.js — the page's side of the shared worker (visible-horizon-worker.js, see there for why
- * it exists and the protocol). One worker per page, shared by every job:
+ * it exists and the protocol), shared by every job:
  *   - sunrise: VisibleSunriseClient (visible-sunrise-client.js) registers a slot and sends its messages through here
  *   - moon: requestMoon() (used by the Birkat Halevana card, features/levanaWeb.js)
+ * One worker runs both; while it has sunrise days waiting, more are started for the days, up to a core each but the
+ * page's own (see `workers`). The apps use every core too, there within each day (threads share memory; workers don't).
  *
- * The worker starts on the first use and is terminated after IDLE_MS with nothing queued or running. That loses
+ * The workers start on the first use and are terminated after IDLE_MS with nothing queued or running. That loses
  * nothing: answers are already cached on the main thread (setCachedVisibleSunrise for sunrise, LevanaCard.results
  * for the moon). The next request starts a new worker, which first gets the latest config of every sunrise slot
  * again (the moon needs none: each moon request carries its own refraction data).
@@ -34,8 +36,15 @@ const RETRY_AFTER_CRASH_MS = 60_000;
  * @property {() => void} onWorkerLost the worker crashed: forget what was pending
  */
 
-/** @type {Worker | null} */
-let worker = null;
+/**
+ * The workers: the first runs the moon and sunrise jobs; more are started for sunrise days, one at a time, while every
+ * running one has a day waiting, up to a core each but the page's own (navigator.hardwareConcurrency - 1, as the apps
+ * use every core for the same work). Each takes whole days: a day's answer is the same on any of them.
+ * @type {{ w: Worker, sunrise: number }[]}
+ */
+let workers = [];
+/** which worker each waiting sunrise day was sent to ("slot:date" -> worker) @type {Map<string, Worker>} */
+const sentTo = new Map();
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let idleTimer;
 let crashedAt = -Infinity;
@@ -49,14 +58,23 @@ const moonPending = new Map();
 /** @type {() => Worker} replaceable for tests */
 let createWorker = () => spawnWorker(new URL("./visible-horizon-worker.js", import.meta.url));
 
-/** @param {() => Worker} factory */
-export function setWorkerFactory(factory) {
+/** How many workers sunrise days may be spread over: a core each, but the page's own (replaceable for tests) */
+let maxWorkers = () => Math.max(1, ((typeof navigator !== "undefined" && navigator.hardwareConcurrency) || 1) - 1);
+
+/** @param {() => Worker} factory @param {number} [most] how many workers at most (default: the cores but one) */
+export function setWorkerFactory(factory, most) {
 	createWorker = factory;
+	if (most !== undefined) maxWorkers = () => most;
 }
 
-/** Whether the worker is running (for tests / diagnostics). */
+/** Whether a worker is running (for tests / diagnostics). */
 export function isWorkerRunning() {
-	return worker !== null;
+	return workers.length > 0;
+}
+
+/** How many workers are running (for tests / diagnostics). */
+export function workerCount() {
+	return workers.length;
 }
 
 function outstanding() {
@@ -68,24 +86,25 @@ function outstanding() {
 /** Called whenever something was answered or abandoned: starts the idle countdown when nothing is left */
 function checkIdle() {
 	clearTimeout(idleTimer);
-	if (!worker || outstanding() > 0)
+	if (!workers.length || outstanding() > 0)
 		return;
 	idleTimer = setTimeout(() => {
-		if (worker && outstanding() === 0)
-			stopWorker();
+		if (workers.length && outstanding() === 0)
+			stopWorkers();
 	}, IDLE_MS);
 }
 
-function stopWorker() {
+function stopWorkers() {
 	clearTimeout(idleTimer);
-	worker?.terminate();
-	worker = null;
+	for (const { w } of workers) w.terminate();
+	workers = [];
+	sentTo.clear();
 }
 
 /** @param {unknown} reason */
 function workerLost(reason) {
 	console.error("Visible horizon worker failed", reason);
-	stopWorker();
+	stopWorkers();
 	crashedAt = Date.now();
 	const error = reason instanceof Error ? reason : new Error("The visible horizon worker failed");
 	for (const { reject } of [...moonPending.values()]) reject(error);
@@ -94,22 +113,23 @@ function workerLost(reason) {
 }
 
 /**
- * The running worker, started if need be (then given every sunrise slot's latest config). Throws where
- * workers can't be started.
- * @returns {Worker}
+ * Starts a worker and gives it every sunrise slot's latest config. Throws where workers can't be started.
+ * @returns {{ w: Worker, sunrise: number }}
  */
-function ensureWorker() {
-	clearTimeout(idleTimer);
-	if (worker)
-		return worker;
+function startWorker() {
 	if (Date.now() - crashedAt < RETRY_AFTER_CRASH_MS)
 		throw new Error("The visible horizon worker failed recently");
 	const w = createWorker();
-	worker = w;
+	const entry = { w, sunrise: 0 };
+	workers.push(entry);
 	w.addEventListener("message", (/** @type {MessageEvent<HorizonAnswer>} */ event) => {
-		if (w !== worker) return;
+		if (!workers.includes(entry)) return;
 		const answer = event.data;
 		if (answer.job === "sunrise") {
+			if (sentTo.get(`${answer.slot}:${answer.date}`) === w) {
+				sentTo.delete(`${answer.slot}:${answer.date}`);
+				entry.sunrise = Math.max(0, entry.sunrise - 1);
+			}
 			slots.get(answer.slot)?.onAnswer(answer);
 		} else if (answer.job === "moon") {
 			const pending = moonPending.get(answer.id);
@@ -122,10 +142,38 @@ function ensureWorker() {
 		}
 		checkIdle();
 	});
-	w.addEventListener("error", (e) => { if (w === worker) workerLost(e); });
+	w.addEventListener("error", (e) => { if (workers.includes(entry)) workerLost(e); });
 	for (const [slot, { init }] of slots)
 		if (init) w.postMessage({ ...init, job: "sunrise", slot });
-	return w;
+	return entry;
+}
+
+/**
+ * The first worker, started if need be. Throws where workers can't be started.
+ * @returns {Worker}
+ */
+function ensureWorker() {
+	clearTimeout(idleTimer);
+	return (workers[0] ?? startWorker()).w;
+}
+
+/**
+ * The worker for a new sunrise day: the one with the fewest days waiting, or a new one while every running one has
+ * some and there are cores to spare (a new one that fails to start is not missed: the others take the day).
+ * @returns {{ w: Worker, sunrise: number }}
+ */
+function workerForDay() {
+	ensureWorker();
+	let best = workers[0];
+	for (const e of workers) if (e.sunrise < best.sunrise) best = e;
+	if (best.sunrise > 0 && workers.length < maxWorkers()) {
+		try {
+			return startWorker();
+		} catch (e) {
+			console.warn("Another visible horizon worker could not start", e);
+		}
+	}
+	return best;
 }
 
 /**
@@ -144,21 +192,48 @@ export function registerSunriseSlot(handlers) {
 	checkIdle();
 	return {
 		/**
-		 * Posts a sunrise message (init, compute, bump) for this slot. An init is also remembered, to be re-sent
-		 * to a later worker.
+		 * Posts a sunrise message (init, compute, bump) for this slot. An init goes to every worker and is remembered,
+		 * to be sent to a later one; a compute to the least busy worker; a bump to the one with that day.
 		 * @param {Record<string, any>} message
 		 */
 		send(message) {
 			const slot = slots.get(id);
 			if (!slot) return;
-			if (message.type === "init") slot.init = message;
-			ensureWorker().postMessage({ ...message, job: "sunrise", slot: id });
+			const out = { ...message, job: "sunrise", slot: id };
+			if (message.type === "init") {
+				slot.init = message;
+				ensureWorker();
+				// the days sent before were for the old config: the workers drop them
+				for (const e of workers) e.sunrise = 0;
+				for (const key of [...sentTo.keys()]) if (key.startsWith(`${id}:`)) sentTo.delete(key);
+				for (const e of workers) e.w.postMessage(out);
+			} else if (message.type === "compute") {
+				const key = `${id}:${message.date}`;
+				const known = sentTo.get(key);
+				if (known && workers.some(e => e.w === known)) {
+					known.postMessage(out);                 // a repeat: raises the waiting day, with its specs
+				} else {
+					const e = workerForDay();
+					e.sunrise++;
+					sentTo.set(key, e.w);
+					e.w.postMessage(out);
+				}
+			} else if (message.type === "bump") {
+				const known = sentTo.get(`${id}:${message.date}`);
+				(known && workers.some(e => e.w === known) ? known : ensureWorker()).postMessage(out);
+			} else {
+				ensureWorker();
+				for (const e of workers) e.w.postMessage(out);
+			}
 			checkIdle();
 		},
-		/** Forgets the slot (and tells the worker to drop its engine) */
+		/** Forgets the slot (and tells the workers to drop its engine) */
 		release() {
 			if (!slots.delete(id)) return;
-			worker?.postMessage({ job: "sunrise", slot: id, type: "drop" });
+			for (const key of [...sentTo.keys()]) if (key.startsWith(`${id}:`)) sentTo.delete(key);
+			for (const e of workers) { e.sunrise = 0; e.w.postMessage({ job: "sunrise", slot: id, type: "drop" }); }
+			// what other slots still have waiting, per worker
+			for (const w of sentTo.values()) { const e = workers.find(x => x.w === w); if (e) e.sunrise++; }
 			checkIdle();
 		}
 	};
