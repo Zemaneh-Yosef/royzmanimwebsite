@@ -526,6 +526,23 @@ export function seaHorizonAltitude(atm, ho, R, floorM = 0) {
 }
 
 /**
+ * Ground distance (m) from the eye to where its level horizon over a surface at floorM lies, with rays bent by
+ * one curvature, -dn/dh at the mean height of the eye and the floor (as terrestrialRefraction bends them): over
+ * an Earth of radius 1 / (1/R - curvature) they are straight, and touch it at Re * acos(Re / (Re + ho - floorM)).
+ * 0 when the eye is not above the floor; Infinity where the rays bend as sharply as the Earth curves (they never
+ * come down to it).
+ * @param {{ dndh: (h: number) => number }} atm any Atmosphere or Medium
+ * @param {number} ho @param {number} floorM @param {number} R
+ */
+export function floorTangentM(atm, ho, floorM, R) {
+	if (!(ho > floorM)) return 0;
+	const inv = 1 / R + atm.dndh((ho + floorM) / 2);
+	if (!(inv > 0)) return Infinity;
+	const Re = 1 / inv;
+	return Re * Math.acos(Re / (Re + ho - floorM));
+}
+
+/**
  * Terrestrial refraction (degrees) toward a target: the ray's curvature (-dn/dh) at the mean height
  * times half the path length. Same physics as the "Wikipedia" formula ChaiTables uses
  * (8.15 L P (0.0342 - lapse) / T^2 arcsec); ChaiTables' L^0.9965 exponent is a fit and is not used.
@@ -2228,8 +2245,23 @@ export default class ROYSPACalculator extends SPACalculator {
 						: geometricElevation(ho, hm, dm, R) + terrestrialRefraction(atm, ho, hm,
 							Math.hypot(dm, (R + hm) * Math.cos(dm / R) - (R + ho)));
 					app = elevation(q.heightM, q.distanceKm * 1000, true);
-					for (const [dk, hm] of q.alternates ?? [])
+					let farM = q.distanceKm * 1000;
+					for (const [dk, hm] of q.alternates ?? []) {
 						app = Math.max(app, elevation(hm, dk * 1000));
+						farM = Math.max(farM, dk * 1000);
+					}
+					// The floor is the lowest surface out to the farthest point only: it says nothing of the land
+					// beyond, so the level horizon over it (a plain at that height out to wherever its horizon
+					// lies) holds only where that surface is known to be there:
+					//  - the point itself is on the floor: the horizon is that surface (the sea, a lake, a plain);
+					//  - the floor's horizon lies nearer than the farthest point: a ray to the point would pass
+					//    beneath it (the far shore across Lake Michigan). A traced ray finds that itself: it
+					//    stops at the surface, and the point's elevation is the surface's edge (firstSolution).
+					// A ridge nearer than the floor's horizon (a hill's valley below a nearer ridge) stands
+					// as it is seen.
+					const onFloor = !(q.heightM > fl);
+					const traced = this._terrainRays && 'heightAt' in atm;
+					if (!onFloor && (traced || floorTangentM(atm, ho, fl, R) > farM)) sea = -Infinity;
 				}
 				apps[i] = Math.max(app, sea);
 			}
