@@ -4,8 +4,10 @@
  * it exists and the protocol), shared by every job:
  *   - sunrise: VisibleSunriseClient (visible-sunrise-client.js) registers a slot and sends its messages through here
  *   - moon: requestMoon() (used by the Birkat Halevana card, features/levanaWeb.js)
- * One worker runs both; while it has sunrise days waiting, more are started for the days, up to a core each but the
- * page's own (see `workers`). The apps use every core too, there within each day (threads share memory; workers don't).
+ * One worker runs both; a sunrise from a vantage set (every point's whole horizon: fullHorizons) is shared out among
+ * more, up to a core each but the page's own, as the apps share each sunrise's rays out among the cores (workers share
+ * no memory, so here whole vantage points): each traces every k-th point and answers its best, and the page takes the
+ * best of the answers, the time tracing every point gives. Each worker takes the day on screen first, as before.
  *
  * The workers start on the first use and are terminated after IDLE_MS with nothing queued or running. That loses
  * nothing: answers are already cached on the main thread (setCachedVisibleSunrise for sunrise, LevanaCard.results
@@ -37,14 +39,16 @@ const RETRY_AFTER_CRASH_MS = 60_000;
  */
 
 /**
- * The workers: the first runs the moon and sunrise jobs; more are started for sunrise days, one at a time, while every
- * running one has a day waiting, up to a core each but the page's own (navigator.hardwareConcurrency - 1, as the apps
- * use every core for the same work). Each takes whole days: a day's answer is the same on any of them.
+ * The workers: the first runs the moon and sunrise jobs; the rest, started with the first sunrise from a vantage set,
+ * a share of each such sunrise (see the header). `sunrise`: how many sunrise answers it owes.
  * @type {{ w: Worker, sunrise: number }[]}
  */
 let workers = [];
-/** which worker each waiting sunrise day was sent to ("slot:date" -> worker) @type {Map<string, Worker>} */
-const sentTo = new Map();
+/**
+ * The sunrises waiting ("slot:gen:date"): the workers asked, how many answers are still due, and the best so far
+ * @type {Map<string, { to: Worker[], left: number, ms: number }>}
+ */
+const waiting = new Map();
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let idleTimer;
 let crashedAt = -Infinity;
@@ -98,7 +102,7 @@ function stopWorkers() {
 	clearTimeout(idleTimer);
 	for (const { w } of workers) w.terminate();
 	workers = [];
-	sentTo.clear();
+	waiting.clear();
 }
 
 /** @param {unknown} reason */
@@ -126,11 +130,14 @@ function startWorker() {
 		if (!workers.includes(entry)) return;
 		const answer = event.data;
 		if (answer.job === "sunrise") {
-			if (sentTo.get(`${answer.slot}:${answer.date}`) === w) {
-				sentTo.delete(`${answer.slot}:${answer.date}`);
-				entry.sunrise = Math.max(0, entry.sunrise - 1);
-			}
-			slots.get(answer.slot)?.onAnswer(answer);
+			const key = `${answer.slot}:${answer.gen}:${answer.date}`, day = waiting.get(key);
+			if (!day || !day.to.includes(w)) return;
+			entry.sunrise = Math.max(0, entry.sunrise - 1);
+			// the earliest sunrise any share saw (NaN: none saw it rise)
+			if (Number.isFinite(answer.ms) && !(answer.ms >= day.ms)) day.ms = answer.ms;
+			if (--day.left > 0) return;
+			waiting.delete(key);
+			slots.get(answer.slot)?.onAnswer({ job: "sunrise", slot: answer.slot, gen: answer.gen, date: answer.date, ms: day.ms });
 		} else if (answer.job === "moon") {
 			const pending = moonPending.get(answer.id);
 			if (pending) {
@@ -158,22 +165,40 @@ function ensureWorker() {
 }
 
 /**
- * The worker for a new sunrise day: the one with the fewest days waiting, or a new one while every running one has
- * some and there are cores to spare (a new one that fails to start is not missed: the others take the day).
- * @returns {{ w: Worker, sunrise: number }}
+ * The workers a new sunrise goes to: for a vantage set traced whole, all of them, started up to maxWorkers() (one that
+ * fails to start is not missed: the day is shared among the others); else the one owing the fewest answers.
+ * @param {Record<string, any> | null} init the slot's config
+ * @returns {{ w: Worker, sunrise: number }[]}
  */
-function workerForDay() {
+function workersForDay(init) {
 	ensureWorker();
-	let best = workers[0];
-	for (const e of workers) if (e.sunrise < best.sunrise) best = e;
-	if (best.sunrise > 0 && workers.length < maxWorkers()) {
+	const set = init?.horizon;
+	if (!(set && !Array.isArray(set) && set.fullHorizons && set.points?.length > 1)) {
+		let best = workers[0];
+		for (const e of workers) if (e.sunrise < best.sunrise) best = e;
+		return [best];
+	}
+	while (workers.length < Math.min(maxWorkers(), set.points.length)) {
 		try {
-			return startWorker();
+			startWorker();
 		} catch (e) {
 			console.warn("Another visible horizon worker could not start", e);
+			break;
 		}
 	}
-	return best;
+	return workers;
+}
+
+/**
+ * Forgets a slot's waiting sunrises (the workers drop them on its init or drop), and what the workers owed for them.
+ * @param {number} id
+ */
+function forget(id) {
+	for (const [key, day] of [...waiting])
+		if (key.startsWith(`${id}:`)) {
+			waiting.delete(key);
+			for (const w of day.to) { const e = workers.find(x => x.w === w); if (e) e.sunrise = Math.max(0, e.sunrise - 1); }
+		}
 }
 
 /**
@@ -193,7 +218,8 @@ export function registerSunriseSlot(handlers) {
 	return {
 		/**
 		 * Posts a sunrise message (init, compute, bump) for this slot. An init goes to every worker and is remembered,
-		 * to be sent to a later one; a compute to the least busy worker; a bump to the one with that day.
+		 * to be sent to a later one; a compute to the workers workersForDay() picks, each with its share; a repeat
+		 * compute or a bump to the ones that have that day.
 		 * @param {Record<string, any>} message
 		 */
 		send(message) {
@@ -203,37 +229,28 @@ export function registerSunriseSlot(handlers) {
 			if (message.type === "init") {
 				slot.init = message;
 				ensureWorker();
-				// the days sent before were for the old config: the workers drop them
-				for (const e of workers) e.sunrise = 0;
-				for (const key of [...sentTo.keys()]) if (key.startsWith(`${id}:`)) sentTo.delete(key);
+				forget(id);                                   // the days asked before were for the old config: the workers drop them
 				for (const e of workers) e.w.postMessage(out);
-			} else if (message.type === "compute") {
-				const key = `${id}:${message.date}`;
-				const known = sentTo.get(key);
-				if (known && workers.some(e => e.w === known)) {
-					known.postMessage(out);                 // a repeat: raises the waiting day, with its specs
-				} else {
-					const e = workerForDay();
-					e.sunrise++;
-					sentTo.set(key, e.w);
-					e.w.postMessage(out);
+			} else if (message.type === "compute" || message.type === "bump") {
+				const key = `${id}:${message.gen}:${message.date}`, day = waiting.get(key);
+				if (day) {
+					for (const w of day.to) w.postMessage(out);   // a repeat: raises the waiting day (a compute adds its specs)
+				} else if (message.type === "compute") {
+					const to = workersForDay(slot.init);
+					waiting.set(key, { to: to.map(e => e.w), left: to.length, ms: NaN });
+					to.forEach((e, i) => {
+						e.sunrise++;
+						e.w.postMessage(to.length > 1 ? { ...out, share: [i, to.length] } : out);
+					});
 				}
-			} else if (message.type === "bump") {
-				const known = sentTo.get(`${id}:${message.date}`);
-				(known && workers.some(e => e.w === known) ? known : ensureWorker()).postMessage(out);
-			} else {
-				ensureWorker();
-				for (const e of workers) e.w.postMessage(out);
 			}
 			checkIdle();
 		},
 		/** Forgets the slot (and tells the workers to drop its engine) */
 		release() {
 			if (!slots.delete(id)) return;
-			for (const key of [...sentTo.keys()]) if (key.startsWith(`${id}:`)) sentTo.delete(key);
-			for (const e of workers) { e.sunrise = 0; e.w.postMessage({ job: "sunrise", slot: id, type: "drop" }); }
-			// what other slots still have waiting, per worker
-			for (const w of sentTo.values()) { const e = workers.find(x => x.w === w); if (e) e.sunrise++; }
+			forget(id);
+			for (const e of workers) e.w.postMessage({ job: "sunrise", slot: id, type: "drop" });
 			checkIdle();
 		}
 	};
