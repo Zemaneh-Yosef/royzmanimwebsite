@@ -28,9 +28,12 @@ export default class VisibleSunriseClient {
 	/**
 	 * Throws where the worker can't be started (the caller then computes on the main thread).
 	 * @param {(date: Temporal.PlainDate) => void} onResult called on the main thread after a result is cached
+	 * @param {() => void} [onLost] the worker failed: what was asked will not be answered (a page that can't do
+	 *   without the times, like the shul-wall screens, then computes them itself)
 	 */
-	constructor(onResult) {
+	constructor(onResult, onLost = () => {}) {
 		this.onResult = onResult;
+		this.onLost = onLost;
 		/** bumped by configure(); results from an older config are ignored */
 		this.gen = 0;
 		/** @type {ZemanimConfig | null} */
@@ -53,7 +56,7 @@ export default class VisibleSunriseClient {
 				this.onResult(plainDate);
 			},
 			pendingCount: () => this.pending.size,
-			onWorkerLost: () => { this.pending.clear(); }
+			onWorkerLost: () => { this.pending.clear(); this.onLost(); }
 		});
 	}
 
@@ -164,6 +167,7 @@ export default class VisibleSunriseClient {
 			// worker unavailable or crashed: nothing will answer these, so don't wait for them
 			console.warn("Visible sunrise worker unavailable", e);
 			this.pending.clear();
+			this.onLost();
 		}
 	}
 }

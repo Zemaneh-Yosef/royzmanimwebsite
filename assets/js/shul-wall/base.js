@@ -1,7 +1,7 @@
 // @ts-check
 
 import { GeoLocation } from "../../libraries/kosherZmanim/kosher-zmanim.js";
-import { ZemanFunctions } from "../core/ROYZmanim.js";
+import { ZemanFunctions, seedVisiblePlaceholders } from "../core/ROYZmanim.js";
 import { zemanimOptionsFromConfig, zemanimConfigFrom } from "../core/zmanimSettings.js";
 import WebsiteLimudCalendar from "../core/WebsiteLimudCalendar.js";
 import { isInIsrael } from "../misc/israel.js";
@@ -30,6 +30,77 @@ function loadRefractionModule() {
 }
 
 /**
+ * The visible-sunrise worker client (visible-sunrise-client.js), loaded on demand like the refraction code and
+ * for the same reason. One per page, kept across soft reloads (refreshBase). With it the screen's main thread
+ * never ray-traces a sunrise: each day a part of the screen asks for is split among the cores (as the apps do),
+ * the screen shows the stored or estimated time meanwhile and draws itself again when the answers are in.
+ * Only the days the screen's parts ask for are computed - nothing ahead - and they are kept between loads.
+ * null: not loaded, not available (no module workers), or its worker failed; times are then computed here.
+ * @type {import("../astro/visible-sunrise-client.js").default | null}
+ */
+let sunriseClient = null;
+/** @type {Promise<typeof sunriseClient> | null} */
+let sunriseClientLoad = null;
+function loadSunriseClient() {
+	if (!sunriseClientLoad)
+		sunriseClientLoad = import("../astro/visible-sunrise-client.js")
+			.then(({ default: VisibleSunriseClient }) =>
+				(sunriseClient = new VisibleSunriseClient(answered, sunriseWorkerLost)))
+			.catch(/** @returns {null} */ (e) => {
+				// asked again on the next refreshBase
+				console.warn("Visible sunrise worker unavailable; computing on the main thread", e);
+				sunriseClientLoad = null;
+				return null;
+			});
+	return sunriseClientLoad;
+}
+
+/** A day's visible sunrise came back. Draw once all asked days are in, rather than once per day. */
+function answered() {
+	if (!sunriseClient || sunriseClient.pending.size === 0)
+		redrawAll();
+}
+
+/**
+ * The worker failed (e.g. its file didn't load): drop it and compute here, as before there was a worker.
+ * The next refreshBase tries the worker again. The calculator is rebuilt after the current task's code
+ * (which may be buildZmanCalc itself, configuring the worker) has finished.
+ */
+function sunriseWorkerLost() {
+	if (!sunriseClient)
+		return;
+	sunriseClient.terminate();
+	sunriseClient = null;
+	sunriseClientLoad = null;
+	queueMicrotask(() => {
+		zmanCalc = buildZmanCalc(currentRefraction);
+		redrawAll();
+	});
+}
+
+/** Every part of the screen that shows a time draws itself again (onZmanimUpdate). */
+function redrawAll() {
+	for (const render of zmanimListeners.values()) {
+		try {
+			render();
+		} catch (e) {
+			console.error("Redrawing the zemanim failed", e);
+		}
+	}
+}
+
+/**
+ * @template T
+ * @param {Promise<T>} promise @param {T} otherwise
+ * @returns {Promise<T>} what `promise` gives, or `otherwise` after REFRACTION_CACHE_WAIT_MS
+ */
+function withinWait(promise, otherwise) {
+	/** @type {Promise<T>} */
+	const gaveUp = new Promise((resolve) => setTimeout(() => resolve(otherwise), REFRACTION_CACHE_WAIT_MS));
+	return Promise.race([promise, gaveUp]);
+}
+
+/**
  * The calculator's refraction from what is stored, or standard refraction when nothing is stored, the code
  * can't be loaded, or either takes longer than REFRACTION_CACHE_WAIT_MS. Never rejects.
  * @param {number} lat @param {number} lon
@@ -42,9 +113,7 @@ function storedRefraction(lat, lon) {
 			console.error("Refraction code failed to load; using standard refraction", e);
 			return STANDARD_REFRACTION;
 		});
-	/** @type {Promise<typeof STANDARD_REFRACTION>} */
-	const gaveUp = new Promise((resolve) => setTimeout(() => resolve(STANDARD_REFRACTION), REFRACTION_CACHE_WAIT_MS));
-	return Promise.race([stored, gaveUp]);
+	return withinWait(stored, STANDARD_REFRACTION);
 }
 
 /** @typedef {{
@@ -89,6 +158,8 @@ let currentZDT;
 let jCal;
 /** @type {ZemanFunctions} */
 let zmanCalc;
+/** The refraction zmanCalc was built from @type {import("../astro/place-refraction.js").Refraction} */
+let currentRefraction = STANDARD_REFRACTION;
 /** @type {[string | string[], options?: Intl.DateTimeFormatOptions]} */
 let dtF;
 
@@ -109,11 +180,23 @@ function onZmanimUpdate(name, render) {
 	zmanimListeners.set(name, render);
 }
 
-/** @param {import("../astro/place-refraction.js").Refraction} refraction */
-function buildZmanCalc(refraction) {
-	// getNetz() ray-traces the visible sunrise from the horizon (replaces the ChaiTables 'ctNetz' data)
-	const calc = new ZemanFunctions(geoLocation,
-		zemanimConfigFrom(zemanimOptionsFromConfig(scheduleSettings, jCal.getInIsrael()), refraction));
+/**
+ * @param {import("../astro/place-refraction.js").Refraction} refraction
+ * @param {import("../core/ROYZmanim.js").ZemanimConfig} [replacing] the config this one replaces for the SAME
+ *   place: its visible sunrises stay on screen until the worker has the new ones
+ */
+function buildZmanCalc(refraction, replacing) {
+	currentRefraction = refraction;
+	// getNetz() ray-traces the visible sunrise from the horizon (replaces the ChaiTables 'ctNetz' data):
+	// in the worker when there is one, else here
+	const config = zemanimConfigFrom(zemanimOptionsFromConfig(scheduleSettings, jCal.getInIsrael()), refraction);
+	if (sunriseClient && refraction.horizon) {
+		const client = sunriseClient;
+		config.deferVisibleSunrise = (date) => client.request(date);
+		client.configure(config, geoLocation, refraction.refractionStamp ?? null);
+		seedVisiblePlaceholders(config, replacing);
+	}
+	const calc = new ZemanFunctions(geoLocation, config);
 	calc.setDate(currentZDT.toPlainDate());
 	return calc;
 }
@@ -147,8 +230,9 @@ async function refreshBase(configText = document.getElementById("zy-scheduleScre
 	// fills the store (IndexedDB) for the next load.
 	const generation = ++baseGeneration;
 	const lat = geoLocation.getLatitude(), lon = geoLocation.getLongitude();
+	const [stored] = await Promise.all([storedRefraction(lat, lon), withinWait(loadSunriseClient(), null)]);
 	try {
-		zmanCalc = buildZmanCalc(await storedRefraction(lat, lon));
+		zmanCalc = buildZmanCalc(stored);
 	} catch (e) {
 		// stored data the calculator can't use: start from standard refraction, the download below replaces it
 		console.error("Stored refraction data failed to load", e);
@@ -168,18 +252,12 @@ async function refreshBase(configText = document.getElementById("zy-scheduleScre
 		if (!fresh)
 			return;
 		try {
-			zmanCalc = buildZmanCalc(mod.refractionFromData(fresh));
+			zmanCalc = buildZmanCalc(mod.refractionFromData(fresh), zmanCalc.config);
 		} catch (e) {
 			console.error("Refraction data failed to load", e);
 			return;
 		}
-		for (const render of zmanimListeners.values()) {
-			try {
-				render();
-			} catch (e) {
-				console.error("Redrawing with the new refraction data failed", e);
-			}
-		}
+		redrawAll();
 		const retryMs = mod.horizonRetryMs(fresh);
 		if (retryMs !== null)
 			setTimeout(() => { if (generation === baseGeneration) loadFresh(); }, retryMs);
