@@ -1438,7 +1438,7 @@ class Cache {
  *     'full'          - the whole disk (on a sloping horizon, later than 'bottom' at sunrise)
  * @typedef {{ lat: number, lon: number, ground: number, height: number,
  *             sunrise?: HorizonPoint[], sunset?: HorizonPoint[], wins?: Record<string, [number, number][]> }} HorizonSetPoint
- * @typedef {{ mode: 'point' | 'vantage', points: HorizonSetPoint[], params?: any, own?: OwnBase | null }} HorizonSet
+ * @typedef {{ mode: 'point' | 'vantage', points: HorizonSetPoint[], params?: any, own?: OwnBase | null, fullHorizons?: boolean }} HorizonSet
  * own: the base level's candidates for the person's own place and eye (the server's /v1/base, loadRefraction's
  * heightM), used by getBaseLevelFromSet in place of the nearest vantage point's when `asked` is the place given.
  * @typedef {{ asked: { lat: number, lon: number, heightM: number }, lat: number, lon: number, height: number,
@@ -1904,11 +1904,14 @@ export default class ROYSPACalculator extends SPACalculator {
 		// A GeoLocation cannot be below sea level; the real height goes to the horizon model separately
 		/** @param {HorizonSetPoint} p */
 		const pointGeo = p => new GeoLocation(geo.getLocationName(), p.lat, p.lon, Math.max(0, p.height), geo.getTimeZone());
-		// The server sends each point's horizon only around the directions it wins (+/- 3 deg), at 0.1 deg
-		// steps: never interpolate across what it left out
+		// Horizons come at 0.1 deg steps; one from an older server (no fullHorizons) only around the directions
+		// its point wins (+/- 3 deg): never interpolate across what it left out
 		const opts = { ...options, maxGapDeg: options.maxGapDeg ?? 0.5 };
 		let pts = set.points.filter(p => p[event]?.length);
-		if (set.mode === 'vantage' && pts.length > 1) {
+		// With fullHorizons every point is traced: its whole horizon is there, and the directions where the
+		// server found it lowest (by one standard refraction) need not be where, from its own height, it sees
+		// the Sun first. An older server's cut horizons are traced only near the directions they win.
+		if (set.mode === 'vantage' && pts.length > 1 && !set.fullHorizons) {
 			// only points that win near today's rise / set direction need tracing. The direction comes from the
 			// default horizon model rather than the day's air: the windows have 3 degrees to spare and the two
 			// differ by seconds (hundredths of a degree), while a ray-traced horizon at this height (its sea
