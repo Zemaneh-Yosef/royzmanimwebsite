@@ -33,16 +33,16 @@
  * @typedef {{ radiusKm?: number, bbox?: BoundingBox | [number, number, number, number], area?: boolean, gridM?: number, eyeM?: number,
  *             heightM?: number, minKm?: number, moon?: boolean, outline?: boolean, version?: string, fetch?: typeof fetch,
  *             signal?: AbortSignal }} HorizonOptions
- *   radiusKm: 0 (default) = the exact coordinates; > 0 = search the peaks within that radius (one per 1 km
- *             square at most, as ChaiTables' Mosaic Search; the server caps it, default 3 km), each with its own
- *             ground height + eyeM.
- *   bbox:     search the peaks inside this box instead of a circle ([south, west, north, east] or an
- *             object). Its centre is the reference point. The server caps the centre-to-corner
- *             distance (default 3 km) and searches the highest 1200 peaks at most.
+ *   radiusKm: 0 (default) = the exact coordinates; > 0 = search a grid of spots and the peaks within that
+ *             radius (one peak per 1 km square at most, as ChaiTables' Mosaic Search; the server caps the
+ *             radius, default 3 km), each with its own ground height + eyeM.
+ *   bbox:     search every spot and the peaks inside this box instead of a circle ([south, west, north, east]
+ *             or an object). Its centre is the reference point. The server caps the centre-to-corner
+ *             distance (default 3 km) and widens the grid for large boxes (default max 1200 spots).
  *   area:     search the whole official area containing lat/lon (a neighbourhood, village or city from the
  *             server's areas.json) instead; the result's `area` names it. A point in no known area gets the
  *             request as given (radiusKm / heightM), with `area: null` and an `areaNote`.
- *   gridM:    with moon, the spacing of the grid of spots the Moon's horizon is taken over, metres (default 100).
+ *   gridM:    vantage grid spacing, metres (default 100); the Moon's horizon is taken over the same grid.
  *   eyeM:     eye above the ground (default 1.8 m: ChaiTables' observer height).
  *   heightM:  observer height above sea level, for radiusKm 0 (e.g. an upper floor); default ground + eyeM.
  *             Use the same height in the GeoLocation for the elevated sunrise.
