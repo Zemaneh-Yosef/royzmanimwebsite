@@ -71,7 +71,7 @@ const HAZE_CALIBRATION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 /** Monthly haze averages are rebuilt after this (the archive grows by a year). */
 const HAZE_NORMALS_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
 /**
- * Places kept (a vantage horizon set alone can be a few hundred KB). IndexedDB's quota is a share of the
+ * Places kept (a vantage horizon set alone is 1-2 MB, compressed). IndexedDB's quota is a share of the
  * free disk, so this is about tidiness, not space; a quota error still evicts the oldest places early.
  */
 const MAX_LOCATIONS = 30;
@@ -408,8 +408,8 @@ async function placesFor(lat, lon) {
 	const h = hits("horizon");
 	const inAreas = h.filter(([, c]) => c.horizon?.bbox).sort(([, a], [, b]) => (a.horizon?.size ?? 0) - (b.horizon?.size ?? 0));
 	const outlines = inAreas.some(([, c]) => c.horizon?.outline) ? await readMany(inAreas.map(([id, c]) => c.horizon?.outline ? horizonKey(id) : "")) : [];
-	const area = inAreas.find(([, c], i) => !c.horizon?.outline || !outlines[i]?.horizon?.area
-		|| areaContains(outlines[i].horizon.area, lat, lon));
+	const area = inAreas.find(([, c], i) => !c.horizon?.outline || !storedArea(outlines[i])
+		|| areaContains(storedArea(outlines[i]), lat, lon));
 	if (area) horizon = toSpot(area);
 	else horizon = toSpot(h.filter(([, c]) => !c.horizon?.bbox)
 		.sort(([, a], [, b]) => metres(a.lat, a.lon, lat, lon) - metres(b.lat, b.lon, lat, lon))[0]);
@@ -432,6 +432,55 @@ const transactionDone = (tx) => new Promise((resolve, reject) => {
 	tx.oncomplete = () => resolve();
 	tx.onabort = tx.onerror = () => reject(tx.error ?? new DOMException("Transaction aborted", "AbortError"));
 });
+
+/**
+ * Stored horizons are kept gzip-compressed (CompressionStream): a vantage set with every point's whole horizon is
+ * 7-15 MB of JSON, 1-2 MB compressed. The area (its outline, read to find which stored place serves a location) stays
+ * beside it as it is. Where a browser has no CompressionStream the horizon is stored as it is; both kinds are read.
+ * Each horizon is compressed once (packed), however often its entry is written again (with a new terrain check or
+ * another location's base candidates).
+ * @type {WeakMap<object, ArrayBuffer>}
+ */
+const packed = new WeakMap();
+
+/**
+ * A horizon entry as it is stored: `horizon` replaced by `horizonGz` (and `area`) where the browser can compress.
+ * @param {any} entry { horizon, terrainCheckedAt, owns } @returns {Promise<any>}
+ */
+async function packHorizonEntry(entry) {
+	const h = entry?.horizon;
+	if (!h || typeof h !== "object" || typeof CompressionStream === "undefined") return entry;
+	try {
+		let gz = packed.get(h);
+		if (!gz) {
+			gz = await new Response(new Blob([JSON.stringify(h)]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+			packed.set(h, gz);
+		}
+		const { horizon: _whole, ...rest } = entry;
+		return { ...rest, horizonGz: gz, area: h.area ?? null };
+	} catch {
+		return entry;
+	}
+}
+
+/**
+ * The horizon of a stored entry, compressed or not; null if there is none or it can't be read.
+ * @param {any} entry @returns {Promise<any>}
+ */
+async function unpackHorizon(entry) {
+	if (entry?.horizon) return entry.horizon;
+	if (!entry?.horizonGz || typeof DecompressionStream === "undefined") return null;
+	try {
+		const h = JSON.parse(await new Response(new Blob([entry.horizonGz]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+		if (h && typeof h === "object") packed.set(h, entry.horizonGz);
+		return h;
+	} catch {
+		return null;
+	}
+}
+
+/** The area outline of a stored horizon entry, compressed or not. @param {any} entry */
+const storedArea = (entry) => entry?.horizon?.area ?? entry?.area ?? null;
 
 /**
  * Put a value; one that can't be structured-cloned (shouldn't happen: it's all plain data) is stored as
@@ -590,7 +639,8 @@ let inUse = /** @type {string[]} */ ([]);
  */
 function writeForPlace(place, kind, value, cell) {
 	const key = { horizon: horizonKey, forecast: forecastKey, normals: normalsKey, haze: hazeKey, sky: skyKey }[kind](place.id);
-	const run = writeQueue.then(() => writeForPlaceNow(place, key, value, kind, cell)).catch(() => { /* best-effort */ });
+	const run = writeQueue.then(async () => writeForPlaceNow(place, key, kind === "horizon" ? await packHorizonEntry(value) : value, kind, cell))
+		.catch(() => { /* best-effort */ });
 	writeQueue = run;
 	return run;
 }
@@ -711,7 +761,7 @@ async function readStored(lat, lon) {
 	const owns = stat?.owns && typeof stat.owns === "object" ? stat.owns : {};
 	if (!stat && !forecast && !haze && !normals) return { places, cached: null, sky, owns };
 	// a damaged stored horizon, or another place's (atmosphere-guard.js), is not used: downloaded again
-	const horizon = guardHorizon(stat?.horizon ?? null, lat, lon, "stored horizon");
+	const horizon = guardHorizon(await unpackHorizon(stat), lat, lon, "stored horizon");
 	return { places, sky, owns, cached: { horizon, normals, forecast, haze,
 		terrainCheckedAt: stat?.terrainCheckedAt ?? null, own: stat?.owns?.[ownKey(lat, lon)] ?? null } };
 }

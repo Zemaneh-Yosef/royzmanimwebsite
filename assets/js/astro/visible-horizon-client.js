@@ -4,10 +4,11 @@
  * it exists and the protocol), shared by every job:
  *   - sunrise: VisibleSunriseClient (visible-sunrise-client.js) registers a slot and sends its messages through here
  *   - moon: requestMoon() (used by the Birkat Halevana card, features/levanaWeb.js)
- * One worker runs both; a sunrise from a vantage set (every point's whole horizon: fullHorizons) is shared out among
+ * One worker runs both; a vantage set traced whole (every point's whole horizon: fullHorizons) is shared out among
  * more, up to a core each but the page's own, as the apps share each sunrise's rays out among the cores (workers share
- * no memory, so here whole vantage points): each traces every k-th point and answers its best, and the page takes the
- * best of the answers, the time tracing every point gives. Each worker takes the day on screen first, as before.
+ * no memory, so here whole vantage points): each worker holds only every k-th point (so the set is held about once in
+ * all), answers the best sunrise of its points, and the page takes the best of the answers, the time tracing every
+ * point gives. Each worker takes the day on screen first, as before.
  *
  * The workers start on the first use and are terminated after IDLE_MS with nothing queued or running. That loses
  * nothing: answers are already cached on the main thread (setCachedVisibleSunrise for sunrise, LevanaCard.results
@@ -32,15 +33,16 @@ const RETRY_AFTER_CRASH_MS = 60_000;
 /**
  * A sunrise client's registration.
  * @typedef {Object} Slot
- * @property {Record<string, any> | null} init its latest init message, re-sent to every new worker
+ * @property {Record<string, any> | null} init its latest init message (whole), re-sent to every new worker unless split
+ * @property {Worker[] | null} [to] its config split among these workers, each with its share (sendInit); null: whole on every worker
  * @property {(answer: SunriseAnswer) => void} onAnswer
  * @property {() => number} pendingCount how many dates it is waiting for
  * @property {() => void} onWorkerLost the worker crashed: forget what was pending
  */
 
 /**
- * The workers: the first runs the moon and sunrise jobs; the rest, started with the first sunrise from a vantage set,
- * a share of each such sunrise (see the header). `sunrise`: how many sunrise answers it owes.
+ * The workers: the first runs the moon and sunrise jobs; the rest, started with the first config with a vantage set
+ * traced whole, a share of its points (see the header). `sunrise`: how many sunrise answers it owes.
  * @type {{ w: Worker, sunrise: number }[]}
  */
 let workers = [];
@@ -150,8 +152,9 @@ function startWorker() {
 		checkIdle();
 	});
 	w.addEventListener("error", (e) => { if (workers.includes(entry)) workerLost(e); });
+	// the configs every worker has whole; a split one is shared out again where it is used (workersForDay)
 	for (const [slot, { init }] of slots)
-		if (init) w.postMessage({ ...init, job: "sunrise", slot });
+		if (init && !splittable(init)) w.postMessage({ ...init, job: "sunrise", slot });
 	return entry;
 }
 
@@ -165,20 +168,32 @@ function ensureWorker() {
 }
 
 /**
- * The workers a new sunrise goes to: for a vantage set traced whole, all of them, started up to maxWorkers() (one that
- * fails to start is not missed: the day is shared among the others); else the one owing the fewest answers.
- * @param {Record<string, any> | null} init the slot's config
- * @returns {{ w: Worker, sunrise: number }[]}
+ * Whether a config's horizon is shared out among the workers: a vantage set traced whole. An older set (cut horizons)
+ * is not: which of its points are traced depends on all of them.
+ * @param {Record<string, any> | null} init
  */
-function workersForDay(init) {
-	ensureWorker();
+function splittable(init) {
 	const set = init?.horizon;
-	if (!(set && !Array.isArray(set) && set.fullHorizons && set.points?.length > 1)) {
-		let best = workers[0];
-		for (const e of workers) if (e.sunrise < best.sunrise) best = e;
-		return [best];
+	return !!(set && !Array.isArray(set) && set.fullHorizons && set.points?.length > 1);
+}
+
+/**
+ * Gives a slot's config to the workers. A vantage set traced whole is split: the workers started up to maxWorkers() (one
+ * that fails to start is not missed: the set is shared among the others) and each given the points i, i + k, ... (every
+ * k-th, so each share has points from all over the set's order, best-placed first, alike); the rest whole to every worker.
+ * @param {number} id @param {Slot} slot
+ */
+function sendInit(id, slot) {
+	const init = slot.init;
+	if (!init) return;
+	ensureWorker();
+	if (!splittable(init)) {
+		slot.to = null;
+		for (const e of workers) e.w.postMessage({ ...init, job: "sunrise", slot: id });
+		return;
 	}
-	while (workers.length < Math.min(maxWorkers(), set.points.length)) {
+	const points = init.horizon.points;
+	while (workers.length < Math.min(maxWorkers(), points.length)) {
 		try {
 			startWorker();
 		} catch (e) {
@@ -186,7 +201,28 @@ function workersForDay(init) {
 			break;
 		}
 	}
-	return workers;
+	const k = workers.length;
+	slot.to = workers.map(e => e.w);
+	workers.forEach((e, i) => e.w.postMessage({ ...init, job: "sunrise", slot: id,
+		horizon: { ...init.horizon, points: points.filter((/** @type {unknown} */ _, /** @type {number} */ j) => j % k === i) } }));
+}
+
+/**
+ * The workers a new sunrise goes to: a split config's (shared out again first if they were stopped since); else the
+ * one owing the fewest answers.
+ * @param {number} id @param {Slot} slot
+ * @returns {{ w: Worker, sunrise: number }[]}
+ */
+function workersForDay(id, slot) {
+	ensureWorker();
+	if (splittable(slot.init)) {
+		if (!slot.to?.every(w => workers.some(e => e.w === w))) sendInit(id, slot);
+		const to = /** @type {Worker[]} */ (slot.to);
+		return workers.filter(e => to.includes(e.w));
+	}
+	let best = workers[0];
+	for (const e of workers) if (e.sunrise < best.sunrise) best = e;
+	return [best];
 }
 
 /**
@@ -207,7 +243,7 @@ function forget(id) {
  */
 export function registerSunriseSlot(handlers) {
 	const id = nextSlot++;
-	slots.set(id, { init: null, ...handlers });
+	slots.set(id, { init: null, to: null, ...handlers });
 	try {
 		ensureWorker();
 	} catch (e) {
@@ -217,9 +253,9 @@ export function registerSunriseSlot(handlers) {
 	checkIdle();
 	return {
 		/**
-		 * Posts a sunrise message (init, compute, bump) for this slot. An init goes to every worker and is remembered,
-		 * to be sent to a later one; a compute to the workers workersForDay() picks, each with its share; a repeat
-		 * compute or a bump to the ones that have that day.
+		 * Posts a sunrise message (init, compute, bump) for this slot. An init is remembered and given to the workers
+		 * (sendInit: split, or whole to every worker and to later ones); a compute to the workers workersForDay() picks;
+		 * a repeat compute or a bump to the ones that have that day.
 		 * @param {Record<string, any>} message
 		 */
 		send(message) {
@@ -228,20 +264,19 @@ export function registerSunriseSlot(handlers) {
 			const out = { ...message, job: "sunrise", slot: id };
 			if (message.type === "init") {
 				slot.init = message;
-				ensureWorker();
 				forget(id);                                   // the days asked before were for the old config: the workers drop them
-				for (const e of workers) e.w.postMessage(out);
+				sendInit(id, slot);
 			} else if (message.type === "compute" || message.type === "bump") {
 				const key = `${id}:${message.gen}:${message.date}`, day = waiting.get(key);
 				if (day) {
 					for (const w of day.to) w.postMessage(out);   // a repeat: raises the waiting day (a compute adds its specs)
 				} else if (message.type === "compute") {
-					const to = workersForDay(slot.init);
+					const to = workersForDay(id, slot);
 					waiting.set(key, { to: to.map(e => e.w), left: to.length, ms: NaN });
-					to.forEach((e, i) => {
+					for (const e of to) {
 						e.sunrise++;
-						e.w.postMessage(to.length > 1 ? { ...out, share: [i, to.length] } : out);
-					});
+						e.w.postMessage(out);
+					}
 				}
 			}
 			checkIdle();

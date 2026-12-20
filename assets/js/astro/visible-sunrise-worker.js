@@ -24,13 +24,11 @@ import { providerFromSnapshot } from "../core/refraction-snapshot.js";
 /** @typedef {import("../core/refraction-snapshot.js").VisibleOptions} VisibleOptions */
 
 /** @typedef {{ type: 'init', gen: number, geo: [string, number, number, number, string], horizon: Horizon, visibleOptions?: VisibleOptions, humidity?: boolean, seaSurfaceLayer?: boolean }} InitMessage */
-/** @typedef {{ type: 'compute', gen: number, date: string, table: ProviderSnapshot, priority?: number, share?: [number, number] }} ComputeMessage
- *  share [i, k]: of a vantage set, only the points i, i + k, i + 2k, ...: the day is shared out among k workers, and
- *  the page takes the best of their answers (visible-horizon-client.js) */
+/** @typedef {{ type: 'compute', gen: number, date: string, table: ProviderSnapshot, priority?: number }} ComputeMessage */
 /** @typedef {{ type: 'bump', gen: number, date: string, priority: number }} BumpMessage */
 /** @typedef {{ type: 'drop' }} DropMessage  forget this slot's config (its client is gone) */
 /** @typedef {(InitMessage | ComputeMessage | BumpMessage | DropMessage) & { job: 'sunrise', slot: number }} SunriseMessage */
-/** @typedef {{ gen: number, date: string, ms: number, share?: [number, number] }} ResultMessage */
+/** @typedef {{ gen: number, date: string, ms: number }} ResultMessage */
 /** @typedef {ResultMessage & { job: 'sunrise', slot: number }} SunriseAnswer */
 
 /**
@@ -39,7 +37,7 @@ import { providerFromSnapshot } from "../core/refraction-snapshot.js";
  * same calculator setup, same call.
  */
 export function createVisibleSunriseEngine() {
-	/** @type {{ gen: number, geo: GeoLocation, horizon: Horizon, visibleOptions?: VisibleOptions, calc: ROYSPACalculator, table: ProviderSnapshot, shares: Map<string, Horizon> } | null} */
+	/** @type {{ gen: number, geo: GeoLocation, horizon: Horizon, visibleOptions?: VisibleOptions, calc: ROYSPACalculator, table: ProviderSnapshot } | null} */
 	let state = null;
 
 	return {
@@ -54,7 +52,7 @@ export function createVisibleSunriseEngine() {
 			/** Specs accumulate across requests for this config, so neighbouring days share them */
 			const table = /** @type {ProviderSnapshot} */ ({});
 			calc.setAtmosphereProvider(providerFromSnapshot(table, null));
-			state = { gen: msg.gen, geo, horizon: msg.horizon, visibleOptions: { inversionCorrection: true, ...msg.visibleOptions }, calc, table, shares: new Map() };
+			state = { gen: msg.gen, geo, horizon: msg.horizon, visibleOptions: { inversionCorrection: true, ...msg.visibleOptions }, calc, table };
 		},
 
 		/** current config generation (-1 before init) */
@@ -72,29 +70,13 @@ export function createVisibleSunriseEngine() {
 			Object.assign(state.table, msg.table);
 			let ms = NaN;
 			try {
-				ms = state.calc.getVisibleSunrise(Temporal.PlainDate.from(msg.date), state.geo, horizonFor(state, msg.share), state.visibleOptions);
+				ms = state.calc.getVisibleSunrise(Temporal.PlainDate.from(msg.date), state.geo, state.horizon, state.visibleOptions);
 			} catch (e) {
 				console.error("Visible sunrise failed for", msg.date, e);
 			}
-			return msg.share ? { gen: msg.gen, date: msg.date, ms, share: msg.share } : { gen: msg.gen, date: msg.date, ms };
+			return { gen: msg.gen, date: msg.date, ms };
 		}
 	};
-}
-
-/**
- * A share of the config's horizon: of a vantage set the points i, i + k, ... (every k-th, so each share has points from
- * all over the set's order, best-placed first, alike), the same object each time it is asked for, so the calculator's
- * per-set memory (the last winner) holds. A single profile, or no share, is the horizon itself.
- * @param {{ horizon: Horizon, shares: Map<string, Horizon> }} state @param {[number, number] | undefined} share
- * @returns {Horizon}
- */
-function horizonFor(state, share) {
-	const h = /** @type {any} */ (state.horizon);
-	if (!share || share[1] <= 1 || !Array.isArray(h?.points)) return state.horizon;
-	const [i, k] = share, key = `${i}/${k}`;
-	let part = state.shares.get(key);
-	if (!part) state.shares.set(key, part = { ...h, points: h.points.filter((/** @type {unknown} */ _, /** @type {number} */ j) => j % k === i) });
-	return part;
 }
 
 /**
