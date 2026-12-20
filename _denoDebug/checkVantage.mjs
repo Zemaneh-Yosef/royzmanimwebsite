@@ -28,7 +28,7 @@ const best = (set, date, event) => {
 	return ms.length ? (event === "sunrise" ? Math.min(...ms) : Math.max(...ms)) : NaN;
 };
 const fmt = ms => Number.isFinite(ms) ? Temporal.Instant.fromEpochMilliseconds(Math.round(ms)).toZonedDateTimeISO(tz).toPlainTime().toString({ fractionalSecondDigits: 1 }) : "none";
-console.log(`${chosen.points.length} chosen of ${all.points.length} spots`);
+console.log(`${chosen.points.length} chosen of ${all.points.length} spots: tracing them all on 12 days, each row as its day finishes`);
 console.log("date        sunrise chosen / all       (s)   sunset chosen / all        (s)");
 let worst = 0;
 for (let m = 1; m <= 12; m++) {
