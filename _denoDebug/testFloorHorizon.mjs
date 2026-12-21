@@ -8,6 +8,8 @@
 //  2. a far shore beyond a lake's horizon (eye 500 m over Lake Michigan at 176 m, shore 90 km off at 200 m):
 //     the lake's horizon, as for a point on the lake itself
 //  3. the sea itself (the point on its floor): the sea horizon
+//  4. a hilltop seen just below the sea's horizon, with the open sea beyond (from Mount Wilson, eye 1739 m, a
+//     400 m hill 67 km off): the sea's horizon, and a finite threshold there (a ray at the hilltop meets the sea)
 // Exits 1 on a failure.
 import "../assets/libraries/temporal-polyfill/global.min.js";
 import ROYSPACalculator, { monthlyClimate, floorTangentM, createAtmosphere } from "../assets/js/astro/royzmanim-spa-corrections.js";
@@ -64,6 +66,19 @@ for (const [name, provider] of Object.entries(airs)) {
 		check(Math.abs(shore - lake) < 1e-3, `the far shore hidden by the lake: ${shore.toFixed(4)} deg, the lake's horizon ${lake.toFixed(4)}`);
 		const sea = apparent(mk(), geo, ho, ground, profile({ distanceKm: 70, heightM: 0, floorM: 0 }), date);
 		check(sea < 0 && sea > -1, `the sea itself: its horizon, ${sea.toFixed(4)} deg (dip from 500 m)`);
+	}
+
+	// 4. a hilltop below the sea's horizon
+	{
+		const ho = 1739, geo = new GeoLocation("wilson", 34.2263, -118.0656, ho, "America/Los_Angeles");
+		const at = point => {
+			const th = mk().getHorizonThresholds(date, geo, profile(point), "sunset", { heightM: ho, groundM: 1732, nearM: 1000 });
+			return [th.apparentDeg[20], th.thresholdDeg[20]];
+		};
+		const [seaApp, seaThr] = at({ distanceKm: 160, heightM: 0, floorM: 0 });
+		const [hillApp, hillThr] = at({ distanceKm: 67, heightM: 400, floorM: 0 });
+		check(Math.abs(hillApp - seaApp) < 1e-6, `the hilltop hidden by the sea beyond: ${hillApp.toFixed(4)} deg, the sea's horizon ${seaApp.toFixed(4)}`);
+		check(Number.isFinite(hillThr) && Math.abs(hillThr - seaThr) < 1e-6, `its threshold is the sea's: ${hillThr.toFixed(4)} deg (${seaThr.toFixed(4)})`);
 	}
 }
 console.log(failed ? `${failed} failed` : "all floor horizon tests passed");

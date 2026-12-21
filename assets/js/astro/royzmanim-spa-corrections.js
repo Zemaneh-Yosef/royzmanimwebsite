@@ -1259,7 +1259,11 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 				if (blocked(m)) { lo = m; glo = clr(m); if (side < 0) ghi /= 2; side = -1; }
 				else { hi = m; ghi = clr(m); if (side > 0) glo /= 2; side = 1; }
 			}
-			const aHit = hi + 1e-7;
+			// Within ~1e-6 deg of the edge a ray's steps can fall either side of its lowest point, so clear and blocked
+			// directions alternate there. The horizon and the ray 1e-7 deg above it (where _refractionTable starts)
+			// must both be clear, or no refraction can be had for it.
+			let aHit = hi + 1e-7;
+			for (let i = 0; i < 50 && (blocked(aHit) || blocked(aHit + 1e-7)); i++) aHit += 1e-6;
 			if (!warmWater || floorM < 0) return aHit;                        // no mirage possible
 			/** true altitude reached by the ray @param {number} a */
 			const trueAlt = a => { const x = trace(ho, a, R); return Number.isNaN(x) ? Infinity : a - x; };
@@ -2328,6 +2332,10 @@ export default class ROYSPACalculator extends SPACalculator {
 			if (v === undefined) { v = atm.seaHorizon(ho, R, fl, nearFor(fl)); seaAlts.set(fl, v); }
 			return v;
 		};
+		// Behind a ridge its floor says nothing, but the sea (or the basin floor) is still there: no ray aimed below
+		// its horizon gets past, so a point seen lower than that (a hilltop with the open sea beyond) is hidden by it
+		const lowFloor = Math.min(base, floorM);
+		const lowSea = seaAltOver(lowFloor);
 		const n = profile.length;
 		if (n < 2) throw new Error('Horizon profile needs at least two points');
 		/** a point's azimuth in [0, 360) @param {number} i */
@@ -2378,7 +2386,7 @@ export default class ROYSPACalculator extends SPACalculator {
 					const traced = this._terrainRays && 'heightAt' in atm;
 					if (!onFloor && (traced || floorTangentM(atm, ho, fl, R) > farM)) sea = -Infinity;
 				}
-				apps[i] = Math.max(app, sea);
+				apps[i] = Math.max(app, sea, lowSea);
 			}
 		};
 		/** the k-th point by azimuth's apparent elevation @param {number} k */
@@ -2404,6 +2412,8 @@ export default class ROYSPACalculator extends SPACalculator {
 		};
 		/** cubic Hermite interpolation on the table's (uneven) nodes; a direct trace where a node is a blocked ray @param {number} a */
 		const refrAt = a => {
+			// a ridge below the level horizon over floorM: outside the table, and beyond the ridge only lowFloor holds
+			if (a < seaAlt) return scale * atm.refraction(ho, Math.max(a, lowSea + 1e-7), R, lowFloor);
 			const tb = tableFor(a), A = tb.a, tab = tb.refr, N = tab.length;
 			let i = 0, j = N - 1;
 			if (a <= A[0]) j = 1;
@@ -2454,14 +2464,17 @@ export default class ROYSPACalculator extends SPACalculator {
 				if (Number.isNaN(thr[k])) { const app = appAt(k); thr[k] = app - refrAt(app); }
 				return thr[k];
 			};
-			// every point is at or above the sea horizon over the lowest floor (seaAlt), so its threshold is at or above
+			// every point is at or above the sea horizon over lowFloor (lowSea), so its threshold is at or above
 			// that horizon's (the true altitude climbs with the apparent one)
 			lowerBound = NaN;
 			// a true altitude no threshold of a point seen at or above apparent altitude `app` is below, from one ray
 			// rather than the table: the same climb, less THRESHOLD_SLACK_DEG for the table's interpolation
 			thrFloor = app => {
-				// -Infinity: the lowest threshold, the sea horizon's. Below the sea horizon the ray meets the surface (NaN)
-				const a = app === -Infinity ? seaAlt : app, r = scale * atm.refraction(ho, a === seaAlt && (ho > floorM || near) ? a + 1e-7 : a, R, floorM, near);
+				// -Infinity: the lowest threshold, the sea horizon's over lowFloor. Below that horizon the ray meets the
+				// surface (NaN); between it and floorM's (seaAlt) thresholds come from lowFloor, as refrAt's do
+				const a = app === -Infinity ? lowSea : app;
+				const r = scale * (a < seaAlt ? atm.refraction(ho, a === lowSea ? a + 1e-7 : a, R, lowFloor)
+					: atm.refraction(ho, a === seaAlt && (ho > floorM || near) ? a + 1e-7 : a, R, floorM, near));
 				return Number.isFinite(r) ? a - r - THRESHOLD_SLACK_DEG : -Infinity;
 			};
 		}
@@ -2470,7 +2483,7 @@ export default class ROYSPACalculator extends SPACalculator {
 			azimuthDeg, appAt, thrAt, thrFloor,
 			// read by every sunrise traced with these thresholds; built on first read, since its refraction builds
 			// the table's lowest (and costliest) degree, which a point ruled out by thrFloor never needs
-			get lowerBound() { if (lazyLower && Number.isNaN(lowerBound)) lowerBound = seaAlt - refrAt(seaAlt); return lowerBound; },
+			get lowerBound() { if (lazyLower && Number.isNaN(lowerBound)) lowerBound = lowSea - refrAt(lowSea); return lowerBound; },
 			get apparentDeg() { return azimuthDeg.map((_, k) => appAt(k)); },
 			get thresholdDeg() { return azimuthDeg.map((_, k) => thrAt(k)); },
 		};
