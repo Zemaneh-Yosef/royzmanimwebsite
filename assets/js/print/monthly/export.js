@@ -13,7 +13,7 @@ import { zemanimOptions, zemanimConfigFrom, elevationInUse } from "../../core/zm
 import { loadPrintRefraction, fillVisibleSunriseTable } from "../refraction.js";
 
 import { drawPrintMap } from "../../ui/map.js";
-import { spawnWorker } from "../../misc/worker.js";
+import { horizonBytes, spawnWorker, workersWithin } from "../../misc/worker.js";
 import { isInIsrael } from "../../misc/israel.js";
 import { detectJit } from "../../misc/detect-jit.js";
 import { nextFrame, earliestYear } from "../../misc/util.js";
@@ -358,6 +358,9 @@ const monthResults = new Array(arrayOfFuncParams.length);
 /** Shabbat-only: the months' days and footer items, in print order. @type {import('./worker.js').PackedMonth[]} */
 const packedResults = new Array(arrayOfFuncParams.length);
 
+// each worker holds a copy of the horizon: fewer of them for a large one, or the page can run out of memory
+pool.splice(workersWithin(horizonBytes([refractionInit.horizon]))).forEach(worker => worker.terminate());
+
 const monthsStarted = performance.now();
 progress.set(`Calculating months: 0 / ${arrayOfFuncParams.length}`);
 
@@ -410,7 +413,7 @@ try {
 				const seconds = (performance.now() - monthsStarted) / 1000;
 				progress.set(`Calculating months: ${completed} / ${arrayOfFuncParams.length}`);
 				if (completed === arrayOfFuncParams.length) {
-					console.info(`Full print: ${arrayOfFuncParams.length} months in ${seconds.toFixed(1)} s on ${poolSize} worker(s)`);
+					console.info(`Full print: ${arrayOfFuncParams.length} months in ${seconds.toFixed(1)} s on ${pool.length} worker(s)`);
 					resolve();
 				}
 				dispatch();
