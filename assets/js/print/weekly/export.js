@@ -28,7 +28,7 @@ import { drawPrintMap } from "../../ui/map.js";
 
 import { fetchLightPollution } from "../../astro/light-pollution-client.js";
 import MoonRender from "./moon-render.js";
-import { spawnWorker } from "../../misc/worker.js";
+import { HORIZON_COPIES_BUDGET, horizonBytes, spawnWorker, workersWithin } from "../../misc/worker.js";
 import { isInIsrael } from "../../misc/israel.js";
 import { detectJit } from "../../misc/detect-jit.js";
 import { printConfig, printCalendar } from "./config.js";
@@ -354,7 +354,12 @@ elevationLabels.forEach(fill => fill());
 const refraction = centreRefraction.refraction;
 
 // The moon workers take the same message as the weekly ones
-mRender.start(centreRefraction.init);
+// Each worker holds a copy of the horizons it needs: fewer workers for large ones, or the page can run out of memory.
+// The moon workers take up to half of the budget, the weekly ones what is left (more as moon workers finish)
+const moonHorizonBytes = horizonBytes([centreRefraction.init.horizon]);
+const weekHorizonBytes = horizonBytes(locationRefractions.map(r => r.init.horizon));
+mRender.start(centreRefraction.init, workersWithin(moonHorizonBytes, HORIZON_COPIES_BUDGET / 2));
+const maxWeekWorkers = () => workersWithin(weekHorizonBytes, HORIZON_COPIES_BUDGET - mRender.running * moonHorizonBytes);
 
 const yearsForDisplay = [dateForCal.year];
 if (continueToNext) {
@@ -554,6 +559,9 @@ const refractionMessages = locationRefractions.map(({ init }, index) => {
 	return { ...rest, index, tableJson: JSON.stringify(table) };
 });
 
+pool.splice(maxWeekWorkers()).forEach(worker => worker.terminate());
+const startedWorkers = pool.length;
+
 const weeksStarted = performance.now();
 progress.set(`Calculating weeks: 0 / ${arrayOfFuncParams.length}`);
 
@@ -618,7 +626,7 @@ await new Promise((resolve, reject) => {
 			if (completed === arrayOfFuncParams.length) {
 				mRender.onWorkerExit = null;
 				console.info(`Weekly pages: ${arrayOfFuncParams.length} weeks for ${weekInit.locations.length} location(s) in ${seconds.toFixed(1)} s`
-					+ ` on ${poolSize} worker(s)` + (addedWorkers ? ` (+${addedWorkers} on cores the moon pages no longer needed)` : ""));
+					+ ` on ${startedWorkers} worker(s)` + (addedWorkers ? ` (+${addedWorkers} on cores the moon pages no longer needed)` : ""));
 				resolve();
 			}
 			dispatch();
@@ -635,7 +643,7 @@ await new Promise((resolve, reject) => {
 	// Cores the moon workers have freed (all of them if there are no moon pages) go to the weeks, while
 	// enough weeks are left to be worth a new worker's start-up
 	const grow = () => {
-		while (!failed && liveWorkers + mRender.running < workerBudget
+		while (!failed && liveWorkers + mRender.running < workerBudget && liveWorkers < maxWeekWorkers()
 			&& arrayOfFuncParams.length - nextTask >= MIN_WEEKS_FOR_NEW_WORKER) {
 			const worker = spawnWorker(WORKER_URL);
 			pool.push(worker);

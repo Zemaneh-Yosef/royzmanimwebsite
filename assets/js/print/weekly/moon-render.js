@@ -123,11 +123,12 @@ export default class MoonRender {
 
     /**
      * Spawns the workers. Call once, after the refraction data is loaded.
+     * @param {number} [maxWorkers] start no more workers than this (each holds a copy of the horizon)
      * @param {RefractionInit | null} [refractionInit] the message the weekly workers get; without it the
      *   moon workers use standard air
      */
-    start(refractionInit = null) {
-        this.spawnMoonWorkers(this.months, this.glArgs, this.israel, refractionInit);
+    start(refractionInit = null, maxWorkers = Infinity) {
+        this.spawnMoonWorkers(this.months, this.glArgs, this.israel, refractionInit, maxWorkers);
     }
 
     /**
@@ -135,8 +136,9 @@ export default class MoonRender {
      * @param {[string, number, number, number, string]} glArgs
      * @param {boolean} israel
      * @param {RefractionInit | null} refractionInit
+     * @param {number} maxWorkers
      */
-    spawnMoonWorkers(months, glArgs, israel, refractionInit) {
+    spawnMoonWorkers(months, glArgs, israel, refractionInit, maxWorkers) {
         const anchor = document.querySelector('[data-monthPrefix^="7"]');
         if (!anchor || !months.length) {
             this.resolveMonthPages();
@@ -159,7 +161,7 @@ export default class MoonRender {
         /** Early-range results, kept in month order (null = not received / failed). @type {(MonthResult | null)[]} */
         const earlyResults = months.map(() => null);
 
-        const poolSize = Math.min(months.length, Math.min(4, navigator.hardwareConcurrency || 2));
+        const poolSize = Math.min(months.length, Math.min(4, navigator.hardwareConcurrency || 2), maxWorkers);
         let remainingWorkers = poolSize;
         this.running = poolSize;
         const started = performance.now();

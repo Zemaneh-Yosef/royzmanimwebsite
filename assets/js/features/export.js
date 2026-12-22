@@ -5,7 +5,7 @@ import WebsiteCalendar from "../core/WebsiteCalendar.js";
 import TekufahCalculator from "../core/tekufot.js";
 import { snapshotProvider, atmosphereSourceOf } from "../core/refraction-snapshot.js";
 import { loadRefraction, printNeedsTypicalAir, lastForecastDay } from "../astro/refraction-data.js";
-import { createPool } from "../misc/worker.js";
+import { createPool, horizonBytes, workersWithin } from "../misc/worker.js";
 import { attachDatePicker } from "../misc/date-picker.js";
 import { KINDS, AIRS, LANGS, icon, tri } from "../ui/solar-icons.js";
 import { horizonHasBase } from "../core/zmanimSettings.js";
@@ -693,7 +693,8 @@ export default class exportFriendly {
 		// One JSON string is copied by postMessage; the table's object graph would be walked once per worker.
 		// The snapshot is plain JSON (refraction-snapshot.js), so nothing is lost.
 		const { table, normals } = refraction;
-		return pool.run([{ type: "refraction", tableJson: JSON.stringify(table), normals }, { type: "init", params }], chunks, onProgress);
+		return pool.run([{ type: "refraction", tableJson: JSON.stringify(table), normals }, { type: "init", params }], chunks, onProgress,
+			workersWithin(horizonBytes([params[1].horizon])));
 	}
 
 	/** @param {unknown} error */

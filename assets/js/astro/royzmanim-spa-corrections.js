@@ -2307,7 +2307,9 @@ export default class ROYSPACalculator extends SPACalculator {
 
 		let byProfile = this._thresholdCache.get(profile);
 		if (!byProfile) {
-			byProfile = new Cache(64);
+			// a few days are enough (the limb options and nearby zmanim of one day): each keeps arrays as long as the profile,
+			// for every vantage point, some 20 MB a day for a large area (130 points), so 64 days took over 1 GB a worker
+			byProfile = new Cache(4);
 			this._thresholdCache.set(profile, byProfile);
 		}
 		return byProfile.get([atm.key, scale, ho, floorM, base, nearM, R, this._terrainRays, this._terrainImages, this._earlySunImages].join('|'),

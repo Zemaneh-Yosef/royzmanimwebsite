@@ -27,6 +27,35 @@ export function spawnWorker(url) {
 }
 
 /**
+ * What the copies of the horizons held by one print's or export's workers may take together, bytes (about): 64 MB per GB
+ * of the device's memory, at most 1 GB (512 MB where the browser doesn't tell). Tracing them takes the workers several
+ * times that: a weekly print of Borough Park (161 MB a copy) took 5.3 GB on 6 workers, and on 22 crashed the tab at 8.5 GB.
+ */
+export const HORIZON_COPIES_BUDGET = Math.min(16, /** @type {any} */ (globalThis.navigator)?.deviceMemory || 8) * 2 ** 26;
+/** A copy's size per horizon entry and candidate pair, measured in V8 (a 58-point area: 353,000 of them, about 60 MB) */
+const BYTES_PER_HORIZON_ITEM = 180;
+
+/**
+ * About how much memory one worker's copy of these horizons takes (postMessage copies them whole to each worker).
+ * @param {(Record<string, any> | null | undefined)[]} horizons
+ */
+export function horizonBytes(horizons) {
+	let items = 0;
+	for (const horizon of horizons)
+		for (const point of horizon?.points ?? [])
+			for (const entries of [point.sunrise, point.sunset])
+				for (const e of entries ?? [])
+					items += 1 + (e.alternates?.length ?? 0) + (e.baseCandidates?.length ?? 0);
+	return items * BYTES_PER_HORIZON_ITEM;
+}
+
+/**
+ * How many workers may each hold `bytes` within the budget: always at least one, no limit for nothing to hold.
+ * @param {number} bytes @param {number} [budget]
+ */
+export const workersWithin = (bytes, budget = HORIZON_COPIES_BUDGET) => bytes > 0 ? Math.max(1, Math.floor(budget / bytes)) : Infinity;
+
+/**
  * A pool of module workers sharing one task queue (the pattern of the monthly print, see
  * print/monthly/export.js). Create it as soon as the task count is known so the workers' module loading
  * overlaps whatever the page still has to fetch, then call run() once the data is ready.
@@ -57,9 +86,11 @@ export function createPool(url, taskCount) {
 		 * @param {any[]} init messages every worker needs before its first task
 		 * @param {any[]} tasks one message each
 		 * @param {(completed: number, total: number) => void} [onProgress] called with (0, total) when the run starts, then after each answered task
+		 * @param {number} [maxWorkers] use no more of the workers than this (see workersWithin)
 		 * @returns {Promise<any[]>} the answers, in task order
 		 */
-		run(init, tasks, onProgress) {
+		run(init, tasks, onProgress, maxWorkers = Infinity) {
+			workers.splice(maxWorkers).forEach(worker => worker.terminate());
 			return new Promise((resolve, reject) => {
 				/** @type {any[]} */
 				const results = new Array(tasks.length);
