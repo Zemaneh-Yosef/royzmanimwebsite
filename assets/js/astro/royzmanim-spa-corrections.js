@@ -189,6 +189,10 @@ const THRESHOLD_LEVEL_DEG = 0.02;
 const GAP_HALVINGS = 5;
 /** How far (deg) above the Sun's edge every ray is to lead for a ridge to surely hide it (clearFrom): the table is to 1e-4 */
 const LEAST_SLACK_DEG = 0.001;
+/** How many rays sureFrom may take for a spot (a choice: its ridges cost some 40 such rays), and how far (deg) above one that shows nothing it tries next */
+const SURE_RAYS = 16, SURE_STEP_DEG = 0.02;
+/** For how many ridges not yet traced sureFrom may take one ray (measured: fewer slows small vantage sets, more gains less in an inversion) */
+const RIDGES_PER_SURE_RAY = 2;
 /** How closely a visible sunrise / sunset is searched for, s */
 const SEARCH_TOLERANCE_S = 1e-3;
 /**
@@ -595,43 +599,6 @@ export function terrestrialRefraction(atm, h1, h2, pathM) {
 }
 
 /**
- * Height (m above sea level) at ground distance distM of the ray leaving an observer at height ho with
- * apparent altitude aDeg, traced through a refractivity field (RK4 in polar coordinates, as the path medium's
- * solar rays). -Infinity if the ray comes down below the floor (sea level, or a basin floor) before it.
- * @param {(z: number, d: number, out: Float64Array) => void} field writes N (= n - 1), dN/dz and dN/dd at
- *   height z and ground distance d into out[0..2]
- * @param {number} ho @param {number} aDeg @param {number} R @param {number} distM @param {number} [floorM]
- * @param {NearFloor | null} [near] the surface near the eye, where it differs (see NearFloor)
- */
-function rayHeightAt(field, ho, aDeg, R, distM, floorM = 0, near = null) {
-	const F = new Float64Array(3), D = new Float64Array(3);
-	const deriv = (/** @type {number} */ r, /** @type {number} */ th, /** @type {number} */ b) => {
-		field(r - R, R * th, F);
-		const cb = Math.cos(b), sb = Math.sin(b);
-		D[0] = sb; D[1] = cb / r; D[2] = cb / r + (F[1] * cb - (R / r) * F[2] * sb) / (1 + F[0]);
-	};
-	const floor = floorM, thEnd = distM / R;
-	// ~250 m steps: the field's columns are tabulated every 2 m in height, so a short path still gets 16
-	const n = Math.max(16, Math.ceil(distM / 250));
-	const s = distM / Math.cos(aDeg * DEG) / n;
-	let r = R + ho, th = 0, b = aDeg * DEG;
-	for (let i = 0; i < 4 * n; i++) {
-		const r0 = r, th0 = th;
-		deriv(r, th, b); const r1 = D[0], t1 = D[1], b1 = D[2];
-		deriv(r + s / 2 * r1, th + s / 2 * t1, b + s / 2 * b1); const r2 = D[0], t2 = D[1], b2 = D[2];
-		deriv(r + s / 2 * r2, th + s / 2 * t2, b + s / 2 * b2); const r3 = D[0], t3 = D[1], b3 = D[2];
-		deriv(r + s * r3, th + s * t3, b + s * b3);
-		r += s / 6 * (r1 + 2 * r2 + 2 * r3 + D[0]);
-		th += s / 6 * (t1 + 2 * t2 + 2 * t3 + D[1]);
-		b += s / 6 * (b1 + 2 * b2 + 2 * b3 + D[2]);
-		// the last step overshoots the target's distance: linear in th within a step (mm over 250 m)
-		if (th >= thEnd) return r0 + (r - r0) * (thEnd - th0) / (th - th0) - R;
-		if (r - R < (near && R * th < near.m ? near.floorM : floor)) return -Infinity;
-	}
-	return -Infinity;
-}
-
-/**
  * Apparent elevation (degrees) of a terrain point at ground distance distM and height targetM: the ray from
  * the observer that reaches it, traced through the air (rayHeightAt) rather than bent by one curvature
  * (terrestrialRefraction, which takes dn/dh at the endpoints' mean height and so misses inversions the ray
@@ -845,8 +812,10 @@ export function geometricElevation(observerM, targetM, distM, R) {
  *             seaHorizon: (ho:number, R:number, floorM?:number, near?:NearFloor|null)=>number,
  *             heightAt?: (ho:number, aDeg:number, R:number, distM:number, floorM?:number, near?:NearFloor|null)=>number,
  *             maxCurvature?: (zLo:number, zHi:number)=>number,
+ *             sharpest?: ()=>number,
  *             minCurvature?: (zLo:number, zHi:number, steepest:number)=>number,
  *             thresholdDip?: (zLo:number, ho:number, R:number)=>number,
+ *             fallBelow?: (zLo:number, ho:number, R:number, scale:number)=>((a:number, b:number)=>number)|null,
  *             trapLimit?: (ho:number, aDeg:number, R:number)=>number|null }} Medium
  *   heightAt: the height at ground distance distM of the ray leaving ho at apparent altitude aDeg (rayHeightAt);
  *   path media only (see terrainElevation)
@@ -925,12 +894,18 @@ function buildColumn(prof, surfaceLayer, humidity = false, latitudeDeg = NaN) {
 	const bottom = pts[0];
 	const below = createAtmosphere(bottom.T - 273.15, Math.exp(bottom.lp), bottom.z, eOf(bottom), latitudeDeg);
 	const zs = pts.map(q => q.z);
+	/** the layer the last height was in */
+	let layer = 0;
 	/** N = n - 1 and dN/dz at height z (exact for this column model) @param {number} z @returns {[number, number]} */
 	const exact = z => {
 		if (z >= top.z) return above.both(z);
 		if (z <= bottom.z) return below.both(z);
-		let lo = 0, hi = zs.length - 1;
-		while (hi - lo > 1) { const m = (lo + hi) >> 1; if (zs[m] <= z) lo = m; else hi = m; }
+		let lo = layer, hi = lo + 1;
+		if (!(zs[lo] <= z && z < zs[hi])) {
+			lo = 0; hi = zs.length - 1;
+			while (hi - lo > 1) { const m = (lo + hi) >> 1; if (zs[m] <= z) lo = m; else hi = m; }
+			layer = lo;
+		}
 		const a = pts[lo], b = pts[hi], dz = b.z - a.z, f = (z - a.z) / dz;
 		const dT = (b.T - a.T) / dz, dlp = (b.lp - a.lp) / dz;
 		const T = a.T + dT * f * dz, P = Math.exp(a.lp + dlp * f * dz);
@@ -1022,6 +997,29 @@ function columnInto(t, z, out, o) {
 	out[o + 1] = a[k + 1] + (b[kb + 1] - a[k + 1]) * f;
 }
 
+/**
+ * columnInto of two columns at the same height, to out[0..1] and out[2..3]: the place in the table is worked out once.
+ * @param {ColumnTable} t @param {ColumnTable} u @param {number} z @param {Float64Array} out
+ */
+function columnsInto(t, u, z, out) {
+	if (z >= COL_ZEXACT) {
+		const x = z < COL_Z1 ? z / COL_D1 : COL_N1 + (z - COL_Z1) / COL_D2;
+		const i = Math.floor(x);
+		if (i < COL_N1 + COL_N2 + 1 && t.filled[i] === 1 && u.filled[i] === 1 && (t.filled[i + 1] & u.filled[i + 1] & 1)) {
+			const f = x - i, k = (i & (COL_PAGE - 1)) << 1, p = i >> COL_PAGE_BITS;
+			const a = /** @type {Float64Array} */ (t.pages[p]), c = /** @type {Float64Array} */ (u.pages[p]);
+			let b = a, d = c, kb = k + 2;
+			if (kb === 2 * COL_PAGE) { b = /** @type {Float64Array} */ (t.pages[p + 1]); d = /** @type {Float64Array} */ (u.pages[p + 1]); kb = 0; }
+			out[0] = a[k] + (b[kb] - a[k]) * f;
+			out[1] = a[k + 1] + (b[kb + 1] - a[k + 1]) * f;
+			out[2] = c[k] + (d[kb] - c[k]) * f;
+			out[3] = c[k + 1] + (d[kb + 1] - c[k + 1]) * f;
+			return;
+		}
+	}
+	columnInto(t, z, out, 0); columnInto(u, z, out, 2);
+}
+
 /** small string hash for cache keys @param {string} s */
 function hashString(s) {
 	let h = 5381;
@@ -1077,6 +1075,8 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 	const F = new Float64Array(3);
 	/** the two neighbouring columns' N, dN/dz */
 	const ab = new Float64Array(4);
+	/** the two columns the last point was between (the next is mostly between the same) */
+	let between = 0;
 	/**
 	 * N, dN/dz, dN/dd at height z and ground distance d, written to F (it runs four times per RK4 step, so
 	 * it allocates nothing)
@@ -1086,10 +1086,10 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 		if (tabs.length === 1 || d <= ds[0]) { columnInto(tabs[0], z, F, 0); F[2] = 0; return; }
 		const last = ds.length - 1;
 		if (d >= ds[last]) { columnInto(tabs[last], z, F, 0); F[2] = 0; return; }
-		let j = 0;
-		while (ds[j + 1] < d) j++;
+		let j = between;
+		if (!(ds[j] < d && d <= ds[j + 1])) { j = 0; while (ds[j + 1] < d) j++; between = j; }
 		const w = (d - ds[j]) / (ds[j + 1] - ds[j]);
-		columnInto(tabs[j], z, ab, 0); columnInto(tabs[j + 1], z, ab, 2);
+		columnsInto(tabs[j], tabs[j + 1], z, ab);
 		F[0] = ab[0] + (ab[2] - ab[0]) * w;
 		F[1] = ab[1] + (ab[3] - ab[1]) * w;
 		F[2] = (ab[2] - ab[0]) / (ds[j + 1] - ds[j]);
@@ -1190,6 +1190,35 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 	 */
 	const trace = (ho, aDeg, R, floorM = 0, near = null) => run(ho, aDeg, R, floorM, false, near);
 
+	/**
+	 * Height (m above sea level) at ground distance distM of the ray leaving an observer at height ho with
+	 * apparent altitude aDeg, traced through the columns (RK4 in polar coordinates, as the path medium's
+	 * solar rays). -Infinity if the ray comes down below the floor (sea level, or a basin floor) before it.
+	 * @param {number} ho @param {number} aDeg @param {number} R @param {number} distM @param {number} [floorM]
+	 * @param {NearFloor | null} [near] the surface near the eye, where it differs (see NearFloor)
+	 */
+	const rayHeightAt = (ho, aDeg, R, distM, floorM = 0, near = null) => {
+		const floor = floorM, thEnd = distM / R;
+		// ~250 m steps: the field's columns are tabulated every 2 m in height, so a short path still gets 16
+		const n = Math.max(16, Math.ceil(distM / 250));
+		const s = distM / Math.cos(aDeg * DEG) / n;
+		let r = R + ho, th = 0, b = aDeg * DEG;
+		for (let i = 0; i < 4 * n; i++) {
+			const r0 = r, th0 = th;
+			deriv(R, r, th, b); const r1 = D[0], t1 = D[1], b1 = D[2];
+			deriv(R, r + s / 2 * r1, th + s / 2 * t1, b + s / 2 * b1); const r2 = D[0], t2 = D[1], b2 = D[2];
+			deriv(R, r + s / 2 * r2, th + s / 2 * t2, b + s / 2 * b2); const r3 = D[0], t3 = D[1], b3 = D[2];
+			deriv(R, r + s * r3, th + s * t3, b + s * b3);
+			r += s / 6 * (r1 + 2 * r2 + 2 * r3 + D[0]);
+			th += s / 6 * (t1 + 2 * t2 + 2 * t3 + D[1]);
+			b += s / 6 * (b1 + 2 * b2 + 2 * b3 + D[2]);
+			// the last step overshoots the target's distance: linear in th within a step (mm over 250 m)
+			if (th >= thEnd) return r0 + (r - r0) * (thEnd - th0) / (th - th0) - R;
+			if (r - R < (near && R * th < near.m ? near.floorM : floor)) return -Infinity;
+		}
+		return -Infinity;
+	};
+
 	// without the surface layer the sea is a smooth surface at sea level: no wave crests, no mirage
 	const water = sorted.map(p => surfaceLayer && !!p.water);
 	const anyWater = water.some(w => w);
@@ -1236,15 +1265,15 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 	const curvatures = new Map();
 	/** thresholdDip's K by radius: each column's, every COL_D1 from LOWEST_LAND_M to COL_Z1, and in the thin layers @type {Map<number, { zs: number[], Ks: Float64Array[] }>} */
 	const bendings = new Map();
+	/** sharpest()'s answer */
+	let sharpest = NaN;
 	return {
 		key: (key ?? 'path|' + hashString(JSON.stringify(sorted))) + (surfaceLayer ? '|sl' : '') + (moist ? '|h' : '')
 			+ (Number.isFinite(latitudeDeg) ? '|lat' + latitudeDeg.toFixed(2) : ''),
 		nm1: z => nearCol(z)[0],
 		dndh: z => nearCol(z)[1],
 		refraction: trace,
-		heightAt: (ho, aDeg, R, distM, floorM = 0, near = null) => rayHeightAt((z, d, out) => {
-			fieldAt(z, d); out[0] = F[0]; out[1] = F[1]; out[2] = F[2];
-		}, ho, aDeg, R, distM, floorM, near),
+		heightAt: rayHeightAt,
 		// the sharpest bending of a level ray (-dN/dz / (1 + N), per metre) anywhere in [zLo, zHi], every 2 m,
 		// in every column: rays curve more than the Earth (and a ridge can show more than one image) only where
 		// it exceeds 1 / R
@@ -1257,6 +1286,19 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 				for (const z of thin) if (z >= Math.max(0, zLo) && z <= zHi) at(z);
 			}
 			return best;
+		},
+		// maxCurvature over all the land's heights up to COL_Z1, looked for once
+		sharpest() {
+			if (Number.isNaN(sharpest)) {
+				const v = new Float64Array(2);
+				sharpest = -Infinity;
+				for (const t of tabs) {
+					const at = (/** @type {number} */ z) => { columnInto(t, z, v, 0); sharpest = Math.max(sharpest, -v[1] / (1 + v[0])); };
+					for (let z = LOWEST_LAND_M; z <= COL_Z1; z += COL_D1) at(z);
+					for (const z of thin) if (z > LOWEST_LAND_M && z < COL_Z1) at(z);
+				}
+			}
+			return sharpest;
 		},
 		// the least a ray between those heights bends towards the Earth (per metre), negative where it can bend away
 		// (air cooling faster than about 34 K/km). Between two columns the field is their linear mix, so the extremes
@@ -1330,6 +1372,51 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 				most = Math.max(most, 2 * rises < q ? 2 * rises * rises / q : 2 * rises - q / 2);
 			}
 			return most;
+		},
+		// How far the true altitude can fall as a ray from ho is raised, height by height (see thresholdDip). A rise dK of K at a height
+		// that a ray grazes at angle g below the level adds 2 dK (sqrt(a^2 - g^2) - sqrt(a'^2 - g^2)) (0 for a square below 0) to the
+		// refraction of one raised from a to a'. Where several columns apply the largest rise of any, at whichever of their g adds most.
+		// rate: what else it can lose per degree raised (the air above the eye), beyond the degree itself. Null: not bounded.
+		fallBelow(zLo, ho, R, scale) {
+			this.thresholdDip(zLo, ho, R);
+			const { zs, Ks } = /** @type {{ zs: number[], Ks: Float64Array[] }} */ (bendings.get(R));
+			let from = 0, eye = 0;
+			while (from + 1 < zs.length && zs[from + 1] <= zLo) from++;
+			eye = from;
+			while (eye + 1 < zs.length && zs[eye + 1] <= ho) eye++;
+			let above = 0, least = Infinity;
+			for (const K of Ks) {
+				for (let i = from; i <= eye; i++) if (K[i] < least) least = K[i];
+				for (let i = eye; i < K.length; i++) if (K[i] > above) above = K[i];
+			}
+			const rate = scale * (above - 2 * least) - 1;
+			if (!Number.isFinite(rate)) return null;
+			const v = new Float64Array(2), m0 = tabs.map(t => { columnInto(t, ho, v, 0); return (1 + v[0]) * (R + ho); });
+			/** each rise: 2 dK, and the squares (deg^2) of the least and greatest g */
+			const dK = [], g0 = [], g1 = [];
+			// (up to the step the eye is in)
+			for (let i = from + 1; i <= Math.min(eye + 1, zs.length - 1); i++) {
+				let d = 0, lo = Infinity, hi = 0;
+				for (const K of Ks) d = Math.max(d, K[i] - K[i - 1]);
+				if (!(d > 0)) continue;
+				if (d === Infinity) return null;
+				// (the rise is somewhere between the two heights)
+				for (let c = 0; c < tabs.length; c++) for (const z of [zs[i - 1], zs[i]]) {
+					columnInto(tabs[c], z, v, 0);
+					const g = 2 * Math.max(0, 1 - (1 + v[0]) * (R + z) / m0[c]) / (DEG * DEG);
+					lo = Math.min(lo, g); hi = Math.max(hi, g);
+				}
+				dK.push(2 * scale * d); g0.push(lo); g1.push(hi);
+			}
+			return (a, b) => {
+				const A = a * a, B = b * b;
+				let sum = Math.max(0, rate) * (b - a);
+				for (let i = 0; i < dK.length; i++) {
+					const g = Math.min(Math.max(B, g0[i]), g1[i]);
+					if (g < A) sum += dK[i] * (Math.sqrt(A - g) - (g < B ? Math.sqrt(B - g) : 0));
+				}
+				return sum;
+			};
 		},
 		trapLimit(ho, aDeg, R) {
 			const g = invariantGrid(R);
@@ -1775,7 +1862,7 @@ class RefractionLadder {
  * surely hides a Sun whose edge is at true altitude t (no ray aimed there or higher leads below t), looked into for
  * altitudes from `from` up; false where it can't be told.
  * @typedef {{ azimuthDeg: number[], appAt: (k: number) => number, leastApp: (k: number) => number, thrAt: (k: number) => number, lowerBound: number,
- *   thrFloor: ((app: number) => number) | null, dipDeg: number, climbDeg: number, clearFrom: (t: number, from: number) => (app: number) => boolean,
+ *   traced: (k: number) => boolean, sureFrom: (from: number, top: number, until: number, most: number) => number, thrFloor: ((app: number) => number) | null, dipDeg: number, climbDeg: number, clearFrom: (t: number, from: number) => (app: number) => boolean,
  *   readonly apparentDeg: number[], readonly thresholdDeg: number[] }} HorizonThresholds
  */
 
@@ -2394,7 +2481,8 @@ export default class ROYSPACalculator extends SPACalculator {
 	 * elevation through single rays (thrFloor), taken at THRESHOLD_LEVEL_DEG steps below it, so the point's
 	 * refraction table need not be built: thresholds climb with the apparent elevation, but for the dipDeg they can
 	 * fall by below level in an inversion. Where that doesn't settle it, the points' own thresholds do (the ones its time would
-	 * be found with). With the inversion rule a
+	 * be found with): of those not seen high enough for a few rays to answer for them (sureFrom), which in an inversion, where dipDeg
+	 * is large, is most of what there is to trace. With the inversion rule a
 	 * sunrise can come up to INVERSION_SECONDS sooner (on long nights), so the test starts that much later. False whenever this cannot be
 	 * shown (setEarlySunImages; a ray that does not get through).
 	 * @param {Temporal.PlainDate} date @param {GeoLocation} geo the point's @param {HorizonPoint[]} profile
@@ -2442,9 +2530,9 @@ export default class ROYSPACalculator extends SPACalculator {
 		/** @param {number} app */
 		const floorAt = app => {
 			const q = Math.floor(app / THRESHOLD_LEVEL_DEG);
-			// from climbDeg up the true altitude only climbs with the apparent one, whatever the inversion
+			// from climbDeg up the true altitude only climbs with the apparent one, whatever the inversion; below it that is for sureFrom
 			const dip = q * THRESHOLD_LEVEL_DEG >= th.climbDeg ? 0 : th.dipDeg;
-			if (dip === Infinity) return -Infinity;
+			if (dip === Infinity || dip > 0 && th.climbDeg === 0) return -Infinity;
 			let v = levels.get(q);
 			// below the sea horizon a ray meets the surface: there the sea horizon's threshold, the lowest
 			if (v === undefined) { v = thrFloor(q * THRESHOLD_LEVEL_DEG); if (!Number.isFinite(v)) v = floor0 - th.dipDeg + dip; levels.set(q, v); }
@@ -2459,8 +2547,14 @@ export default class ROYSPACalculator extends SPACalculator {
 			const pad = sd / Math.max(Math.cos(Math.max(Math.abs(alt), Math.abs(altHi)) * DEG), 1e-6);
 			const a = Math.min(azLo, azHi) - pad, b = Math.max(azLo, azHi) + pad;
 			// the points' geometry first, which is enough for most and traces nothing; then their rays; then their thresholds
-			if (!(altHi + sd < floorAt(appMinIn(a, b, th.leastApp))) && !(altHi + sd < floorAt(appMinIn(a, b, th.appAt)))
-				&& !(altHi + sd < appMinIn(a, b, th.thrAt))) return false;
+			const top = altHi + sd, least = appMinIn(a, b, th.leastApp);
+			if (!(top < floorAt(least))) {
+				let left = 0;
+				const highest = -appMinIn(a, b, j => { if (!th.traced(j)) left++; return -th.leastApp(j); });
+				const from = th.sureFrom(least, top, highest, left / RIDGES_PER_SURE_RAY);
+				if (!(from <= least) && !(top < floorAt(appMinIn(a, b, j => th.leastApp(j) >= from ? Infinity : th.appAt(j))))
+					&& !(top < appMinIn(a, b, j => th.leastApp(j) >= from || th.appAt(j) >= from ? Infinity : th.thrAt(j)))) return false;
+			}
 			altHi = alt; azHi = azLo;
 		}
 		return altHi + sd < lowest;
@@ -2845,7 +2939,16 @@ export default class ROYSPACalculator extends SPACalculator {
 			return Math.max(0, -leastCurvature(atm, Math.min(base, floorM), top + far * far / (8 * R), Math.min(1, steepest)));
 		};
 		/** @param {number} heightM @param {number} dm */
-		const lowestSeen = (heightM, dm) => geometricElevation(ho, heightM, dm, R) - (bend * dm / 2 + RAY_MISS_M / dm) / DEG;
+		const lowestSeen = (heightM, dm) => {
+			const geo = geometricElevation(ho, heightM, dm, R);
+			if (bend > 0 || !atm.sharpest) return geo - (bend * dm / 2 + RAY_MISS_M / dm) / DEG;
+			// Air that bends every ray on the way towards the Earth by at least c lifts the ridge by c L / 2. On the way: no farther under
+			// the straight line than the Earth's curve takes it, nor over it than the sharpest bending does, and no steeper
+			const over = Math.max(0, atm.sharpest() - 1 / R), steep = Math.abs(heightM - ho) / dm + Math.max(1 / R, over) * dm;
+			if (steep >= 1) return geo - RAY_MISS_M / dm / DEG;
+			const c = leastCurvature(atm, Math.min(ho, heightM) - dm * dm / (8 * R), Math.max(ho, heightM) + over * dm * dm / 8, steep);
+			return geo + (Math.max(0, c) * (1 - steep * steep) * dm / 2 - RAY_MISS_M / dm) / DEG;
+		};
 		/** an apparent elevation the k-th point by azimuth is not below, without tracing it @param {number} k */
 		const leastApp = k => {
 			const p = profile[order[k]];
@@ -2955,8 +3058,50 @@ export default class ROYSPACalculator extends SPACalculator {
 			const known = !Number.isNaN(seaBound()), sea = known ? seaBound() : lowSea();
 			return atm.thresholdDip && sea < 0 ? -sea * atm.thresholdDip(known ? deepFloor : lowFloor, ho, R) : 0;
 		});
+		/** how far the true altitude can fall between two apparent ones, below level (Medium.fallBelow) */
+		const fall = once(() => atm.fallBelow && thrFloor ? atm.fallBelow(Number.isNaN(seaBound()) ? lowFloor : deepFloor, ho, R, scale) : null);
+		/** the rays traced for sureFrom: apparent altitude, and what thrFloor gives for it, by altitude @type {[number, number][]} */
+		const sure = [];
+		let raysLeft = SURE_RAYS;
+		/**
+		 * The least apparent altitude found, at or above from, such that every ridge seen at it or higher surely has a threshold above
+		 * top (Infinity: none found), from a few rays and no ridge's. From level up the true altitude only climbs with the
+		 * apparent one; below it, it can fall by fallBelow, so a ray that leads well above top answers for those up to some
+		 * way above it, where the next is traced.
+		 * @param {number} from @param {number} top @param {number} until no ridge is seen higher @param {number} most new rays
+		 */
+		const sureFrom = (from, top, until, most) => {
+			let step = SURE_STEP_DEG;
+			// (where a duct above the eye turns rays aimed above level back down, the ridges are traced)
+			const f = climbDeg() > 0 ? null : fall();
+			if (!f || !thrFloor || !Number.isFinite(from)) return Infinity;
+			let start = from, a = from;
+			for (;;) {
+				// the highest ray at or below a that is known
+				let i = sure.length - 1;
+				while (i >= 0 && sure[i][0] > a) i--;
+				/** how far up a ray answers for (a itself: not even for a) @param {[number, number]} ray */
+				const reach = ([b, t]) => {
+					const spare = t - top;
+					if (!(spare > 0)) return -Infinity;
+					if (b >= 0 || f(b, 0) < spare) return Infinity;
+					let lo = b, hi = 0;
+					for (let k = 0; k < 12; k++) { const m = (lo + hi) / 2; if (f(b, m) < spare) lo = m; else hi = m; }
+					return lo;
+				};
+				const to = i >= 0 ? reach(sure[i]) : -Infinity;
+				if (!(to > a + SURE_STEP_DEG / 10)) {
+					if (i >= 0 && sure[i][0] === a) { a += step; step *= 2; start = a; if (a > until) return Infinity; continue; }
+					if (most-- < 1 || raysLeft-- <= 0) return Infinity;
+					sure.splice(i + 1, 0, [a, thrFloor(a)]);
+					continue;
+				}
+				if (to === Infinity) return start;
+				a = to;
+			}
+		};
 		return {
-			azimuthDeg, appAt, leastApp, thrAt, thrFloor, clearFrom,
+			azimuthDeg, appAt, leastApp, traced: (/** @type {number} */ k) => !Number.isNaN(apps[order[k]]), thrAt, thrFloor, clearFrom, sureFrom,
 			// (air that changes only with height is the standard lapse rate's: it bends light less the higher it is)
 			get dipDeg() { return dipDeg(); },
 			get climbDeg() { return climbDeg(); },
