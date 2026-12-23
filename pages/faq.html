@@ -46,7 +46,7 @@ layout: site
         <br />
         After Rabbi Ovadia gave a
         <a
-          href="https://camo.githubusercontent.com/f66fda02a9954dab2370725fdc34a46932867b555d85b57eb1d88880e40d5079/68747470733a2f2f726f797a6d616e696d2e636f6d2f6173736574732f696d616765732f736f75726365732f4f486861736b616d612e706e67"
+          href="/assets/images/sources/OHhaskama.png"
           >haskama</a
         >
         to the calendar itself, the Ohr HaChaim calendar has been considered the
@@ -55,11 +55,12 @@ layout: site
         <br />
         Rabbi Yitzhak Yosef Shlita is known to give many haskamot, and he has
         even given haskamot to calendars that have not properly followed his
-        halachot entirely. However, whenever
+        halachot entirely. However, whenever he mentions zemanim in his weekly
+        shiurim,
         <a href="https://www.youtube.com/watch?v=XfRwCklGz3c"
-          >he mentions zemanim in his weekly shiurim</a
-        >, he always mentions how the Ohr HaChaim calendar is the most accurate
-        one. <br /><br />
+          >he always mentions how the Ohr HaChaim calendar is the most accurate
+          one</a
+        >. <br /><br />
         This website (and applications) can accurately recreate the Ohr HaChaim
         calendar, and it's underlying calculations for everywhere in Israel.
       </p>
@@ -128,7 +129,7 @@ layout: site
         their calculations. While some others use the word astronomical to mean
         sea level sunrise. According to Rabbi Benizri and Rabbi Darshan, Rabbi
         Ovadia told them to calculate all the zemanim with elevation included
-        and that is what we do by default in Israel. <br /><br />
+        and that is what we do by default. <br /><br />
         Now, when it comes to outside of Israel, we have been blessed with the
         opportunity to work with Rabbi Leeor Dahan and Rabbi Meir Gavriel Elbaz.
         Rabbi Dahan is the author of the Amudeh Horaah series on the Mishna
@@ -146,7 +147,9 @@ layout: site
         In addition to those changes, the Amudeh Horaah calendar did not use
         elevation in it's zemanim calculations, and it adjusted any zeman that
         had to do with Alot Hashachar or Tzet HaCochavim (Dawn or Nightfall)
-        according to the distance that the user is from the equator.
+        according to the distance that the user is from the equator. However,
+        it should be noted that we now include elevation by default outside of
+        Israel as well. (See "Should I use elevation or not?" below)
         <br /><br />
         To explain the last point, it is known that there are two differing
         opinions on how to calculate a shaah zemanit (seasonal hour):
@@ -186,7 +189,7 @@ layout: site
         HaCochavim according to the user's location outside of Israel.
         <br /><br />
         In order to figure out how to adjust the zemanim based on the equator,
-        we use the degree that the sun is at in Israel and by setting the date
+        we use the degree under the horizon that the sun is at in Israel and by setting the date
         of the calculations to the Equinox where a day is a perfect 12 hours
         (i.e. there are 60 minutes every hour), we can figure out how much to
         adjust.
@@ -195,13 +198,13 @@ layout: site
         <br />
         If we want to figure out when is nightfall according to the geonim (13.5
         zemaniyot minutes), we would first go to Israel on the Equinox (around
-        March 21st) and then find out what degree the sun is at when 13.5
+        March 21st) and then find out what degree under the horizon the sun is at when 13.5
         minutes have passed after sunset. In our testing, this has been around
-        3.7 degrees. Then we can take that degree count and go back to New York.
+        3.7 degrees under the horizon. Then we can take that degree count and go back to New York.
         On March 21st in New York, how many regular minutes need to pass until
-        the sun reaches 3.7 degrees. In our testing, this has been around 16-17
+        the sun reaches 3.7 degrees under the horizon. In our testing, this has been around 15-16
         minutes. Now that we know how much the zemanim have been adjusted, we
-        can use that year round! So Nightfall of the geonim is at around 16-17
+        can use that year round! So Nightfall of the geonim is at around 15-16
         seasonal minutes after sunset in New York year round!
         <br />
         This adjustment is used even in places closer to the equator where it
@@ -275,29 +278,40 @@ layout: site
         (See Halacha Berura vol. 14, in Otzrot Yosef (Kuntrus Ki Ba Hashemesh),
         Siman 6, Perek 21 for an in depth discussion)
         <br /><br />
-        We decided to enable elevation by default in Israel, as most users there
-        are used to it being included in the calculations. However, for outside
-        of Israel, even though we could get the user's elevation, we decided
-        against using elevation as it is difficult to determine whether the user
-        is on a hill or not just based on the user's elevation. For example,
-        let's say a person is at the Grand Canyon. If he was standing at the top
-        of the Grand Canyon, the elevation level would be over 2,100 meters!
-        Whereas if he was located in the valley of the Grand Canyon, he would be
-        only at an elevation level of 750 meters! This is all in a mile radius!
-        Even though it is an extreme case, it illustrates the point that it is
-        hard for an application to decide whether to use elevation.
+        Originally, we decided to enable elevation by default only in Israel, as
+        most users there are used to it being included in the calculations.
+        However, for outside of Israel, even though we could get the user's
+        elevation, we decided against using elevation as it was difficult to
+        determine whether the user is on a hill or not just based on the user's
+        elevation. For example, let's say a person is at the Grand Canyon. If he
+        was standing at the top of the Grand Canyon, the elevation level would be
+        over 2,100 meters! Whereas if he was located in the valley of the Grand
+        Canyon, he would be only at an elevation level of 750 meters! This is all
+        in a mile radius!
         <br />
-        In addition to this reason, many poskim (including Rabbi David Yosef)
-        hold that zemanim should be calculated at sea level, so we can also rely
-        on those poskim.
+        Thankfully, we are now able to solve this issue. Instead of only using
+        the user's elevation above sea level, we look at the land in the
+        direction that the sun rises and sets, and we calculate how high the user
+        is above that land (without including the mountains and hills on top of
+        it). So if a city is high up, but all of the land around it is just as
+        high, we do not treat it as if it was on top of a mountain. Therefore, we
+        now enable elevation by default everywhere, and Rabbi Leeor Dahan has
+        approved of using elevation this way outside of Israel as well.
+        <br />
+        In order to do this, we need to get the information about the land from
+        our server. If the server can not be reached, we go back to what we did
+        originally, which is to only use elevation in Israel.
+        <br /><br />
+        However, many poskim (including Rabbi David Yosef) hold that zemanim
+        should be calculated at sea level. If you would like to follow those
+        poskim, you can always turn off elevation in the settings. (This does not
+        affect the time for visible sunrise)
         <br />
         It should be noted that elevation's effect on zemanim gets significantly
         less impactful as the user gets higher and higher. The difference
-        between 0 meters and 30 is whole minute, while the difference between
-        10,000 meters and 11,000 meters is less than 10 seconds.
-        <br />
-        The ability to add elevation into the calculations of the zemanim are
-        always available if the user desires it to be turned on.
+        between 0 meters and 30 meters is around a whole minute, and you would
+        need to go from 10,000 meters to 11,000 meters to get around that same
+        difference again!
       </p>
       </div>
     </details>
@@ -318,20 +332,27 @@ layout: site
         <a
           href="https://kosherjava.com/2020/08/03/zip-codes-and-zmanim-a-practical-approach/"
           >exceptions</a
-        >.
+        >. Also, print based calendars can not take the weather into account, as
+        they are printed long before anyone knows what the weather will be. While
+        our website and applications use the weather forecast when it is
+        available.
         <br />
-        2.) The algorithm for sunrise and sunset is taken from the NOAA
-        (National Oceanic and Atmospheric Administration), whereas the Ohr
+        2.) The algorithm that we use for sunrise and sunset is the SPA (Solar
+        Position Algorithm) with some corrections that we added, whereas the Ohr
         HaChaim calendar (being closed sourced and choosing not to show the
-        seconds for the times so we can not actually tell) might be using
-        another algorithm for sunrise/sunset. (The Amudeh Horaah calendar uses
-        NOAA)
+        seconds for the times so we can not actually tell) might be using another
+        algorithm for sunrise/sunset. (The Amudeh Horaah calendar uses the
+        algorithm from the NOAA, the National Oceanic and Atmospheric
+        Administration)
         <br />
-        3.) The algorithm for how much elevation should affect sunrise/sunset
-        might be different as well.
+        3.) How much elevation affects sunrise/sunset might be different as well.
+        We calculate elevation based on the land around you, and the Amudeh
+        Horaah calendar does not use elevation at all. (See "Should I use
+        elevation or not?" above)
         <br />
-        4.) The user may be located near the bottom of the mountain and
-        elevation might be lower than it should be.
+        4.) The weather has a small effect on when you can see the sun, so our
+        times (especially visible sunrise) might change slightly when the weather
+        forecast gets updated.
         <br />
         5.) The calendars round up or round down the zemanim and they do not
         show the seconds. So it could be that we are rounding down while they
@@ -367,12 +388,32 @@ layout: site
       <summary>Why is sunrise different from what is printed in the Ohr HaChaim calendar?</summary>
       <div class="fold-body">
         <p>
-        First, see the dialog for the sunrise zeman by clicking on it in the
-        website/applications. By default, we use Mishor (Sea Level) sunrise as
-        it is easy to calculate. Ideally, you should download the VISIBLE
-        sunrise times from the chaitables.com website as that is what the Yalkut
-        Yosef holds is the most accurate sunrise (Yalkut Yosef 5764 edition
-        Tefila Aleph Page 48, Sheirit Yosef 2 Page 253).
+        The Yalkut Yosef holds that the most accurate sunrise is VISIBLE sunrise,
+        i.e. when you can actually see the sun come up over the mountains and
+        hills (Yalkut Yosef 5764 edition Tefila Aleph Page 48, Sheirit Yosef 2
+        Page 253). The Ohr HaChaim calendar gets these times from the "Luach
+        Bechorei Yosef" which was made by Chaim Keller, the creator of the
+        chaitables.com website.
+        <br />
+        In the past, you needed to download these times from the chaitables.com
+        website. However, we now calculate visible sunrise ourselves for anywhere
+        in the world, so there is no need to download any tables from the
+        website. We look at the land around you and the weather, and we find the
+        earliest time that the sun can be seen from anywhere in your area. Since
+        we do not use the exact same calculations as the Ohr HaChaim calendar,
+        there could be a small difference between the times.
+        <br />
+        However, it should be noted that the way we calculate visible sunrise is
+        exactly how the Yalkut Yosef says to calculate it (Yalkut Yosef 5781
+        edition Siman 89:3). He writes to use the earliest sunrise that can be
+        seen over the actual eastern horizon, from any point in the area, for each
+        and every day, with the help of a computerized model of the land. The main
+        difference is that we also take the weather into account, which hopefully
+        makes our times even more accurate. Without the weather adjustments, the
+        times are basically the same.
+        <br />
+        If we can not calculate visible sunrise (for example, if our server can
+        not be reached), we will usually show Mishor (Sea Level) sunrise instead.
       </p>
       </div>
     </details>
@@ -404,32 +445,46 @@ layout: site
         See the dialog on the tekufa times for more information. But to put it
         simply:
         <br />
-        There is a machloket as to when the tekufa change occurs. The Ohr
-        HaChaim calendar displays the same time as Rav Tucachinsky's calendar
-        does for the tekufa. Rav Tucachinsky calculates every season as 365.25/4
-        days long (or 91 days, 7 hours, 30 minutes), however, his calculation
-        takes into account an artificial start of the hebrew night at 6 PM. This
-        causes every seasonal change to occur on either a :00 or :30 minute
-        mark.
+        Both opinions calculate every season as 365.25/4 days long (or 91 days, 7
+        hours, 30 minutes). The machloket is about which clock to use. The tekufa
+        is calculated from the start of the hebrew night, which is 6 hours after
+        Mid-day. So the question is, when is Mid-day?
+        <br /><br />
+        1.) Rav Tucachinsky used 12:00 PM on our clocks as Mid-day, so the night
+        starts at 6 PM. This causes every tekufa to occur on either a :00 or :30
+        minute mark. This is the time that the Ohr HaChaim calendar displays.
         <br />
-        However, HaRav Dahan in his Amudeh Horaah calendar calculates the tekufa
-        based on Rav Aharon Boron's method (in his Tenuvot Sadeh) which instead
-        of using an artificial start of the night at 6 PM, uses the time for the
-        fixed Israel local Mid-day. This causes the tekufa to occur at a
-        21-minute difference from the Rav Tucachinsky tekufa time, because the
-        time for fixed local Mid-day is always at 11:39 AM.
+        2.) Rav Yonah Merzbach used the local mean time of Israel, where Mid-day
+        is at 11:39 AM on our clocks. This causes every tekufa to occur 21 minutes
+        earlier (at :09 or :39). This is the time that HaRav Dahan uses in his
+        Amudeh Horaah calendar. (Rav Aharon Boron also brings down this opinion in
+        his Tenuvot Sadeh)
+        <br /><br />
+        The second time has better reasoning to be followed for two reasons:
         <br />
-        In practical terms, either tekufa time is fine to rely on because Rabbi
-        Ovadia ZT"L did not specify which tekufa time to use, just that it
-        should be displayed. If you follow Rabbi Meir Gavriel Elbaz/Rabbi Leeor
-        Dahan's rulings, follow the tekufa time with the 21-minute difference
-        (at :09 or :39), but you can also follow the other time as well without
-        worry.
+        1.) Before time zones were created, every place set its clocks according
+        to its own Mid-day, so 12:00 PM in Israel really was Mid-day. Once time
+        zones were created, the clocks in Israel were moved by 21 minutes, and
+        12:00 PM was no longer the real Mid-day. Rav Tucachinsky's time did not
+        take this change into account, and that is where the 21 minute difference
+        comes from.
         <br />
-        I personally always advise people to be a little bit strict and to
-        follow both times. I.E. start the restriction to not drink water half an
-        hour before the earlier tekufa time, and finish half an hour after the
-        later tekufa time. This way you are sure to cover both opinions.
+        2.) Rav Merzbach writes in his sefer "Aleh Yonah" that Rav
+        Tucachinsky eventually agreed with his opinion.
+        (See the last essay at the end of the 4th Chelek of the Amudeh Horaah
+        Mishna Berurah, where Rabbi Dahan quotes this)
+        <br /><br />
+        So why do we still show the first time? The Ohr HaChaim calendar still
+        displays it (probably because that was the minhag), so we display it in
+        our applications as well.
+        <br />
+        In practical terms, Rabbi Ovadia ZT"L did not specify which tekufa time to
+        follow, just that it should be displayed. However, because of the reasons
+        above, it is better to follow the earlier time (at :09 or :39), and not
+        drink water from half an hour before it until half an hour after it. If
+        you want to be machmir for Rav Tucachinsky's time as well, just wait
+        another 21 minutes at the end. This way you are sure to cover both
+        opinions.
       </p>
       </div>
     </details>
