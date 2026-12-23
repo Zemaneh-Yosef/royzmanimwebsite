@@ -198,6 +198,11 @@ const CLEAR_HALVINGS = 12;
 const CLEAR_BOWS = 4;
 /** How closely a visible sunrise / sunset is searched for, s */
 const SEARCH_TOLERANCE_S = 1e-3;
+/**
+ * How much farther below level than the small-angle formula the sea horizon's bound is taken (_computeThresholds): within
+ * 2 degrees of level its error is under 0.1%
+ */
+const SEA_BOUND_MARGIN = 1.01;
 /** The lowest land (m): the Dead Sea shore, about -430 */
 const LOWEST_LAND_M = -440;
 /** How far below the sea horizon's threshold the coarse search of a visible sunrise stops: the Sun moves < 1.25 deg in its 5 min steps */
@@ -694,6 +699,13 @@ export function terrainElevation(atm, ho, targetM, distM, R, floorM = 0, images 
 	if (top === null) return first;
 	// the highest image's ray lies between the first solution and the steepest ray a duct can still turn
 	return scanBetween(f, first, top);
+}
+
+/** f, called when its value is first asked for, and kept @template T @param {() => T} f @returns {() => T} */
+function once(f) {
+	/** @type {{ v: T } | null} */
+	let known = null;
+	return () => (known ??= { v: f() }).v;
 }
 
 /**
@@ -1578,6 +1590,14 @@ class RefractionLadder {
 		return i === 0 && (this.ho > this.floorM || this.near) ? this.seaAlt + 1e-7 : this.seaAlt + i * LADDER_STEP_DEG;
 	}
 
+	/** the highest node at or below a (below the lowest: -Infinity) @param {number} a */
+	nodeUnder(a) {
+		let g = Math.floor((a - this.seaAlt) / LADDER_STEP_DEG);
+		while (this.altitude(g + 1) <= a) g++;
+		while (g >= 0 && this.altitude(g) > a) g--;
+		return g < 0 ? -Infinity : this.altitude(g);
+	}
+
 	/** @param {number} a @param {Medium} atm @returns {number} */
 	ray(a, atm) {
 		let v = this.rays.get(a);
@@ -1630,17 +1650,17 @@ class RefractionLadder {
 	 * An apparent altitude from which up no ray leads below true altitude t, as low as can be shown, but not looked for
 	 * below `from`; seaAlt where that holds for every ray.
 	 *
-	 * The true altitude a ray leads to climbs with the apparent one from level up: the higher a ray starts, the steeper it
-	 * crosses each layer. A ray aimed below level turns back up at its lowest point, and just under a layer that bends
+	 * The true altitude a ray leads to climbs with the apparent one from `climb` (level, unless a duct lies above the eye)
+	 * up: the higher a ray starts, the steeper it crosses each layer. A ray aimed below level turns back up at its lowest point, and just under a layer that bends
 	 * light more than the air beneath it (an inversion) its refraction can grow faster than it is raised: there the true
-	 * altitude falls. So below level every stretch is looked into: it holds where both ends and the middle lie above t by
+	 * altitude falls. So below `climb` every stretch is looked into: it holds where both ends and the middle lie above t by
 	 * more than CLEAR_BOWS times the middle's distance from the straight line between the ends; else each half is looked into.
-	 * @param {number} t @param {number} from @param {number} scale see _horizonThresholds @param {Medium} atm
+	 * @param {number} t @param {number} from @param {number} climb @param {number} scale see _horizonThresholds @param {Medium} atm
 	 */
-	clearFrom(t, from, scale, atm) {
+	clearFrom(t, from, climb, scale, atm) {
 		/** (no such ray: not known) @param {number} a */
 		const over = a => { const v = this.ray(a, atm); return Number.isFinite(v) ? a - scale * v - t : -Infinity; };
-		const level = Math.max(0, Math.ceil(-this.seaAlt / LADDER_STEP_DEG));
+		const level = Math.max(0, Math.ceil((climb - this.seaAlt) / LADDER_STEP_DEG));
 		let low = this.altitude(level);
 		if (over(low) < 0) {
 			let below = low;
@@ -1731,12 +1751,12 @@ class RefractionLadder {
  * tracing a ridge. apparentDeg / thresholdDeg: every point's (traces the rest). thrFloor(app): a true altitude no
  * threshold of a point seen at apparent altitude app or higher is below, from a single ray (null where thresholds
  * need not climb with the apparent altitude: setEarlySunImages), if thresholds climbed with the apparent altitude; they
- * can fall by up to dipDeg on the way (Medium.thresholdDip). leastApp(k): an apparent elevation the k-th point is
+ * can fall by up to dipDeg on the way (Medium.thresholdDip), below climbDeg (0 or higher) only. leastApp(k): an apparent elevation the k-th point is
  * not below, from its geometry alone (no ray). clearFrom(t, from): whether a ridge seen no lower than an apparent altitude
  * surely hides a Sun whose edge is at true altitude t (no ray aimed there or higher leads below t), looked into for
  * altitudes from `from` up; false where it can't be told.
  * @typedef {{ azimuthDeg: number[], appAt: (k: number) => number, leastApp: (k: number) => number, thrAt: (k: number) => number, lowerBound: number,
- *   thrFloor: ((app: number) => number) | null, dipDeg: number, clearFrom: (t: number, from: number) => (app: number) => boolean,
+ *   thrFloor: ((app: number) => number) | null, dipDeg: number, climbDeg: number, clearFrom: (t: number, from: number) => (app: number) => boolean,
  *   readonly apparentDeg: number[], readonly thresholdDeg: number[] }} HorizonThresholds
  */
 
@@ -1797,7 +1817,7 @@ export default class ROYSPACalculator extends SPACalculator {
 		/** @type {Cache<{dip:number, refr:number}>} */
 		this._horizonCache = new Cache(256);
 		/** @type {Cache<RefractionLadder>} */
-		this._refrTableCache = new Cache(64);
+		this._refrTableCache = new Cache(128);
 		/** horizon thresholds per profile (see _horizonThresholds) @type {WeakMap<object, Cache<HorizonThresholds>>} */
 		this._thresholdCache = new WeakMap();
 		/** per HorizonSet, the point that gave each event's best time last (traced first next time) @type {WeakMap<object, Record<string, HorizonSetPoint>>} */
@@ -2354,7 +2374,7 @@ export default class ROYSPACalculator extends SPACalculator {
 	 * along that stretch, the point is not seen sooner. Each stretch's thresholds come from its lowest apparent
 	 * elevation through single rays (thrFloor), taken at THRESHOLD_LEVEL_DEG steps below it, so the point's
 	 * refraction table need not be built: thresholds climb with the apparent elevation, but for the dipDeg they can
-	 * fall by in an inversion. Where that doesn't settle it, the points' own thresholds do (the ones its time would
+	 * fall by below level in an inversion. Where that doesn't settle it, the points' own thresholds do (the ones its time would
 	 * be found with). With the inversion rule a
 	 * sunrise can come up to INVERSION_SECONDS sooner (on long nights), so the test starts that much later. False whenever this cannot be
 	 * shown (setEarlySunImages; a ray that does not get through).
@@ -2402,12 +2422,14 @@ export default class ROYSPACalculator extends SPACalculator {
 		const levels = new Map();
 		/** @param {number} app */
 		const floorAt = app => {
-			if (th.dipDeg === Infinity) return -Infinity;
 			const q = Math.floor(app / THRESHOLD_LEVEL_DEG);
+			// from climbDeg up the true altitude only climbs with the apparent one, whatever the inversion
+			const dip = q * THRESHOLD_LEVEL_DEG >= th.climbDeg ? 0 : th.dipDeg;
+			if (dip === Infinity) return -Infinity;
 			let v = levels.get(q);
 			// below the sea horizon a ray meets the surface: there the sea horizon's threshold, the lowest
-			if (v === undefined) { v = thrFloor(q * THRESHOLD_LEVEL_DEG); if (!Number.isFinite(v)) v = floor0; levels.set(q, v); }
-			return v - th.dipDeg;
+			if (v === undefined) { v = thrFloor(q * THRESHOLD_LEVEL_DEG); if (!Number.isFinite(v)) v = floor0 - th.dipDeg + dip; levels.set(q, v); }
+			return v - dip;
 		};
 		// no threshold is below this
 		const lowest = floor0 - Math.min(th.dipDeg, COARSE_MARGIN_DEG);
@@ -2665,9 +2687,8 @@ export default class ROYSPACalculator extends SPACalculator {
 		/** a floor's NearFloor: the base surface within nearM, where the floor is higher @param {number} fl @returns {NearFloor | null} */
 		const nearFor = fl => nearM > 0 && fl > base ? { m: nearM, floorM: base } : null;
 		const near = nearFor(floorM);
-		const seaAlt = atm.seaHorizon(ho, R, floorM, near);
-		/** the water (or level ground) horizon over a floor, per floor height @type {Map<number, number>} */
-		const seaAlts = new Map([[floorM, seaAlt]]);
+		/** the water (or level ground) horizon over a floor, per floor height; each is traced when it is first needed @type {Map<number, number>} */
+		const seaAlts = new Map();
 		/** @param {number} fl */
 		const seaAltOver = fl => {
 			let v = seaAlts.get(fl);
@@ -2677,7 +2698,48 @@ export default class ROYSPACalculator extends SPACalculator {
 		// Behind a ridge its floor says nothing, but the sea (or the basin floor) is still there: no ray aimed below
 		// its horizon gets past, so a point seen lower than that (a hilltop with the open sea beyond) is hidden by it
 		const lowFloor = Math.min(base, floorM);
-		const lowSea = seaAltOver(lowFloor);
+		// Each is a search of several rays, so they wait until a point or a time needs them: a point ruled out before that
+		// (_cannotBeat) needs none, only an altitude they are not below (seaBound)
+		const seaAlt = () => seaAltOver(floorM), lowSea = () => seaAltOver(lowFloor);
+		const isPath = 'heightAt' in atm;
+		/** a surface as far below lowFloor as the eye is above it (or the lowest land): what a ray at seaBound may come down to */
+		const deepFloor = Math.max(LOWEST_LAND_M, lowFloor - (ho - lowFloor));
+		// A ray that bends towards the Earth by at least c is at every distance no higher than one that bends by c all along,
+		// which aimed at an angle a below level comes down a^2 / (2 (1/R - c)) (small angles; SEA_BOUND_MARGIN covers their
+		// error). Aimed lower than this it meets the surface, whatever the air: the sea horizon over lowFloor is not below it.
+		// NaN: not known.
+		const seaBound = once(() => {
+			const fall = 2 * (ho - lowFloor);
+			if (!(fall > 0) || deepFloor >= lowFloor) return NaN;
+			const steepest = 2 * Math.sqrt(fall / R);              // twice the straight line's: checked below
+			const a = SEA_BOUND_MARGIN * Math.sqrt(fall * Math.max(0, 1 / R - leastCurvature(atm, deepFloor, ho, steepest)));
+			return a <= steepest ? -a / DEG : NaN;
+		});
+		/** an altitude the sea horizon over lowFloor is not below; itself once it is known */
+		const leastSea = () => seaAlts.has(lowFloor) || Number.isNaN(seaBound()) ? lowSea() : seaBound();
+		/**
+		 * The rays that tell which ridges stand clear of the sea horizon (aboveSea, clearFrom): a table's nodes from the step at or
+		 * below seaBound, so the sea horizon need not be known. Null: that horizon is a formula in this air (no path), or not
+		 * bounded, or every ray counts.
+		 */
+		const openLadder = once(() => !isPath || this._earlySunImages || Number.isNaN(seaBound()) ? null
+			: this._refractionLadder(atm, ho, R, Math.floor(seaBound() / LADDER_STEP_DEG) * LADDER_STEP_DEG, floorM, near));
+		/** the lowest altitude a ray is known to clear the surface at, and the highest one is known to meet it at */
+		let clearAt = Infinity, meetsAt = -Infinity;
+		/**
+		 * Whether a point seen at a surely stands above the sea horizon over floorM (so over lowFloor too): the ray of the
+		 * table's node under it clears the surface. The same for a point whichever was asked about first. @param {number} a
+		 */
+		const aboveSea = a => {
+			const open = openLadder();
+			if (!open || !Number.isFinite(a)) return false;
+			const under = open.nodeUnder(a);
+			if (under >= clearAt) return true;
+			if (under <= meetsAt || !(under > seaBound())) return false;
+			const clears = Number.isFinite(open.ray(under, atm));
+			if (clears) clearAt = under; else meetsAt = under;
+			return clears;
+		};
 		const n = profile.length;
 		if (n < 2) throw new Error('Horizon profile needs at least two points');
 		/** a point's azimuth in [0, 360) @param {number} i */
@@ -2697,14 +2759,15 @@ export default class ROYSPACalculator extends SPACalculator {
 			const hint = runs[Math.floor(to / RIDGE_RUN)];
 			for (let i = hint.next; i <= to; i++) {
 				const p = profile[i];
-				let app, sea = seaAlt;
+				/** over: the horizon over the point's floor, where that counts @type {number | null} */
+				let app, over = null;
 				if ('elevationDeg' in p && p.elevationDeg != null) {
 					app = p.elevationDeg;
+					if (!aboveSea(app)) over = seaAlt();
 				} else {
 					const q = /** @type {DemHorizonPoint} */ (p);
 					// this direction's own floor (the server's floorM), else the one for the whole horizon
 					const fl = Number.isFinite(q.floorM) ? /** @type {number} */ (q.floorM) : floorM;
-					sea = seaAltOver(fl);
 					// the ray to the terrain traced through the same air as the Sun's (terrainElevation). The server
 					// picks each azimuth's highest point under standard refraction; where other air could make a
 					// farther (or nearer) point the higher one it sends those too (alternates), and the highest wins
@@ -2729,9 +2792,9 @@ export default class ROYSPACalculator extends SPACalculator {
 					// as it is seen.
 					const onFloor = !(q.heightM > fl);
 					const traced = this._terrainRays && 'heightAt' in atm;
-					if (!onFloor && (traced || floorTangentM(atm, ho, fl, R) > farM)) sea = -Infinity;
+					if (onFloor || !(traced || floorTangentM(atm, ho, fl, R) > farM)) over = seaAltOver(fl);
 				}
-				apps[i] = Math.max(app, sea, lowSea);
+				apps[i] = over === null && aboveSea(app) ? app : Math.max(app, over ?? -Infinity, lowSea());
 				hint.next = i + 1;
 			}
 		};
@@ -2768,29 +2831,44 @@ export default class ROYSPACalculator extends SPACalculator {
 		const leastApp = k => {
 			const p = profile[order[k]];
 			if (!Number.isNaN(apps[order[k]])) return apps[order[k]];
-			if ('elevationDeg' in p && p.elevationDeg != null) return Math.max(p.elevationDeg, lowSea);
+			if ('elevationDeg' in p && p.elevationDeg != null) return Math.max(p.elevationDeg, leastSea());
 			const q = /** @type {DemHorizonPoint} */ (p);
 			if (Number.isNaN(bend)) bend = bendOnce();
 			let app = lowestSeen(q.heightM, q.distanceKm * 1000);
 			for (const [dk, hm] of q.alternates ?? []) app = Math.max(app, lowestSeen(hm, dk * 1000));
-			return Math.max(app, lowSea);
+			return Math.max(app, leastSea());
 		};
 
-		const ladder = this._refractionLadder(atm, ho, R, seaAlt, floorM, near);
-		/** from the table; a direct trace where one of its nodes is a blocked ray @param {number} a */
+		const ladder = once(() => this._refractionLadder(atm, ho, R, seaAlt(), floorM, near));
+		/**
+		 * From the table; a direct trace where one of its nodes is a blocked ray. In a forecast's air (a path) always by a ray of
+		 * its own: the table is checked at its midpoints only, and where such air changes sharply it was up to 0.9 s of sunrise
+		 * off between them, while a day's Sun crosses too few ridges for it to save any time. @param {number} a
+		 */
 		const refrAt = a => {
+			const open = aboveSea(a);
 			// a ridge below the level horizon over floorM: outside the table, and beyond the ridge only lowFloor holds
-			if (a < seaAlt) return scale * atm.refraction(ho, Math.max(a, lowSea + 1e-7), R, lowFloor);
-			const v = ladder.at(a, atm);
+			if (!open && a < seaAlt()) return scale * atm.refraction(ho, Math.max(a, lowSea() + 1e-7), R, lowFloor);
+			// (the grazing ray itself is nudged up as the table's first node is)
+			if (isPath) return scale * atm.refraction(ho, open || !(ho > floorM || near) ? a : Math.max(a, seaAlt() + 1e-7), R, floorM, near);
+			const v = ladder().at(a, atm);
 			return scale * (Number.isFinite(v) ? v : atm.refraction(ho, a, R, floorM, near));
 		};
+		// The higher a ray starts from level up, the steeper it crosses each layer, so the true altitude it leads to climbs with
+		// it; but one so near level that a duct above the eye turns it back down is like one aimed below level
+		const climbDeg = once(() => Math.max(0, ('trapLimit' in atm && atm.trapLimit ? atm.trapLimit(ho, 0, R) : null) ?? 0));
 		/** @param {number} t @param {number} from @returns {(app: number) => boolean} see HorizonThresholds */
 		const clearFrom = (t, from) => {
-			const over = ladder.clearFrom(t + LEAST_SLACK_DEG, from, scale, atm);
+			// where every ridge asked about is clear of the sea horizon
+			if (aboveSea(from)) {
+				const over = /** @type {RefractionLadder} */ (openLadder()).clearFrom(t + LEAST_SLACK_DEG, from, climbDeg(), scale, atm);
+				return app => app >= from && app >= over;
+			}
+			const sea = seaAlt(), over = ladder().clearFrom(t + LEAST_SLACK_DEG, from, climbDeg(), scale, atm);
 			// a ridge below seaAlt is seen past floorM's surface, over lowFloor's; its threshold is from a ray of its own (refrAt)
-			const overLow = from >= seaAlt || over > seaAlt ? Infinity
-				: this._refractionLadder(atm, ho, R, lowSea, lowFloor).clearFrom(t + THRESHOLD_SLACK_DEG, from, scale, atm);
-			return app => app >= (app < seaAlt ? overLow : over);
+			const overLow = from >= sea || over > sea ? Infinity
+				: this._refractionLadder(atm, ho, R, lowSea(), lowFloor).clearFrom(t + THRESHOLD_SLACK_DEG, from, climbDeg(), scale, atm);
+			return app => app >= (app < sea ? overLow : over);
 		};
 		const azimuthDeg = order.map(azOf);
 		/** @type {(k: number) => number} */
@@ -2829,23 +2907,43 @@ export default class ROYSPACalculator extends SPACalculator {
 			lowerBound = NaN;
 			// a true altitude no threshold of a point seen at or above apparent altitude `app` is below, from one ray
 			// rather than the table: the same climb, less THRESHOLD_SLACK_DEG for the table's interpolation
+			let least = NaN;                                       // thrFloor(-Infinity), once traced
 			thrFloor = app => {
 				// -Infinity: the lowest threshold, the sea horizon's over lowFloor. Below that horizon the ray meets the
 				// surface (NaN); between it and floorM's (seaAlt) thresholds come from lowFloor, as refrAt's do
-				const a = app === -Infinity ? lowSea : app;
-				const r = scale * (a < seaAlt ? atm.refraction(ho, a === lowSea ? a + 1e-7 : a, R, lowFloor)
-					: atm.refraction(ho, a === seaAlt && (ho > floorM || near) ? a + 1e-7 : a, R, floorM, near));
+				// No point is seen below seaBound, and a ray leads to the same altitude whatever surface it clears: one that
+				// would meet this one is let down to deepFloor, and the sea horizon need not be known
+				if (!Number.isNaN(seaBound())) {
+					if (app === -Infinity && !Number.isNaN(least)) return least;
+					const a = Math.max(app, seaBound()), r = scale * atm.refraction(ho, a, R, deepFloor);
+					if (Number.isFinite(r)) {
+						if (app === -Infinity) least = a - r - THRESHOLD_SLACK_DEG;
+						return a - r - THRESHOLD_SLACK_DEG;
+					}
+				}
+				const low = lowSea(), sea = seaAlt(), a = app === -Infinity ? low : app;
+				const r = scale * (a < sea ? atm.refraction(ho, a === low ? a + 1e-7 : a, R, lowFloor)
+					: atm.refraction(ho, a === sea && (ho > floorM || near) ? a + 1e-7 : a, R, floorM, near));
 				return Number.isFinite(r) ? a - r - THRESHOLD_SLACK_DEG : -Infinity;
 			};
 		}
 		const lazyLower = Number.isNaN(lowerBound);
+		const lowest = () => {
+			const v = openLadder() && thrFloor ? thrFloor(-Infinity) : -Infinity;
+			return Number.isFinite(v) ? v : lowSea() - refrAt(lowSea());
+		};
+		const dipDeg = once(() => {
+			const known = !Number.isNaN(seaBound()), sea = known ? seaBound() : lowSea();
+			return atm.thresholdDip && sea < 0 ? -sea * atm.thresholdDip(known ? deepFloor : lowFloor, ho, R) : 0;
+		});
 		return {
 			azimuthDeg, appAt, leastApp, thrAt, thrFloor, clearFrom,
 			// (air that changes only with height is the standard lapse rate's: it bends light less the higher it is)
-			dipDeg: atm.thresholdDip && lowSea < 0 ? -lowSea * atm.thresholdDip(Math.min(base, floorM), ho, R) : 0,
+			get dipDeg() { return dipDeg(); },
+			get climbDeg() { return climbDeg(); },
 			// read by every sunrise traced with these thresholds; built on first read, since its refraction traces
 			// the table's lowest (and costliest) gaps, which a point ruled out by thrFloor never needs
-			get lowerBound() { if (lazyLower && Number.isNaN(lowerBound)) lowerBound = lowSea - refrAt(lowSea); return lowerBound; },
+			get lowerBound() { if (lazyLower && Number.isNaN(lowerBound)) lowerBound = lowest(); return lowerBound; },
 			get apparentDeg() { return azimuthDeg.map((_, k) => appAt(k)); },
 			get thresholdDeg() { return azimuthDeg.map((_, k) => thrAt(k)); },
 		};
@@ -2858,7 +2956,7 @@ export default class ROYSPACalculator extends SPACalculator {
 	 * @param {NearFloor | null} [near] the surface near the eye, where it differs (see NearFloor)
 	 */
 	_refractionLadder(atm, ho, R, seaAlt, floorM = 0, near = null) {
-		return this._refrTableCache.get([atm.key, ho, R, floorM, near?.m, near?.floorM].join('|'),
+		return this._refrTableCache.get([atm.key, ho, R, seaAlt, floorM, near?.m, near?.floorM].join('|'),
 			() => new RefractionLadder(ho, R, seaAlt, floorM, near));
 	}
 
