@@ -184,6 +184,20 @@ const THRESHOLD_SLACK_DEG = 0.01;
  * the minutes between the vantage points' times. Like THRESHOLD_SLACK_DEG it decides only which points are traced.
  */
 const THRESHOLD_LEVEL_DEG = 0.02;
+/** How often a 0.1 deg gap of the refraction table is halved at most (RefractionLadder); a choice */
+const GAP_HALVINGS = 5;
+/** How far (deg) above the Sun's edge every ray is to lead for a ridge to surely hide it (clearFrom): the table is to 1e-4 */
+const LEAST_SLACK_DEG = 0.001;
+/** How often clearFrom halves a gap at most: to some 0.00002 deg, far finer than a horizon's own accuracy */
+const CLEAR_HALVINGS = 12;
+/**
+ * How many times its bow (the middle's distance from the straight line between its ends) a stretch of the table is to
+ * lie above the Sun for no ray in it to lead lower (clearFrom). A smooth curve strays from what its ends and middle show
+ * by less than one bow; the rest is a margin (a choice).
+ */
+const CLEAR_BOWS = 4;
+/** How closely a visible sunrise / sunset is searched for, s */
+const SEARCH_TOLERANCE_S = 1e-3;
 /** The lowest land (m): the Dead Sea shore, about -430 */
 const LOWEST_LAND_M = -440;
 /** How far below the sea horizon's threshold the coarse search of a visible sunrise stops: the Sun moves < 1.25 deg in its 5 min steps */
@@ -1542,8 +1556,8 @@ const bandCurvatures = new Cache(256);
  * over cold water can change the refraction within hundredths of a degree there, which 0.1 deg steps smooth
  * away (by up to 80 s of sunrise on a Lake Michigan morning); smooth air needs one halving. The tolerance and
  * the depth are choices.
- * A gap between two 0.1 deg nodes is traced when an altitude in it or beside it is first asked for: a day's Sun
- * crosses a narrow band of the table, and every gap's nodes are the same whichever others are traced. It holds no
+ * A single altitude (at) takes only the rays its own part of the table needs: a day's Sun crosses a narrow band of it,
+ * and every gap's nodes are the same whichever others are traced. It holds no
  * air (the callers pass theirs, all with the same key).
  */
 class RefractionLadder {
@@ -1554,8 +1568,8 @@ class RefractionLadder {
 		this.nodes = new Map();
 		/** gap g: node g and those between it and node g + 1, and which of its parts are rough @type {Map<number, { at: [number, number][], rough: Set<number> }>} */
 		this.gaps = new Map();
-		/** gaps g - 1 to g + 1 in one table: what interpolating in g reads @type {Map<number, RefractionTable>} */
-		this.windows = new Map();
+		/** the refraction of every ray traced, by altitude @type {Map<number, number>} */
+		this.rays = new Map();
 	}
 
 	/** @param {number} i */
@@ -1564,14 +1578,85 @@ class RefractionLadder {
 		return i === 0 && (this.ho > this.floorM || this.near) ? this.seaAlt + 1e-7 : this.seaAlt + i * LADDER_STEP_DEG;
 	}
 
-	/** The part of the table that interpolation at apparent altitude a reads @param {number} a @param {Medium} atm @returns {RefractionTable} */
-	around(a, atm) {
+	/** @param {number} a @param {Medium} atm @returns {number} */
+	ray(a, atm) {
+		let v = this.rays.get(a);
+		if (v === undefined) this.rays.set(a, v = atm.refraction(this.ho, a, this.R, this.floorM, this.near));
+		return v;
+	}
+
+	/**
+	 * The part of gap g (between two neighbouring nodes) reached by going, at each middle, to its lower half where `lower`
+	 * says so: halved as gap() does.
+	 * @param {number} g @param {Medium} atm @param {(middle: number) => boolean} lower
+	 */
+	part(g, atm, lower) {
+		let p = this.altitude(g), q = this.altitude(g + 1);
+		for (let depth = 0; p < this.seaAlt + 1; depth++) {
+			const m = (p + q) / 2;
+			if (Math.abs(this.ray(m, atm) - (this.ray(p, atm) + this.ray(q, atm)) / 2) <= 1e-4) break;
+			const low = lower(m);
+			if (low) q = m; else p = m;
+			if (depth === GAP_HALVINGS) return { p, q, rough: true };
+		}
+		return { p, q, rough: false };
+	}
+
+	/**
+	 * Refraction at apparent altitude a by cubic Hermite interpolation on the table's (uneven) nodes, or by its own ray
+	 * where the table is rough. NaN where a node is a blocked ray.
+	 * @param {number} a @param {Medium} atm
+	 */
+	at(a, atm) {
 		let g = Math.max(0, Math.floor((a - this.seaAlt) / LADDER_STEP_DEG));
 		while (this.altitude(g + 1) <= a) g++;
 		while (g > 0 && this.altitude(g) > a) g--;
-		let w = this.windows.get(g);
-		if (!w) this.windows.set(g, w = this.table(Math.max(0, g - 1), g + 1, atm));
-		return w;
+		const { p, q, rough } = this.part(g, atm, m => a < m);
+		if (rough) return this.ray(a, atm);
+		const fp = this.ray(p, atm), fq = this.ray(q, atm);
+		/** the slope at x1, from its neighbours @param {number} x0 @param {number} x1 @param {number} x2 */
+		const slope = (x0, x1, x2) => {
+			const h0 = x1 - x0, h1 = x2 - x1, f1 = this.ray(x1, atm);
+			return ((f1 - this.ray(x0, atm)) / h0 * h1 + (this.ray(x2, atm) - f1) / h1 * h0) / (h0 + h1);
+		};
+		const sp = p > this.altitude(g) ? slope(this.part(g, atm, m => p <= m).p, p, q)
+			: g > 0 ? slope(this.part(g - 1, atm, () => false).p, p, q) : (fq - fp) / (q - p);
+		const sq = slope(p, q, q < this.altitude(g + 1) ? this.part(g, atm, m => q < m).q : this.part(g + 1, atm, () => true).q);
+		const h = q - p, t = (a - p) / h, t2 = t * t, t3 = t2 * t;
+		return (2 * t3 - 3 * t2 + 1) * fp + (t3 - 2 * t2 + t) * h * sp + (-2 * t3 + 3 * t2) * fq + (t3 - t2) * h * sq;
+	}
+
+	/**
+	 * An apparent altitude from which up no ray leads below true altitude t, as low as can be shown, but not looked for
+	 * below `from`; seaAlt where that holds for every ray.
+	 *
+	 * The true altitude a ray leads to climbs with the apparent one from level up: the higher a ray starts, the steeper it
+	 * crosses each layer. A ray aimed below level turns back up at its lowest point, and just under a layer that bends
+	 * light more than the air beneath it (an inversion) its refraction can grow faster than it is raised: there the true
+	 * altitude falls. So below level every stretch is looked into: it holds where both ends and the middle lie above t by
+	 * more than CLEAR_BOWS times the middle's distance from the straight line between the ends; else each half is looked into.
+	 * @param {number} t @param {number} from @param {number} scale see _horizonThresholds @param {Medium} atm
+	 */
+	clearFrom(t, from, scale, atm) {
+		/** (no such ray: not known) @param {number} a */
+		const over = a => { const v = this.ray(a, atm); return Number.isFinite(v) ? a - scale * v - t : -Infinity; };
+		const level = Math.max(0, Math.ceil(-this.seaAlt / LADDER_STEP_DEG));
+		let low = this.altitude(level);
+		if (over(low) < 0) {
+			let below = low;
+			for (let up = 0.5; over(low) < 0; up *= 2) { below = low; low += up; if (low > 90) return Infinity; }
+			while (low - below > THRESHOLD_SLACK_DEG) { const m = (low + below) / 2; if (over(m) < 0) below = m; else low = m; }
+			return low;
+		}
+		/** from q down to p; `low` follows as far as it holds @param {number} p @param {number} q @param {number} depth @returns {boolean} */
+		const holds = (p, q, depth) => {
+			const m = (p + q) / 2, fp = over(p), fm = over(m), fq = over(q);
+			if (Math.min(fp, fm, fq) >= CLEAR_BOWS * Math.abs(fm - (fp + fq) / 2)) { low = p; return true; }
+			return depth > 0 && holds(m, q, depth - 1) && holds(p, m, depth - 1);
+		};
+		for (let g = level - 1; g >= 0; g--)
+			if (low <= from || !holds(this.altitude(g), this.altitude(g + 1), CLEAR_HALVINGS)) return low;
+		return this.seaAlt;
 	}
 
 	/** The whole table up to half a degree above maxApp @param {number} maxApp @param {Medium} atm @returns {RefractionTable} */
@@ -1599,7 +1684,7 @@ class RefractionLadder {
 
 	/** @param {number} a @param {Medium} atm @returns {[number, number]} */
 	trace(a, atm) {
-		return [a, atm.refraction(this.ho, a, this.R, this.floorM, this.near)];
+		return [a, this.ray(a, atm)];
 	}
 
 	/** @param {number} i @param {Medium} atm */
@@ -1623,7 +1708,7 @@ class RefractionLadder {
 				const m = this.trace((p[0] + q[0]) / 2, atm);
 				const lin = (p[1] + q[1]) / 2;
 				if (!(Math.abs(m[1] - lin) <= 1e-4)) {
-					if (depth < 5) { refine(p, m, depth + 1); refine(m, q, depth + 1); return; }
+					if (depth < GAP_HALVINGS) { refine(p, m, depth + 1); refine(m, q, depth + 1); return; }
 					rough.add(at.length).add(at.length + 1);
 					at.push(p, m);
 					return;
@@ -1647,9 +1732,11 @@ class RefractionLadder {
  * threshold of a point seen at apparent altitude app or higher is below, from a single ray (null where thresholds
  * need not climb with the apparent altitude: setEarlySunImages), if thresholds climbed with the apparent altitude; they
  * can fall by up to dipDeg on the way (Medium.thresholdDip). leastApp(k): an apparent elevation the k-th point is
- * not below, from its geometry alone (no ray).
+ * not below, from its geometry alone (no ray). clearFrom(t, from): whether a ridge seen no lower than an apparent altitude
+ * surely hides a Sun whose edge is at true altitude t (no ray aimed there or higher leads below t), looked into for
+ * altitudes from `from` up; false where it can't be told.
  * @typedef {{ azimuthDeg: number[], appAt: (k: number) => number, leastApp: (k: number) => number, thrAt: (k: number) => number, lowerBound: number,
- *   thrFloor: ((app: number) => number) | null, dipDeg: number,
+ *   thrFloor: ((app: number) => number) | null, dipDeg: number, clearFrom: (t: number, from: number) => (app: number) => boolean,
  *   readonly apparentDeg: number[], readonly thresholdDeg: number[] }} HorizonThresholds
  */
 
@@ -2189,8 +2276,9 @@ export default class ROYSPACalculator extends SPACalculator {
 		}
 		/** @param {HorizonSetPoint} p */
 		const observerOf = p => ({ heightM: p.height, groundM: p.ground, nearM: (set.params?.minKm ?? 1) * 1000 });
-		// Only the best wanted: the point that was best last time (usually yesterday) first, and then, the most promising
-		// first (_horizonAboveSun), every other point that could still beat the best so far (_cannotBeat). The best is the one tracing every point finds.
+		// Only the best wanted: the point that was best last time (usually yesterday) first, and then the others, the most
+		// promising first (_horizonAboveSun): those that could still beat the best so far (_cannotBeat), each searched only up to
+		// it (_visibleEvent's bestMs). The best is the one tracing every point finds.
 		let winners = null;
 		if (bestOnly && pts.length > 1) {
 			winners = this._setWinners.get(set);
@@ -2223,7 +2311,7 @@ export default class ROYSPACalculator extends SPACalculator {
 			let ms = NaN;
 			try {
 				if (bestPoint && this._cannotBeat(date, g, profile, event, opts, observerOf(p), out[0].epochMs)) continue;
-				ms = this._visibleEvent(date, g, profile, event, opts, observerOf(p));
+				ms = this._visibleEvent(date, g, profile, event, opts, observerOf(p), bestPoint ? out[0].epochMs : NaN);
 			} catch (e) {
 				console.error('Visible ' + event + ' failed for vantage point', p.lat, p.lon, e);
 			}
@@ -2600,11 +2688,14 @@ export default class ROYSPACalculator extends SPACalculator {
 		const apps = new Float64Array(n).fill(NaN);
 		// Ridges are traced a run of RIDGE_RUN points (in the profile's order) at a time: each ridge's search starts
 		// from its neighbour's correction (terrainElevation), reset at the start of every run, so a point's value is
-		// the same whichever of its run's points was asked for first, and on a calculator that shares runs out among cores
-		/** @param {number} r */
-		const traceRun = r => {
-			const hint = { corr: /** @type {number | null} */ (null) };
-			for (let i = r * RIDGE_RUN; i < Math.min(n, (r + 1) * RIDGE_RUN); i++) {
+		// the same whichever of its run's points was asked for first. A run is traced as far as the point asked for, and
+		// goes on from there.
+		/** each run's hint and the next of its points to trace */
+		const runs = Array.from({ length: Math.ceil(n / RIDGE_RUN) }, (_, r) => ({ corr: /** @type {number | null} */ (null), next: r * RIDGE_RUN }));
+		/** @param {number} to */
+		const traceRunTo = to => {
+			const hint = runs[Math.floor(to / RIDGE_RUN)];
+			for (let i = hint.next; i <= to; i++) {
 				const p = profile[i];
 				let app, sea = seaAlt;
 				if ('elevationDeg' in p && p.elevationDeg != null) {
@@ -2641,12 +2732,13 @@ export default class ROYSPACalculator extends SPACalculator {
 					if (!onFloor && (traced || floorTangentM(atm, ho, fl, R) > farM)) sea = -Infinity;
 				}
 				apps[i] = Math.max(app, sea, lowSea);
+				hint.next = i + 1;
 			}
 		};
 		/** the k-th point by azimuth's apparent elevation @param {number} k */
 		const appAt = k => {
 			const i = order[k];
-			if (Number.isNaN(apps[i])) traceRun(Math.floor(i / RIDGE_RUN));
+			if (Number.isNaN(apps[i])) traceRunTo(i);
 			return apps[i];
 		};
 
@@ -2685,27 +2777,20 @@ export default class ROYSPACalculator extends SPACalculator {
 		};
 
 		const ladder = this._refractionLadder(atm, ho, R, seaAlt, floorM, near);
-		/** cubic Hermite interpolation on the table's (uneven) nodes; a direct trace where a node is a blocked ray @param {number} a */
+		/** from the table; a direct trace where one of its nodes is a blocked ray @param {number} a */
 		const refrAt = a => {
 			// a ridge below the level horizon over floorM: outside the table, and beyond the ridge only lowFloor holds
 			if (a < seaAlt) return scale * atm.refraction(ho, Math.max(a, lowSea + 1e-7), R, lowFloor);
-			const tb = ladder.around(a, atm), A = tb.a, tab = tb.refr, N = tab.length;
-			let i = 0, j = N - 1;
-			if (a <= A[0]) j = 1;
-			else if (a >= A[N - 1]) i = N - 2;
-			else { while (j - i > 1) { const k = (i + j) >> 1; if (A[k] <= a) i = k; else j = k; } }
-			i = Math.min(i, N - 2);
-			if (tb.rough[i]) return scale * atm.refraction(ho, a, R, floorM, near);
-			const slope = (/** @type {number} */ k) => {
-				if (k <= 0) return (tab[1] - tab[0]) / (A[1] - A[0]);
-				if (k >= N - 1) return (tab[N - 1] - tab[N - 2]) / (A[N - 1] - A[N - 2]);
-				const h0 = A[k] - A[k - 1], h1 = A[k + 1] - A[k];
-				return ((tab[k] - tab[k - 1]) / h0 * h1 + (tab[k + 1] - tab[k]) / h1 * h0) / (h0 + h1);
-			};
-			const h = A[i + 1] - A[i], t = (a - A[i]) / h, t2 = t * t, t3 = t2 * t;
-			const v = (2 * t3 - 3 * t2 + 1) * tab[i] + (t3 - 2 * t2 + t) * h * slope(i)
-				+ (-2 * t3 + 3 * t2) * tab[i + 1] + (t3 - t2) * h * slope(i + 1);
+			const v = ladder.at(a, atm);
 			return scale * (Number.isFinite(v) ? v : atm.refraction(ho, a, R, floorM, near));
+		};
+		/** @param {number} t @param {number} from @returns {(app: number) => boolean} see HorizonThresholds */
+		const clearFrom = (t, from) => {
+			const over = ladder.clearFrom(t + LEAST_SLACK_DEG, from, scale, atm);
+			// a ridge below seaAlt is seen past floorM's surface, over lowFloor's; its threshold is from a ray of its own (refrAt)
+			const overLow = from >= seaAlt || over > seaAlt ? Infinity
+				: this._refractionLadder(atm, ho, R, lowSea, lowFloor).clearFrom(t + THRESHOLD_SLACK_DEG, from, scale, atm);
+			return app => app >= (app < seaAlt ? overLow : over);
 		};
 		const azimuthDeg = order.map(azOf);
 		/** @type {(k: number) => number} */
@@ -2739,7 +2824,8 @@ export default class ROYSPACalculator extends SPACalculator {
 				return thr[k];
 			};
 			// every point is at or above the sea horizon over lowFloor (lowSea), so its threshold is at or above
-			// that horizon's (the true altitude climbs with the apparent one)
+			// that horizon's (the true altitude climbs with the apparent one, but for the part of a degree it can fall by
+			// in an inversion (clearFrom), well within the margin the search for the time starts with)
 			lowerBound = NaN;
 			// a true altitude no threshold of a point seen at or above apparent altitude `app` is below, from one ray
 			// rather than the table: the same climb, less THRESHOLD_SLACK_DEG for the table's interpolation
@@ -2754,7 +2840,7 @@ export default class ROYSPACalculator extends SPACalculator {
 		}
 		const lazyLower = Number.isNaN(lowerBound);
 		return {
-			azimuthDeg, appAt, leastApp, thrAt, thrFloor,
+			azimuthDeg, appAt, leastApp, thrAt, thrFloor, clearFrom,
 			// (air that changes only with height is the standard lapse rate's: it bends light less the higher it is)
 			dipDeg: atm.thresholdDip && lowSea < 0 ? -lowSea * atm.thresholdDip(Math.min(base, floorM), ho, R) : 0,
 			// read by every sunrise traced with these thresholds; built on first read, since its refraction traces
@@ -2801,8 +2887,9 @@ export default class ROYSPACalculator extends SPACalculator {
 	 * @param {Temporal.PlainDate} date @param {GeoLocation} geo @param {HorizonPoint[]} profile
 	 * @param {'sunrise'|'sunset'} event @param {VisibleOptions} options
 	 * @param {{ heightM?: number, groundM?: number, nearM?: number }} [observer] see getHorizonThresholds
+	 * @param {number} [bestMs] a time to beat: NaN is returned where this one can't come before it (after it, at sunset)
 	 */
-	_visibleEvent(date, geo, profile, event, options, observer = { heightM: options.observerHeightM }) {
+	_visibleEvent(date, geo, profile, event, options, observer = { heightM: options.observerHeightM }, bestMs = NaN) {
 		const th = this._horizonThresholds(date, geo, profile, event, observer);
 		const sd = this.getApparentSolarRadius(date);
 		const limb = options.limb ?? 'any';
@@ -2814,6 +2901,8 @@ export default class ROYSPACalculator extends SPACalculator {
 		const az = th.azimuthDeg, n = az.length;
 
 		const maxGap = options.maxGapDeg ?? 10;
+		/** while set: whether a ridge seen no lower than this surely hides the Sun, up to the time to beat @type {((app: number) => boolean) | null} */
+		let hides = null;
 		/** threshold at an azimuth (circular interpolation); NaN inside a gap wider than maxGap @param {number} a */
 		const thresholdAt = a => {
 			a = ((a % 360) + 360) % 360;
@@ -2827,6 +2916,7 @@ export default class ROYSPACalculator extends SPACalculator {
 			const gap = ((az[hi] - az[lo]) % 360 + 360) % 360;
 			if (gap === 0) return Math.max(th.thrAt(lo), th.thrAt(hi));
 			if (gap > maxGap) return NaN;
+			if (hides?.(th.leastApp(lo)) && hides(th.leastApp(hi))) return Infinity;    // neither need be traced
 			const off = ((a - az[lo]) % 360 + 360) % 360;
 			const tLo = th.thrAt(lo), tHi = th.thrAt(hi);
 			return tLo + (tHi - tLo) * off / gap;
@@ -2876,21 +2966,47 @@ export default class ROYSPACalculator extends SPACalculator {
 			}
 			jd = steps[hi];
 		}
+		// the inversion rule's most: its whole correction scaled by the night-length part of the weight alone (the
+		// horizon part is at most 1), and none with path air
+		const corrects = options.inversionCorrection && event === 'sunrise' && !this._airIsPath(date, event, geo);
+		/** the latest moment (earliest, at sunset) at which this one can still be the best */
+		let last = NaN;
+		if (Number.isFinite(bestMs) && !this._earlySunImages) {
+			let lead = 0;
+			if (corrects) {
+				const night = this._nightHours(date, geo);
+				lead = INVERSION_SECONDS * (this._inversionRamp ? linearRamp(night, 12.5, 13.5) : night > 13 ? 1 : 0);
+				if (!(lead >= 0)) lead = INVERSION_SECONDS;
+			}
+			last = bestMs / 86400000 + JD_UNIX_EPOCH + dir * (lead + 2 * SEARCH_TOLERANCE_S) / 86400;
+			// the Sun climbs (sinks) steadily, so up to then its edge is never higher than then; and the directions it crosses
+			const [alt0, az0] = this._sunTrue(jd, geo), [alt1, az1] = this._sunTrue(last, geo);
+			const turn = (/** @type {number} */ a) => ((a - az0) % 360 + 540) % 360 - 180;
+			const spare = sd / Math.max(Math.cos(Math.max(Math.abs(alt0), Math.abs(alt1)) * DEG), 1e-6) + maxGap;
+			const a0 = Math.min(0, turn(az1)) - spare, a1 = Math.max(0, turn(az1)) + spare;
+			let from = Infinity;
+			for (let k = 0; k < n; k++) { const d = turn(az[k]); if (d >= a0 && d <= a1) from = Math.min(from, th.leastApp(k)); }
+			hides = th.clearFrom(alt1 + sd, from);
+		}
 		// fine scan
 		let prev = jd;
 		for (jd = prev + dir * fine; dir * (jdNoon - jd) > 0; prev = jd, jd += dir * fine) {
+			if (hides && dir * (jd - last) >= 0) {
+				if (!visible(last)) return NaN;
+				hides = null;
+			}
 			if (visible(jd)) break;
 		}
 		if (dir * (jdNoon - jd) <= 0) return NaN;
 		if (outside && Number.isNaN(thresholdAt(this._sunTrue(jd, geo)[1]))) return NaN;
-		// bisect between prev (not visible) and jd (visible) to ~1 ms
+		// bisect between prev (not visible) and jd (visible)
 		let a = prev, b = jd;
-		for (let i = 0; i < 30 && Math.abs(b - a) * 86400 > 1e-3; i++) {
+		for (let i = 0; i < 30 && Math.abs(b - a) * 86400 > SEARCH_TOLERANCE_S; i++) {
 			const m = (a + b) / 2;
 			if (visible(m)) b = m; else a = m;
 		}
 		let ms = (b - JD_UNIX_EPOCH) * 86400000;
-		if (options.inversionCorrection && event === 'sunrise' && !this._airIsPath(date, event, geo)) {
+		if (corrects) {
 			if (this._inversionRamp) ms -= INVERSION_SECONDS * 1000 * this._inversionWeight(date, geo, th, b);
 			else if (this._inversionLikely(date, geo, th, b)) ms -= INVERSION_SECONDS * 1000;
 		}
