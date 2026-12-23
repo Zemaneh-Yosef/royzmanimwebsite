@@ -597,7 +597,7 @@ export default class ZmanimList {
 	// ─── Next Upcoming Zman ───────────────────────────────────────────────────
 
 	/**
-	 * Work out today's and tomorrow's times that can be "up next" (and hand the rows to the notifications),
+	 * Work out today's and tomorrow's times that can be "up next", and last night's midnight (and hand the rows to the notifications),
 	 * then mark the next one. Call it whenever the times change (place, settings, refraction, a visible
 	 * sunrise); a zman passing only moves the marker (_upcomingPassed).
 	 */
@@ -620,6 +620,20 @@ export default class ZmanimList {
 					rows.push([zmanId, zman]);
 				}
 			}
+			zmanim.push(...this.upcomingExtras());
+		}
+
+		// Last night's midnight may still be ahead when it falls after 12 AM (daylight saving time, or west in the time
+		// zone); the rest of yesterday's list has passed by then, so only it is worked out, and only in the morning
+		this.changeDate(today, true);
+		if (Temporal.Instant.compare(Temporal.Now.instant(), this.zmanCalc.getHatzoth().toInstant()) < 0) {
+			this.changeDate(today.subtract({ days: 1 }), true);
+			const midnight = /** @type {typeof this.zmanimList} */ (Object.fromEntries(Object.entries(this.zmanimList).filter(([, zman]) => zman.function == 'getSolarMidnight')));
+			for (const [zmanId, zman] of Object.entries(this.jCal.getZmanimInfo(false, this.zmanCalc, midnight, this.dtF)))
+				if (zman.display == 1 && zman.zDTObj) {
+					zmanim.push(zman.zDTObj);
+					rows.push([zmanId, zman]);
+				}
 			zmanim.push(...this.upcomingExtras());
 		}
 

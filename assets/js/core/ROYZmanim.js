@@ -1073,7 +1073,7 @@ class ZemanFunctions extends ZemanimMathBase {
 		if ((this.config.fixedMil && ((!Array.isArray(humraConf) && humraConf.minutes !== null) || (Array.isArray(humraConf) && humraConf.some(conf => conf.minutes !== null))))
 		 || (!this.config.fixedMil && ((!Array.isArray(humraConf) && humraConf.degree == null) || (Array.isArray(humraConf) && humraConf.every(conf => conf.degree == null))))) {
 			let humraObj = Array.isArray(humraConf) ? humraConf.sort((humraObjA, humraObjB) => humraObjB.minutes - humraObjA.minutes)[0] : humraConf;
-			return { time: this.timeRange.current.listedSunset.add({ minutes: humraObj.minutes }), minutes: humraObj.minutes };
+			return { time: this.minutesAfterSunset(humraObj.minutes), minutes: humraObj.minutes };
 		}
 
 		if (!Array.isArray(humraConf) || humraConf.length == 1) {
@@ -1103,7 +1103,7 @@ class ZemanFunctions extends ZemanimMathBase {
 				else
 					degreeTzet = this.withHazeDelay(degreeTzet, lenientDegree.degree);
 
-				const sortedEntries = [degreeTzet, this.timeRange.current.listedSunset.add({ minutes: stringentFixed.minutes })]
+				const sortedEntries = [degreeTzet, this.minutesAfterSunset(stringentFixed.minutes)]
 					.sort(Temporal.ZonedDateTime.compare);
 
 				return sortedEntries[multiHandle == "LENIENT" ? 0 : sortedEntries.length - 1];
@@ -1141,6 +1141,15 @@ class ZemanFunctions extends ZemanimMathBase {
 					sortedDegrees[1]]
 					.sort(Temporal.ZonedDateTime.compare)[0]);
 		}
+	}
+
+	/**
+	 * Fixed minutes after the listed sunset, never later than halachic midnight, as Tzet Melakha by degrees (midnight
+	 * comes first only in the far north or south: with 40 minutes, from about 65 degrees)
+	 * @param {number} minutes
+	 */
+	minutesAfterSunset(minutes) {
+		return earlier(this.timeRange.current.listedSunset.add({ minutes }), this.getSolarMidnight());
 	}
 
 	getTzetRT() {
