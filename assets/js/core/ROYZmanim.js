@@ -130,10 +130,16 @@ function horizonHash(horizon) {
 }
 
 /**
+ * Part of the stored visible sunrises' fingerprint: change it with the calculation, so that times stored before are traced
+ * again. "edge1": the Sun's whole edge against the terrain, not 24 points of it.
+ */
+const VISIBLE_METHOD = "edge1";
+
+/**
  * Keep this config's visible sunrises between visits (visible-sunrise-store.js, which the caller loads), and use
  * the ones stored from the same data: the store key is the place, the visible options and the date; the
  * fingerprint is `refractionStamp` (which forecast / normals the atmosphere came from), the horizon's contents
- * and the settings that change the trace. No-op without IndexedDB (the notification server) or without a stamp.
+ * and the settings and method (VISIBLE_METHOD) that change the trace. No-op without IndexedDB (the notification server) or without a stamp.
  * @param {ZemanimConfig} config
  * @param {KosherZmanim.GeoLocation} geoLocation the place the calendar is for
  * @param {string | null | undefined} refractionStamp place-refraction.js Refraction.refractionStamp
@@ -145,7 +151,7 @@ export function persistVisibleSunrises(config, geoLocation, refractionStamp) {
 	const prefix = [g.getLatitude(), g.getLongitude(), g.getElevation(), g.getTimeZone(),
 		JSON.stringify({ inversionCorrection: true, ...config.visibleOptions })].join("|") + "|";
 	const fingerprint = [refractionStamp, horizonHash(config.horizon),
-		config.humidity === true ? "h" : "-", config.seaSurfaceLayer === true ? "s" : "-"].join("|");
+		config.humidity === true ? "h" : "-", config.seaSurfaceLayer === true ? "s" : "-", VISIBLE_METHOD].join("|");
 	persistedConfigs.set(config, { prefix, fingerprint });
 }
 

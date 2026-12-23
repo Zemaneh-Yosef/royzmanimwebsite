@@ -64,8 +64,9 @@
  *     has no inversion. The server sends, per azimuth, the highest terrain point under standard refraction
  *     and any other that would be highest in other air; the highest in the day's air is used. Where the air
  *     holds a duct (rays bending more sharply than the Earth curves), a ridge can show several images;
- *     the search for the highest is off by default (setTerrainImageSearch). Every point of the solar
- *     limb is tested against the profile at its own azimuth (ChaiTables' 2022 limb-sampling fix), and the
+ *     the search for the highest is off by default (setTerrainImageSearch). The whole
+ *     solar limb is tested against the profile, each point at its own azimuth (ChaiTables' 2022 limb-sampling
+ *     fix, but exactly: _visibleEvent; 24 points around it came up to 2.9 s late), and the
  *     refraction for each point is ray traced at its own apparent altitude for the observer's height.
  *     The semidiameter is date-based (ChaiTables' visible branch uses a fixed 16').
  *
@@ -188,14 +189,6 @@ const THRESHOLD_LEVEL_DEG = 0.02;
 const GAP_HALVINGS = 5;
 /** How far (deg) above the Sun's edge every ray is to lead for a ridge to surely hide it (clearFrom): the table is to 1e-4 */
 const LEAST_SLACK_DEG = 0.001;
-/** How often clearFrom halves a gap at most: to some 0.00002 deg, far finer than a horizon's own accuracy */
-const CLEAR_HALVINGS = 12;
-/**
- * How many times its bow (the middle's distance from the straight line between its ends) a stretch of the table is to
- * lie above the Sun for no ray in it to lead lower (clearFrom). A smooth curve strays from what its ends and middle show
- * by less than one bow; the rest is a margin (a choice).
- */
-const CLEAR_BOWS = 4;
 /** How closely a visible sunrise / sunset is searched for, s */
 const SEARCH_TOLERANCE_S = 1e-3;
 /**
@@ -1653,11 +1646,11 @@ class RefractionLadder {
 	 * The true altitude a ray leads to climbs with the apparent one from `climb` (level, unless a duct lies above the eye)
 	 * up: the higher a ray starts, the steeper it crosses each layer. A ray aimed below level turns back up at its lowest point, and just under a layer that bends
 	 * light more than the air beneath it (an inversion) its refraction can grow faster than it is raised: there the true
-	 * altitude falls. So below `climb` every stretch is looked into: it holds where both ends and the middle lie above t by
-	 * more than CLEAR_BOWS times the middle's distance from the straight line between the ends; else each half is looked into.
-	 * @param {number} t @param {number} from @param {number} climb @param {number} scale see _horizonThresholds @param {Medium} atm
+	 * altitude falls, by up to `dip` (Medium.thresholdDip) and within a few thousandths of a degree, which rays here and there
+	 * can miss. So a ray below `climb` is to lead that much above t: then no higher one leads below it.
+	 * @param {number} t @param {number} from @param {number} climb @param {number} dip @param {number} scale see _horizonThresholds @param {Medium} atm
 	 */
-	clearFrom(t, from, climb, scale, atm) {
+	clearFrom(t, from, climb, dip, scale, atm) {
 		/** (no such ray: not known) @param {number} a */
 		const over = a => { const v = this.ray(a, atm); return Number.isFinite(v) ? a - scale * v - t : -Infinity; };
 		const level = Math.max(0, Math.ceil((climb - this.seaAlt) / LADDER_STEP_DEG));
@@ -1668,15 +1661,12 @@ class RefractionLadder {
 			while (low - below > THRESHOLD_SLACK_DEG) { const m = (low + below) / 2; if (over(m) < 0) below = m; else low = m; }
 			return low;
 		}
-		/** from q down to p; `low` follows as far as it holds @param {number} p @param {number} q @param {number} depth @returns {boolean} */
-		const holds = (p, q, depth) => {
-			const m = (p + q) / 2, fp = over(p), fm = over(m), fq = over(q);
-			if (Math.min(fp, fm, fq) >= CLEAR_BOWS * Math.abs(fm - (fp + fq) / 2)) { low = p; return true; }
-			return depth > 0 && holds(m, q, depth - 1) && holds(p, m, depth - 1);
-		};
-		for (let g = level - 1; g >= 0; g--)
-			if (low <= from || !holds(this.altitude(g), this.altitude(g + 1), CLEAR_HALVINGS)) return low;
-		return this.seaAlt;
+		/** @param {number} a */
+		const clear = a => over(a) >= (a < climb ? dip : 0);
+		let below = Math.max(from, this.seaAlt);
+		if (below >= low || clear(below)) return Math.min(below, low);
+		while (low - below > LEAST_SLACK_DEG) { const m = (low + below) / 2; if (clear(m)) low = m; else below = m; }
+		return low;
 	}
 
 	/** The whole table up to half a degree above maxApp @param {number} maxApp @param {Medium} atm @returns {RefractionTable} */
@@ -1761,7 +1751,7 @@ class RefractionLadder {
  */
 
 /**
- * @typedef {{ limbPoints?: number, stepSeconds?: number, maxGapDeg?: number, inversionCorrection?: boolean,
+ * @typedef {{ stepSeconds?: number, maxGapDeg?: number, inversionCorrection?: boolean,
  *             limb?: 'any' | 'top' | 'bottom' | 'full', observerHeightM?: number }} VisibleOptions
  *   observerHeightM: the eye's height above sea level when it differs from the GeoLocation's elevation -
  *   in practice below sea level, which a GeoLocation cannot hold (HorizonSet points carry it themselves).
@@ -2126,7 +2116,7 @@ export default class ROYSPACalculator extends SPACalculator {
 	 *   within it: azimuths in a gap wider than maxGapDeg (default 10) count as unknown, and NaN is
 	 *   returned if the Sun is there when it would appear.
 	 * @param {VisibleOptions} [options]
-	 *   limbPoints: points tested around the solar limb (default 24); stepSeconds: scan step (default 10);
+	 *   stepSeconds: scan step (default 10);
 	 *   limb: 'any' (default) or 'top' (see VisibleOptions)
 	 *   inversionCorrection: apply Keller & Hall's (2022) correction for dawn inversion layers - sunrise
 	 *   15 s earlier when the night is longer than 13 h and the Sun rises over a horizon within 0.01 deg
@@ -2861,13 +2851,13 @@ export default class ROYSPACalculator extends SPACalculator {
 		const clearFrom = (t, from) => {
 			// where every ridge asked about is clear of the sea horizon
 			if (aboveSea(from)) {
-				const over = /** @type {RefractionLadder} */ (openLadder()).clearFrom(t + LEAST_SLACK_DEG, from, climbDeg(), scale, atm);
+				const over = /** @type {RefractionLadder} */ (openLadder()).clearFrom(t + LEAST_SLACK_DEG, from, climbDeg(), dipDeg(), scale, atm);
 				return app => app >= from && app >= over;
 			}
-			const sea = seaAlt(), over = ladder().clearFrom(t + LEAST_SLACK_DEG, from, climbDeg(), scale, atm);
+			const sea = seaAlt(), over = ladder().clearFrom(t + LEAST_SLACK_DEG, from, climbDeg(), dipDeg(), scale, atm);
 			// a ridge below seaAlt is seen past floorM's surface, over lowFloor's; its threshold is from a ray of its own (refrAt)
 			const overLow = from >= sea || over > sea ? Infinity
-				: this._refractionLadder(atm, ho, R, lowSea(), lowFloor).clearFrom(t + THRESHOLD_SLACK_DEG, from, climbDeg(), scale, atm);
+				: this._refractionLadder(atm, ho, R, lowSea(), lowFloor).clearFrom(t + THRESHOLD_SLACK_DEG, from, climbDeg(), dipDeg(), scale, atm);
 			return app => app >= (app < sea ? overLow : over);
 		};
 		const azimuthDeg = order.map(azOf);
@@ -2992,8 +2982,8 @@ export default class ROYSPACalculator extends SPACalculator {
 		const sd = this.getApparentSolarRadius(date);
 		const limb = options.limb ?? 'any';
 		if (!['any', 'top', 'bottom', 'full'].includes(limb)) throw new Error(`Unknown limb option '${limb}'`);
-		const single = limb === 'top' ? Math.PI / 2 : limb === 'bottom' ? -Math.PI / 2 : null;
-		const nLimb = single != null ? 1 : options.limbPoints ?? 24;
+		/** the one point that counts, in semidiameters above the centre; null: the whole edge */
+		const single = limb === 'top' ? 1 : limb === 'bottom' ? -1 : null;
 		const all = limb === 'full';
 		const fine = (options.stepSeconds ?? 10) / 86400;
 		const az = th.azimuthDeg, n = az.length;
@@ -3001,38 +2991,93 @@ export default class ROYSPACalculator extends SPACalculator {
 		const maxGap = options.maxGapDeg ?? 10;
 		/** while set: whether a ridge seen no lower than this surely hides the Sun, up to the time to beat @type {((app: number) => boolean) | null} */
 		let hides = null;
+		/** @param {number} a */
+		const turn = a => ((a % 360) + 360) % 360;
+		/** the last point at or before an azimuth in [0, 360), around the circle @param {number} a */
+		const before = a => {
+			if (a < az[0] || a >= az[n - 1]) return n - 1;
+			let lo = 0, hi = n - 1;
+			while (hi - lo > 1) { const m = (lo + hi) >> 1; if (az[m] <= a) lo = m; else hi = m; }
+			return lo;
+		};
 		/** threshold at an azimuth (circular interpolation); NaN inside a gap wider than maxGap @param {number} a */
 		const thresholdAt = a => {
-			a = ((a % 360) + 360) % 360;
-			/** @type {number} */ let lo;
-			/** @type {number} */ let hi;
-			if (a < az[0] || a >= az[n - 1]) { lo = n - 1; hi = 0; }
-			else {
-				lo = 0; hi = n - 1;
-				while (hi - lo > 1) { const m = (lo + hi) >> 1; if (az[m] <= a) lo = m; else hi = m; }
-			}
-			const gap = ((az[hi] - az[lo]) % 360 + 360) % 360;
+			a = turn(a);
+			const lo = before(a), hi = (lo + 1) % n;
+			const gap = turn(az[hi] - az[lo]);
 			if (gap === 0) return Math.max(th.thrAt(lo), th.thrAt(hi));
 			if (gap > maxGap) return NaN;
 			if (hides?.(th.leastApp(lo)) && hides(th.leastApp(hi))) return Infinity;    // neither need be traced
-			const off = ((a - az[lo]) % 360 + 360) % 360;
+			const off = turn(a - az[lo]);
 			const tLo = th.thrAt(lo), tHi = th.thrAt(hi);
 			return tLo + (tHi - tLo) * off / gap;
 		};
 		let outside = false;
-		/** @param {number} jd @returns {boolean} */
+		/**
+		 * Whether the Sun counts as seen. Between two neighbouring points the threshold is a straight line, so the point of the
+		 * Sun's edge that stands highest over it (the upper edge), or lowest ('full': the lower edge), is known exactly: where the
+		 * edge, sd sqrt(1 - (d / half)^2) from the centre at d degrees of azimuth from it, runs parallel to the line; or the
+		 * nearer end of the stretch. @param {number} jd @returns {boolean}
+		 */
 		const visible = jd => {
 			const [alt, azi] = this._sunTrue(jd, geo);
-			const c = Math.max(Math.cos(alt * DEG), 1e-6);
-			for (let i = 0; i < nLimb; i++) {
-				const t = single ?? 2 * Math.PI * i / nLimb;
-				const lim = thresholdAt(azi + sd * Math.cos(t) / c);
-				if (Number.isNaN(lim)) { outside = true; if (all) return false; continue; }
-				const clear = alt + sd * Math.sin(t) >= lim;
-				if (clear && !all) return true;        // 'any' / 'top' / 'bottom': this point is enough
-				if (!clear && all) return false;       // 'full': every point must be clear
+			if (single !== null) {
+				const lim = thresholdAt(azi);
+				if (Number.isNaN(lim)) outside = true;
+				return alt + single * sd >= lim;
+			}
+			/** half the disk's width in azimuth */
+			const half = Math.min(180, sd / Math.max(Math.cos(alt * DEG), 1e-6));
+			const west = turn(azi - half);
+			let k = before(west), at = -half - turn(west - az[k]);      // at: point k's azimuth from the Sun's centre
+			for (let i = 0; i <= n && at < half; i++) {                 // (once around, and the first stretch's rest)
+				const next = (k + 1) % n, gap = turn(az[next] - az[k]);
+				const a = Math.max(at, -half), b = Math.min(at + gap, half);
+				if (b > a) {
+					if (gap > maxGap) { outside = true; if (all) return false; }
+					else if (hides?.(th.leastApp(k)) && hides(th.leastApp(next))) { if (all) return false; }    // neither need be traced
+					else {
+						const from = th.thrAt(k), rise = (th.thrAt(next) - from) / gap, s = rise * half;
+						const d = Math.min(b, Math.max(a, (all ? s : -s) / Math.hypot(sd, s) * half));
+						const edge = sd * Math.sqrt(Math.max(0, 1 - (d / half) ** 2));
+						const clear = alt + (all ? -edge : edge) >= from + rise * (d - at);
+						if (clear && !all) return true;        // 'any': this point is enough
+						if (!clear && all) return false;       // 'full': every point must be clear
+					}
+				}
+				at += gap; k = next;
 			}
 			return all;
+		};
+
+		/**
+		 * The first moment from p (not seen) to q, a step apart, at which the Sun is seen, and one before it at which it is not,
+		 * with nothing missed between them; null: none. Through a gap between ridges the Sun can be seen for less than a step.
+		 * Its altitude and azimuth run straight in so short a time, so over each stretch between two points the edge stands
+		 * highest when one of the points passes that place of the edge where it runs parallel to the Sun's path (for a single
+		 * point of the disk, when it passes a point), or at p or q: those moments are looked at. ('full': only q.)
+		 * @param {number} p @param {number} q @returns {[number, number] | null}
+		 */
+		const firstSeen = (p, q) => {
+			let unseen = p;
+			if (!all) {
+				const [alt0, az0] = this._sunTrue(p, geo), [alt1, az1] = this._sunTrue(q, geo);
+				const go = turn(az1 - az0 + 180) - 180, fwd = go > 0;
+				let d = 0;                                            // that place, from the Sun's centre (deg of azimuth)
+				if (single === null) {
+					const half = Math.min(180, sd / Math.max(Math.cos(alt0 * DEG), 1e-6)), w = -(alt1 - alt0) * half / (sd * go);
+					d = half * w / Math.hypot(1, w);
+				}
+				const start = turn(az0 + d);
+				for (let i = 0, k = fwd ? (before(start) + 1) % n : before(start); go !== 0 && i < n; i++, k = (k + (fwd ? 1 : n - 1)) % n) {
+					const f = turn(fwd ? az[k] - start : start - az[k]) / Math.abs(go);
+					if (!(f < 1)) break;
+					const t = p + (q - p) * f;
+					if (visible(t)) return [unseen, t];
+					unseen = t;
+				}
+			}
+			return visible(q) ? [unseen, q] : null;
 		};
 
 		// Local apparent noon as a Julian day (getUTCNoon is modulo 24 h, so pick the right day).
@@ -3088,17 +3133,22 @@ export default class ROYSPACalculator extends SPACalculator {
 		}
 		// fine scan
 		let prev = jd;
+		/** @type {[number, number] | null} */
+		let seen = null;
 		for (jd = prev + dir * fine; dir * (jdNoon - jd) > 0; prev = jd, jd += dir * fine) {
-			if (hides && dir * (jd - last) >= 0) {
-				if (!visible(last)) return NaN;
+			seen = firstSeen(prev, jd);
+			if (hides && dir * (jd - last) >= 0) {             // the step that reaches the time to beat
+				if (!seen || dir * (seen[0] - last) > 0) return NaN;
 				hides = null;
+				seen = firstSeen(prev, jd);                    // (past it a ridge ruled out may no longer hide the Sun)
 			}
-			if (visible(jd)) break;
+			if (seen) break;
 		}
-		if (dir * (jdNoon - jd) <= 0) return NaN;
+		if (!seen) return NaN;
+		jd = seen[1];
 		if (outside && Number.isNaN(thresholdAt(this._sunTrue(jd, geo)[1]))) return NaN;
 		// bisect between prev (not visible) and jd (visible)
-		let a = prev, b = jd;
+		let [a, b] = seen;
 		for (let i = 0; i < 30 && Math.abs(b - a) * 86400 > SEARCH_TOLERANCE_S; i++) {
 			const m = (a + b) / 2;
 			if (visible(m)) b = m; else a = m;
