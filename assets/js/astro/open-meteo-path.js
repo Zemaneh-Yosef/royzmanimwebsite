@@ -190,13 +190,20 @@ function destination(lat, lon, azDeg, dM) {
 	return [p2 / DEG, ((l2 / DEG + 540) % 360) - 180];
 }
 
-/** Solar declination (deg), low precision. @param {number} ms epoch ms */
-function declination(ms) {
+/** How often eventTime takes the Sun's place again at the time found: by the third it moves under 0.01 s, up to 65 deg of latitude */
+const EVENT_PASSES = 3;
+
+/**
+ * The Sun's declination and the equation of time (how far the sundial is ahead of the clock), both deg, low precision
+ * (Astronomical Almanac: 0.01 deg, 0.1 min). @param {number} ms epoch ms
+ */
+function sunAt(ms) {
 	const n = ms / 86400000 - 10957.5;                        // days from J2000
 	const g = (357.529 + 0.98560028 * n) * DEG;
 	const q = 280.459 + 0.98564736 * n;
 	const L = (q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * DEG;
-	return Math.asin(Math.sin(23.439 * DEG) * Math.sin(L)) / DEG;
+	const ra = Math.atan2(Math.cos(23.439 * DEG) * Math.sin(L), Math.cos(L)) / DEG;
+	return { dec: Math.asin(Math.sin(23.439 * DEG) * Math.sin(L)) / DEG, ahead: (((q - ra) % 360) + 540) % 360 - 180 };
 }
 
 /**
@@ -204,23 +211,28 @@ function declination(ms) {
  * @param {number} lat @param {number} ms epoch ms near the event @param {'sunrise'|'sunset'} event
  */
 export function eventAzimuth(lat, ms, event) {
-	const c = Math.max(-1, Math.min(1, Math.sin(declination(ms) * DEG) / Math.cos(lat * DEG)));
+	const c = Math.max(-1, Math.min(1, Math.sin(sunAt(ms).dec * DEG) / Math.cos(lat * DEG)));
 	const a = Math.acos(c) / DEG;
 	return event === 'sunrise' ? a : 360 - a;
 }
 
 /**
- * Rough sunrise / sunset time (epoch ms) of a date at a place; NaN if the Sun doesn't rise or set.
+ * Sunrise / sunset (epoch ms) of a date at a place over a flat horizon, to a few seconds, as the server reckons it for its
+ * profiles (sun_event); NaN if the Sun doesn't rise or set.
  * @param {{year:number, month:number, day:number}} date @param {number} lat @param {number} lon
  * @param {'sunrise'|'sunset'} event
  */
 export function eventTime(date, lat, lon, event) {
-	const noon = Date.UTC(date.year, date.month - 1, date.day, 12) - lon / 15 * 3600000;
-	const dec = declination(noon) * DEG;
-	const cosH = (Math.sin(-0.833 * DEG) - Math.sin(lat * DEG) * Math.sin(dec)) / (Math.cos(lat * DEG) * Math.cos(dec));
-	if (cosH < -1 || cosH > 1) return NaN;
-	const H = Math.acos(cosH) / DEG;
-	return noon + (event === 'sunrise' ? -H : H) / 15 * 3600000;   // equation of time ignored (< 17 min)
+	const noon = Date.UTC(date.year, date.month - 1, date.day, 12) - lon / 15 * 3600000;    // by the mean Sun
+	let t = noon;
+	for (let i = 0; i < EVENT_PASSES; i++) {
+		const { dec, ahead } = sunAt(t), d = dec * DEG;
+		const cosH = (Math.sin(-0.833 * DEG) - Math.sin(lat * DEG) * Math.sin(d)) / (Math.cos(lat * DEG) * Math.cos(d));
+		if (cosH < -1 || cosH > 1) return NaN;
+		const H = Math.acos(cosH) / DEG;
+		t = noon + ((event === 'sunrise' ? -H : H) - ahead) / 15 * 3600000;
+	}
+	return t;
 }
 
 /** value of an hourly column at time t (epoch ms), linear; NaN outside or at gaps */
