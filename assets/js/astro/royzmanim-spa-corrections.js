@@ -945,7 +945,9 @@ function buildColumn(prof, surfaceLayer, humidity = false, latitudeDeg = NaN) {
 		return [N, REFR_K * (P * dlp - VAPOUR_BETA * e * dle) / T - N * dT / T];
 	};
 	// Tabulate for speed: 2 m steps to 3 km, 20 m steps to the top (COL_* below). The lowest few metres
-	// (the surface layer over water) stay exact; elsewhere linear interpolation is far below 0.01".
+	// (the surface layer over water) stay exact, and so do the steps that hold a level of the profile: there the temperature's
+	// slope jumps, and with it dN/dz, which the table would smear over 2 m (up to 24 s of sunrise in a strong inversion, 0.7 s
+	// in recorded forecasts). Elsewhere linear interpolation is far below 0.01".
 	// The table is filled as the rays reach it: a medium serves one date and event, and its rays touch only
 	// a fraction of the ~4,500 heights (about a tenth), so tabulating them all up front was most of the
 	// medium's cost. Its memory is likewise taken a page of COL_PAGE heights at a time, as the rays reach
@@ -953,16 +955,22 @@ function buildColumn(prof, surfaceLayer, humidity = false, latitudeDeg = NaN) {
 	const size = COL_N1 + COL_N2 + 2;
 	/** @type {ColumnTable} */
 	const table = {
-		pages: new Array(Math.ceil(size / COL_PAGE)).fill(null), filled: new Uint8Array(size), exact,
+		pages: new Array(Math.ceil(size / COL_PAGE)).fill(null), filled: new Uint8Array(size), exact, thin: [],
 		/** @param {number} i */
 		fill(i) {
 			const z = i <= COL_N1 ? i * COL_D1 : COL_Z1 + (i - COL_N1) * COL_D2;
 			const v = exact(z);
 			const page = table.pages[i >> COL_PAGE_BITS] ??= new Float64Array(2 * COL_PAGE);
 			const k = (i & (COL_PAGE - 1)) << 1;
-			page[k] = v[0]; page[k + 1] = v[1]; table.filled[i] = 1;
+			page[k] = v[0]; page[k + 1] = v[1]; table.filled[i] |= 1;
 		},
 	};
+	zs.forEach((z, j) => {
+		const x = z < COL_Z1 ? z / COL_D1 : COL_N1 + (z - COL_Z1) / COL_D2;
+		// (a level at one of the table's own heights: the steps on both sides, since that height can have only one of its slopes)
+		for (const i of [Math.ceil(x) - 1, Math.floor(x)]) if (i >= 0 && i < size) table.filled[i] |= 2;
+		if (j && z - zs[j - 1] <= (z < COL_Z1 ? COL_D1 : COL_D2)) table.thin.push((zs[j - 1] + z) / 2);
+	});
 	const pair = new Float64Array(2);
 	/** @type {((z: number) => [number, number]) & { table: ColumnTable }} */
 	const column = Object.assign((/** @type {number} */ z) => {
@@ -981,17 +989,18 @@ const COL_PAGE_BITS = 6, COL_PAGE = 1 << COL_PAGE_BITS;
 /**
  * A column's lazily filled table of N and dN/dz, plus the exact model for what the table doesn't cover.
  * Height i is at pages[i >> COL_PAGE_BITS][2k] (N) and [2k + 1] (dN/dz), k = i & (COL_PAGE - 1); a page is
- * null until one of its heights is filled (filled[i]).
+ * null until one of its heights is filled (filled[i] & 1). filled[i] & 2: a level lies from height i to i + 1, where the exact model
+ * is used. thin: the middle of each layer between two levels no thicker than a step, which sampling by steps can miss.
  * Plain data rather than a closure per column, so the ray tracer's lookups all go through one function
  * (columnInto) that the engine can inline: a closure per column made that call site see one function per
  * column, too many to inline.
- * @typedef {{ pages: (Float64Array | null)[], filled: Uint8Array,
+ * @typedef {{ pages: (Float64Array | null)[], filled: Uint8Array, thin: number[],
  *             exact: (z: number) => [number, number], fill: (i: number) => void }} ColumnTable
  */
 
 /**
  * N and dN/dz at z written to out[o], out[o + 1] (no allocation: the ray tracer's inner loop).
- * The lowest few metres (the surface layer over water) and anything above the table stay exact.
+ * The lowest few metres (the surface layer over water), the steps holding a level and anything above the table stay exact.
  * @param {ColumnTable} t @param {number} z @param {Float64Array} out @param {number} o
  */
 function columnInto(t, z, out, o) {
@@ -1000,8 +1009,11 @@ function columnInto(t, z, out, o) {
 	const i = Math.floor(x);
 	if (i >= COL_N1 + COL_N2 + 1) { const v = t.exact(z); out[o] = v[0]; out[o + 1] = v[1]; return; }
 	const filled = t.filled;
-	if (!filled[i]) t.fill(i);
-	if (!filled[i + 1]) t.fill(i + 1);
+	if (filled[i] !== 1) {
+		if (filled[i] & 2) { const v = t.exact(z); out[o] = v[0]; out[o + 1] = v[1]; return; }
+		t.fill(i);
+	}
+	if (!(filled[i + 1] & 1)) t.fill(i + 1);
 	const f = x - i, k = (i & (COL_PAGE - 1)) << 1;
 	const a = /** @type {Float64Array} */ (t.pages[i >> COL_PAGE_BITS]);
 	// height i + 1 is on the same page, or first on the next
@@ -1058,6 +1070,8 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 	const ds = sorted.map(p => p.distanceKm * 1000);
 	const cols = sorted.map(p => buildColumn(p, surfaceLayer, humidity, latitudeDeg));
 	const tabs = cols.map(c => c.table);
+	/** heights in the layers that sampling every COL_D1 would miss (ColumnTable.thin), ascending */
+	const thin = [...new Set(tabs.flatMap(t => t.thin))].sort((a, b) => a - b);
 	const moist = humidity && sorted.some(p => (p.levels ?? []).some(l => Number.isFinite(l.td) || Number.isFinite(l.rh)));
 	/** N, dN/dz, dN/dd: the field at the point fieldAt() was last asked for */
 	const F = new Float64Array(3);
@@ -1112,13 +1126,17 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 		const t = tabs[tabs.length - 1], rMax = R + COL_Z1 + (COL_N2 + 1) * COL_D2;
 		let i = COL_N1 + COL_N2 + 1;
 		for (; i >= 0; i--) {
-			if (!t.filled[i]) t.fill(i);
+			if (!(t.filled[i] & 1)) t.fill(i);
 			const page = /** @type {Float64Array} */ (t.pages[i >> COL_PAGE_BITS]), k = (i & (COL_PAGE - 1)) << 1;
 			if (!(1 + page[k] + rMax * page[k + 1] >= 0)) break;
 		}
 		const lowest = i + 1;
 		z = lowest > COL_N1 + COL_N2 + 1 ? Infinity
 			: Math.max(COL_ZEXACT, lowest <= COL_N1 ? lowest * COL_D1 : COL_Z1 + (lowest - COL_N1) * COL_D2);
+		for (const h of t.thin) {
+			const [N, dN] = t.exact(h);
+			if (h > z && !(1 + N + rMax * dN >= 0)) z = h + COL_D2;       // (past that layer, thinner than COL_D1)
+		}
 		climbSafeFrom.set(R, z);
 		return z;
 	};
@@ -1216,7 +1234,7 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 	const nearCol = cols[0];
 	/** minCurvature's bands: least bending with height, greatest change along the ground @type {Map<number, [number, number]>} */
 	const curvatures = new Map();
-	/** thresholdDip's K by radius: each column's, every COL_D1 from LOWEST_LAND_M to COL_Z1 @type {Map<number, Float64Array[]>} */
+	/** thresholdDip's K by radius: each column's, every COL_D1 from LOWEST_LAND_M to COL_Z1, and in the thin layers @type {Map<number, { zs: number[], Ks: Float64Array[] }>} */
 	const bendings = new Map();
 	return {
 		key: (key ?? 'path|' + hashString(JSON.stringify(sorted))) + (surfaceLayer ? '|sl' : '') + (moist ? '|h' : '')
@@ -1233,11 +1251,11 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 		maxCurvature(zLo, zHi) {
 			const v = new Float64Array(2);
 			let best = -Infinity;
-			for (const t of tabs)
-				for (let z = Math.max(0, zLo); z <= zHi; z += 2) {
-					columnInto(t, z, v, 0);
-					best = Math.max(best, -v[1] / (1 + v[0]));
-				}
+			for (const t of tabs) {
+				const at = (/** @type {number} */ z) => { columnInto(t, z, v, 0); best = Math.max(best, -v[1] / (1 + v[0])); };
+				for (let z = Math.max(0, zLo); z <= zHi; z += 2) at(z);
+				for (const z of thin) if (z >= Math.max(0, zLo) && z <= zHi) at(z);
+			}
 			return best;
 		},
 		// the least a ray between those heights bends towards the Earth (per metre), negative where it can bend away
@@ -1253,7 +1271,9 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 				if (!band) {
 					band = [Infinity, 0];
 					const v = new Float64Array(4);
-					for (let z = b * CURVATURE_BAND_M; z <= (b + 1) * CURVATURE_BAND_M; z += COL_D1)
+					const from = b * CURVATURE_BAND_M, to = (b + 1) * CURVATURE_BAND_M, zs = thin.filter(z => z > from && z < to);
+					for (let z = from; z <= to; z += COL_D1) zs.push(z);
+					for (const z of zs)
 						for (let j = 0; j < tabs.length; j++) {
 							columnInto(tabs[j], z, v, 0);
 							band[0] = Math.min(band[0], -v[1] / (1 + v[0]));
@@ -1282,17 +1302,26 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 			let rows = bendings.get(R);
 			if (!rows) {
 				const v = new Float64Array(2);
-				rows = tabs.map(t => Float64Array.from({ length: (COL_Z1 - LOWEST_LAND_M) / COL_D1 + 1 }, (_, i) => {
-					columnInto(t, LOWEST_LAND_M + i * COL_D1, v, 0);
+				const zs = thin.filter(z => z > LOWEST_LAND_M && z < COL_Z1);
+				for (let z = LOWEST_LAND_M; z <= COL_Z1; z += COL_D1) zs.push(z);
+				zs.sort((a, b) => a - b);
+				rows = { zs, Ks: tabs.map(t => Float64Array.from(zs, z => {
+					columnInto(t, z, v, 0);
 					const k = -v[1] / (1 + v[0]) * R;
 					return k < 1 ? k / (1 - k) : Infinity;
-				}));
+				})) };
 				bendings.set(R, rows);
 			}
-			const at = (/** @type {number} */ z) => Math.min(Math.max(Math.floor((z - LOWEST_LAND_M) / COL_D1), 0), rows[0].length - 1);
+			const { zs, Ks } = rows;
+			/** the last of zs at or below z */
+			const at = (/** @type {number} */ z) => {
+				let lo = 0, hi = zs.length;
+				while (hi - lo > 1) { const m = (lo + hi) >> 1; if (zs[m] <= z) lo = m; else hi = m; }
+				return lo;
+			};
 			const from = at(zLo), eye = at(ho);
 			let most = 0;
-			for (const K of rows) {
+			for (const K of Ks) {
 				let rises = 0, least = K[from], above = 0;
 				for (let i = from + 1; i <= eye; i++) { if (K[i] > K[i - 1]) rises += K[i] - K[i - 1]; if (K[i] < least) least = K[i]; }
 				for (let i = eye; i < K.length; i++) if (K[i] > above) above = K[i];

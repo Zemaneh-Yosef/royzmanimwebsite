@@ -132,9 +132,10 @@ function horizonHash(horizon) {
 /**
  * Part of the stored visible sunrises' fingerprint: change it with the calculation, so that times stored before are traced
  * again. "edge1": the Sun's whole edge against the terrain, not 24 points of it; "hour1": the forecast read at the event's
- * hour by the true Sun, not the mean one (open-meteo-path.js eventTime).
+ * hour by the true Sun, not the mean one (open-meteo-path.js eventTime); "air1": the air's bends at the forecast's own heights
+ * exact, not smeared over 2 m (buildColumn).
  */
-const VISIBLE_METHOD = "edge1|hour1";
+const VISIBLE_METHOD = "edge1|hour1|air1";
 
 /**
  * Keep this config's visible sunrises between visits (visible-sunrise-store.js, which the caller loads), and use
