@@ -66,19 +66,22 @@ All pass, run from the repository root (they need `temporal-polyfill`, and the t
 - `node scripts/check-refraction-cells.mjs`: what is reused where. Its last section still expected a stored fallback forecast
   to be used again; since `81c8625` it is asked for again on every load, unless Open-Meteo said to wait. It now checks that.
 
-By hand: in a browser with made-up weather, a reload asked for no forecast, and two parts of Jerusalem got netz within 1 ms of
-each other. With real forecasts, outside a browser, Jerusalem's and Tzfat's netz stayed within 0.01 s over a 500 m move.
+By hand, in a browser with real weather (24 December, Jerusalem): netz's own air was there 2 s after opening the page, a reload
+asked for no forecast, and two parts of the city 6 km apart got netz within 1 ms of each other on all nine days compared.
+Outside a browser, Jerusalem's and Tzfat's netz stayed within 0.01 s over a 500 m move.
 
 ## Before main
 
-1. **Load the page in a browser with real weather.** The one try met Open-Meteo's daily limit and used the fallback.
-2. **Check the notification server.** Its code is not in this repository. If it uses these modules, the extra calls could reach
-   the daily limit.
+**Check the notification server.** Its code is not in this repository. If it uses these modules, the extra calls could reach the
+daily limit.
 
 ## Known consequences
 
-- **More calls:** a first load costs roughly 100 to 400, against about 130 before in Israel. Free limits: 600 a minute, 5,000 an
-  hour, 10,000 a day (https://open-meteo.com/en/pricing). A print of several places could reach the first.
+- **More calls:** Jerusalem's first load costs 273 (Thursday, 11 days, two models; 1.8 a forecast point, 1 a ground height), not
+  counting the archive's and the haze's. Another place in a stored area cost 217. Free limits: 600 a minute, 5,000 an hour,
+  10,000 a day (https://open-meteo.com/en/pricing). A print of several places could reach the first.
+- **Birkat Halevana's panel** loads the moon's horizon right after the page's own load, before the forecast was stored, and
+  so downloaded it again (446 calls). A load now waits for the save of a forecast that would serve it (`forecastSaving`).
 - **Later dates** than the last day downloaded use typical air, and so does the whole of a print that runs past it.
 - **Netz's point is the one that wins in standard air.** In the day's real air another may win; netz is then still computed
   for every point, all with the first one's air.

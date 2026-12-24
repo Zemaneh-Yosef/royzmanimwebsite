@@ -152,6 +152,26 @@ await load([31.7815, 35.22]); await settle();
 check(asked.length === 0, '170 m away: no request');
 await load([31.7835, 35.22]); await settle();
 check(asked.filter(x => x.kind === 'forecast').length > 0 && !asked.some(x => x.cells?.some(c => c[0] === 31.8 && c[1] === 35.24)), '390 m away: the person\'s own air again, netz\'s from storage');
+{
+	// the page's load, then at once Birkat Halevana's (moon), before the page was idle and the forecast stored
+	const idle = globalThis.requestIdleCallback, waiting = [];
+	globalThis.requestIdleCallback = fn => waiting.push(fn);
+	const forecasts = () => asked.filter(x => x.kind === 'forecast').length;
+	const place = [31.86, 35.25];
+	asked = [];
+	const first = await load(place), once = forecasts();
+	const moon = load(place, { moon: true });
+	// another place doesn't wait for this one's (its own save is held up too, which is no matter)
+	const other = await Promise.race([load([31.72, 35.28]).then(() => true), new Promise(r => setTimeout(() => r(false), 3000))]);
+	check(other, 'another place\'s load does not wait for the save');
+	asked = [];
+	globalThis.requestIdleCallback = idle;
+	waiting.splice(0).forEach(fn => fn());
+	const second = await moon;
+	check(once > 0 && forecasts() === 0 && second.fromCache && second.forecastFetchedAt === first.forecastFetchedAt,
+		'a second load right after the first: the forecast is not downloaded twice');
+	await settle();
+}
 forecastFails = true;
 const failed = await load(people[0], { force: true }); await settle();
 check(times(failed, people[0]).visible === ta.visible, 'a failed download: the stored netz');

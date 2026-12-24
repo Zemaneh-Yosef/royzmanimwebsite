@@ -1085,6 +1085,13 @@ async function loadNetzAir(horizon, place, stored, options, shared, notes) {
 	}
 }
 
+/**
+ * A forecast just downloaded and not stored yet (that waits for the page to be idle), and when it will be: a load it
+ * would serve waits for it, rather than download it again (Birkat Halevana's, right after the page's own).
+ * @type {{ place: Spot, done: Promise<void> } | null}
+ */
+let forecastSaving = null;
+
 /** @typedef {{ at: number, netz: Promise<NetzAir[]> }} Schedule at: when newer data are due; netz: loadNetzAir's */
 
 /**
@@ -1095,6 +1102,9 @@ async function loadNetzAir(horizon, place, stored, options, shared, notes) {
  */
 async function loadRefractionNow(lat, lon, options, schedule) {
 	const serverUrl = options.serverUrl ?? REFRACTION_SERVER;
+	if (forecastSaving && !options.force && !options.typical
+		&& metres(forecastSaving.place.lat, forecastSaving.place.lon, lat, lon) <= FORECAST_REUSE_M)
+		await forecastSaving.done;
 	// each kind is read from, fetched for and stored under the place that serves this location for it (placesFor)
 	const { places: p, cached, sky: storedSky, owns: storedOwns } = await readStored(lat, lon);
 	inUse = [...new Set(Object.values(p).map(s => s.id))];
@@ -1352,11 +1362,20 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 		const through = lastForecastDay(p.forecast.lon).toString();
 		// Evaluating ~66 sunrises/sunsets takes a moment; do it after the page has rendered. Not where there is
 		// nowhere to keep it (no IndexedDB: the notification server, which loads every place's forecast itself)
-		if (typeof indexedDB !== "undefined") whenIdle(() => {
-			/** @type {CachedForecast} */
-			const forecast = { fetchedAt, table: snapshotProvider(provider, null, yesterdayAt(p.forecast.lon), FORECAST_DAYS), cell: cell ?? null, kind, through };
-			writeForPlace(p.forecast, "forecast", forecast, cell);
-		});
+		if (typeof indexedDB !== "undefined") {
+			const done = new Promise((/** @type {(stored: void | Promise<void>) => void} */ resolve) => whenIdle(() => {
+				try {
+					/** @type {CachedForecast} */
+					const forecast = { fetchedAt, table: snapshotProvider(provider, null, yesterdayAt(p.forecast.lon), FORECAST_DAYS), cell: cell ?? null, kind, through };
+					resolve(writeForPlace(p.forecast, "forecast", forecast, cell));
+				} finally {
+					resolve();                             // it could not be made: nobody waits for it
+				}
+			}));
+			const saving = { place: p.forecast, done };
+			forecastSaving = saving;
+			done.then(() => { if (forecastSaving === saving) forecastSaving = null; });
+		}
 	} else if (cached?.forecast) {
 		// Offline / every source failed: a stored forecast (even past its TTL) beats the normals
 		notes.push("forecast download failed; using the stored one");
