@@ -73,7 +73,7 @@
  *  8. Optional: air that varies along the path. A provider may return { path: [...] } - weather-model
  *     temperature profiles at several distances along the Sun's azimuth (see path-atmosphere.js and
  *     refraction-server) - instead of one temperature. Rays are then traced through that 2D field
- *     (RK4 in the vertical plane of the azimuth; agrees with the 1D tracer to ~1-2" (~0.1 s) for uniform
+ *     (Dormand-Prince 5(4) in the vertical plane of the azimuth, rayTracer; agrees with the 1D tracer to ~1-2" (~0.1 s) for uniform
  *     air). chainProviders(a, b, c) uses the first provider that has data.
  *     Sea surface layer (OFF by default, setSeaSurfaceLayer(true)): over water the lowest 2 m follow a
  *     neutral log profile in potential temperature from the water temperature to the 2 m air; rays below
@@ -349,7 +349,8 @@ export function vapourPressureMb(tC, dewPointC, rhPercent) {
  *   model profiles at several distances along the Sun's azimuth (see createPathAtmosphere).
  *   dewPointC / relativeHumidity (%): the air's moisture at heightM; used only with setHumidity(true).
  *   source: where one temperature came from (a weather forecast or monthly normals), for display only.
- * @typedef {{ T0: number, P0: number, nm1: (h:number)=>number, dndh: (h:number)=>number, both: (h:number)=>[number,number], key: string }} Atmosphere
+ * @typedef {{ T0: number, P0: number, nm1: (h:number)=>number, dndh: (h:number)=>number, both: (h:number)=>[number,number], key: string, kinks: number[] }} Atmosphere
+ * kinks: the heights (m) where its temperature's slope changes
  */
 
 /**
@@ -419,7 +420,7 @@ export function createAtmosphere(temperatureC, pressureMb, heightM, vapourMb = 0
 		const lnP = L.s === 0 ? L.lnP - gR * (z - L.z) / L.T : L.lnP - gR / L.s * Math.log(T / L.T);
 		return [T, lnP, L.s, -gR / T];
 	};
-	const P0 = Math.exp(stateZ(0)[1]);
+	const P0 = Math.exp(stateZ(0)[1]), kinks = layers.map(l => GEOPOTENTIAL_R * l.z / (GEOPOTENTIAL_R - l.z));
 	const baseKey = T0.toFixed(4) + '|' + P0.toFixed(4) + '|g' + g.toFixed(5);
 	if (!(vapourMb > 0)) {
 		/** @param {number} h @returns {[number, number]} N, dN/dh */
@@ -429,7 +430,7 @@ export function createAtmosphere(temperatureC, pressureMb, heightM, vapourMb = 0
 			return [N, N * (dlnP - dT / T) * k * k];
 		};
 		return {
-			T0, P0, key: baseKey,
+			T0, P0, key: baseKey, kinks,
 			nm1: h => both(h)[0],
 			dndh: h => both(h)[1],
 			/** [nm1(h), dndh(h)] from one evaluation of the state (same values) */
@@ -473,7 +474,7 @@ export function createAtmosphere(temperatureC, pressureMb, heightM, vapourMb = 0
 		return [N, REFR_K * (dP - VAPOUR_BETA * de) / T - N * dT / T];
 	};
 	return {
-		T0, P0,
+		T0, P0, kinks,
 		key: baseKey + '|e' + vapourMb.toFixed(4) + '@' + heightM.toFixed(1),
 		nm1: h => both(h)[0],
 		dndh: h => both(h)[1],
@@ -800,7 +801,7 @@ export function geometricElevation(observerM, targetM, distM, R) {
 // refractivity is interpolated linearly in distance. Over water the lowest 2 m follow a neutral
 // logarithmic surface-layer profile from the water temperature to the 2 m air temperature
 // (roughness length 1e-4 m; stability corrections are not modelled).
-// Rays are traced in the vertical plane of the azimuth with RK4 in polar coordinates.
+// Rays are traced in the vertical plane of the azimuth, in polar coordinates, with steps fitted to the air (rayTracer).
 // ------------------------------------------------------------------------------------------------
 
 /**
@@ -893,40 +894,34 @@ function buildColumn(prof, surfaceLayer, humidity = false, latitudeDeg = NaN) {
 	const above = createAtmosphere(top.T - 273.15, Math.exp(top.lp), top.z, eOf(top), latitudeDeg);
 	const bottom = pts[0];
 	const below = createAtmosphere(bottom.T - 273.15, Math.exp(bottom.lp), bottom.z, eOf(bottom), latitudeDeg);
-	const zs = pts.map(q => q.z);
-	/** the layer the last height was in */
+	const zs = pts.map(q => q.z), slope = (/** @type {(q: any) => number} */ of) => pts.slice(1).map((q, i) => (of(q) - of(pts[i])) / (q.z - pts[i].z));
+	/** @type {ColumnPieces} */
+	const pieces = {
+		z: zs, T: pts.map(q => q.T), lp: pts.map(q => q.lp), dT: slope(q => q.T), dlp: slope(q => q.lp),
+		// moist: ln e linear in height between levels (header, item 10)
+		le: vap ? pts.map(q => /** @type {number} */ (q.le)) : null, dle: vap ? slope(q => q.le) : null, below, above,
+	};
+	/** the piece the last height was in */
 	let layer = 0;
 	/** N = n - 1 and dN/dz at height z (exact for this column model) @param {number} z @returns {[number, number]} */
 	const exact = z => {
-		if (z >= top.z) return above.both(z);
-		if (z <= bottom.z) return below.both(z);
-		let lo = layer, hi = lo + 1;
-		if (!(zs[lo] <= z && z < zs[hi])) {
-			lo = 0; hi = zs.length - 1;
+		/** @type {[number, number]} */
+		const out = [0, 0];
+		if (z >= top.z) layer = zs.length - 1;
+		else if (z <= bottom.z) layer = -1;
+		else if (!(layer >= 0 && zs[layer] <= z && z < zs[layer + 1])) {
+			let lo = 0, hi = zs.length - 1;
 			while (hi - lo > 1) { const m = (lo + hi) >> 1; if (zs[m] <= z) lo = m; else hi = m; }
 			layer = lo;
 		}
-		const a = pts[lo], b = pts[hi], dz = b.z - a.z, f = (z - a.z) / dz;
-		const dT = (b.T - a.T) / dz, dlp = (b.lp - a.lp) / dz;
-		const T = a.T + dT * f * dz, P = Math.exp(a.lp + dlp * f * dz);
-		if (!vap) {
-			const N = REFR_K * P / T;
-			return [N, N * (dlp - dT / T)];
-		}
-		// moist: ln e linear in height between levels (header, item 10)
-		const dle = (/** @type {number} */ (b.le) - /** @type {number} */ (a.le)) / dz;
-		const e = Math.exp(/** @type {number} */ (a.le) + dle * f * dz);
-		const N = REFR_K * (P - VAPOUR_BETA * e) / T;
-		return [N, REFR_K * (P * dlp - VAPOUR_BETA * e * dle) / T - N * dT / T];
+		pieceInto(pieces, layer, z, out);
+		return out;
 	};
-	// Tabulate for speed: 2 m steps to 3 km, 20 m steps to the top (COL_* below). The lowest few metres
+	// Tabulated for what looks through all heights at once (the bounds on how rays bend: minCurvature, fallBelow and the like; the
+	// rays themselves use the exact air, rayTracer): 2 m steps to 3 km, 20 m steps to the top (COL_* below). The lowest few metres
 	// (the surface layer over water) stay exact, and so do the steps that hold a level of the profile: there the temperature's
-	// slope jumps, and with it dN/dz, which the table would smear over 2 m (up to 24 s of sunrise in a strong inversion, 0.7 s
-	// in recorded forecasts). Elsewhere linear interpolation is far below 0.01".
-	// The table is filled as the rays reach it: a medium serves one date and event, and its rays touch only
-	// a fraction of the ~4,500 heights (about a tenth), so tabulating them all up front was most of the
-	// medium's cost. Its memory is likewise taken a page of COL_PAGE heights at a time, as the rays reach
-	// them: a whole table was ~70 KB per column, 9 columns per sunrise or sunset, mostly never written.
+	// slope jumps, and with it dN/dz, which the table would smear over 2 m. The table is filled as its heights are asked for, and
+	// its memory taken a page of COL_PAGE heights at a time.
 	const size = COL_N1 + COL_N2 + 2;
 	/** @type {ColumnTable} */
 	const table = {
@@ -947,12 +942,36 @@ function buildColumn(prof, surfaceLayer, humidity = false, latitudeDeg = NaN) {
 		if (j && z - zs[j - 1] <= (z < COL_Z1 ? COL_D1 : COL_D2)) table.thin.push((zs[j - 1] + z) / 2);
 	});
 	const pair = new Float64Array(2);
-	/** @type {((z: number) => [number, number]) & { table: ColumnTable }} */
+	/** @type {((z: number) => [number, number]) & { table: ColumnTable, pieces: ColumnPieces }} */
 	const column = Object.assign((/** @type {number} */ z) => {
 		columnInto(table, z, pair, 0);
 		return /** @type {[number, number]} */ ([pair[0], pair[1]]);
-	}, { table });
+	}, { table, pieces });
 	return column;
+}
+
+/**
+ * A column between its levels: heights z, temperature T and ln P (lp) there, and their slopes in the piece above each (dT, dlp), with
+ * ln e (le, dle) where the air is moist; the air below the lowest level and above the highest. Plain data, as ColumnTable is.
+ * @typedef {{ z: number[], T: number[], lp: number[], dT: number[], dlp: number[], le: number[] | null, dle: number[] | null,
+ *             below: Atmosphere, above: Atmosphere }} ColumnPieces
+ */
+
+/**
+ * N and dN/dz at height z by the k-th piece's formula (-1: below the lowest level; the last: above the highest), to out[0..1]. A
+ * height outside the piece gets what the formula gives there: the ray tracer's trial steps reach past a border.
+ * @param {ColumnPieces} c @param {number} k @param {number} z @param {Float64Array | number[]} out
+ */
+function pieceInto(c, k, z, out) {
+	if (k < 0 || k >= c.dT.length) { const v = (k < 0 ? c.below : c.above).both(z); out[0] = v[0]; out[1] = v[1]; return; }
+	const h = z - c.z[k], dT = c.dT[k], dlp = c.dlp[k], T = c.T[k] + dT * h, P = Math.exp(c.lp[k] + dlp * h);
+	if (!c.le || !c.dle) {
+		const N = REFR_K * P / T;
+		out[0] = N; out[1] = N * (dlp - dT / T);
+		return;
+	}
+	const dle = c.dle[k], e = Math.exp(c.le[k] + dle * h), N = REFR_K * (P - VAPOUR_BETA * e) / T;
+	out[0] = N; out[1] = REFR_K * (P * dlp - VAPOUR_BETA * e * dle) / T - N * dT / T;
 }
 
 // Column tables: 2 m steps to 3 km, 20 m steps to the top (see buildColumn)
@@ -966,7 +985,7 @@ const COL_PAGE_BITS = 6, COL_PAGE = 1 << COL_PAGE_BITS;
  * Height i is at pages[i >> COL_PAGE_BITS][2k] (N) and [2k + 1] (dN/dz), k = i & (COL_PAGE - 1); a page is
  * null until one of its heights is filled (filled[i] & 1). filled[i] & 2: a level lies from height i to i + 1, where the exact model
  * is used. thin: the middle of each layer between two levels no thicker than a step, which sampling by steps can miss.
- * Plain data rather than a closure per column, so the ray tracer's lookups all go through one function
+ * Plain data rather than a closure per column, so the lookups all go through one function
  * (columnInto) that the engine can inline: a closure per column made that call site see one function per
  * column, too many to inline.
  * @typedef {{ pages: (Float64Array | null)[], filled: Uint8Array, thin: number[],
@@ -974,7 +993,7 @@ const COL_PAGE_BITS = 6, COL_PAGE = 1 << COL_PAGE_BITS;
  */
 
 /**
- * N and dN/dz at z written to out[o], out[o + 1] (no allocation: the ray tracer's inner loop).
+ * N and dN/dz at z written to out[o], out[o + 1] (no allocation).
  * The lowest few metres (the surface layer over water), the steps holding a level and anything above the table stay exact.
  * @param {ColumnTable} t @param {number} z @param {Float64Array} out @param {number} o
  */
@@ -998,26 +1017,174 @@ function columnInto(t, z, out, o) {
 }
 
 /**
- * columnInto of two columns at the same height, to out[0..1] and out[2..3]: the place in the table is worked out once.
- * @param {ColumnTable} t @param {ColumnTable} u @param {number} z @param {Float64Array} out
+ * The most a step of a ray may be off by itself (radians): of the ray's direction, and of its height as an angle seen from the eye. The
+ * Sun climbs at most 15" a second, so 0.01 s of sunrise is 0.15" or 7e-7 rad; a step's error grows along the ray that follows, most in
+ * a strong inversion where it skims along a layer (there 1e-10 left 0.3 s, 1e-11 0.03 s). Of 645 times in strong inversions and other
+ * hard air, 1e-12 gave each the same as 1e-13.
  */
-function columnsInto(t, u, z, out) {
-	if (z >= COL_ZEXACT) {
-		const x = z < COL_Z1 ? z / COL_D1 : COL_N1 + (z - COL_Z1) / COL_D2;
-		const i = Math.floor(x);
-		if (i < COL_N1 + COL_N2 + 1 && t.filled[i] === 1 && u.filled[i] === 1 && (t.filled[i + 1] & u.filled[i + 1] & 1)) {
-			const f = x - i, k = (i & (COL_PAGE - 1)) << 1, p = i >> COL_PAGE_BITS;
-			const a = /** @type {Float64Array} */ (t.pages[p]), c = /** @type {Float64Array} */ (u.pages[p]);
-			let b = a, d = c, kb = k + 2;
-			if (kb === 2 * COL_PAGE) { b = /** @type {Float64Array} */ (t.pages[p + 1]); d = /** @type {Float64Array} */ (u.pages[p + 1]); kb = 0; }
-			out[0] = a[k] + (b[kb] - a[k]) * f;
-			out[1] = a[k + 1] + (b[kb + 1] - a[k + 1]) * f;
-			out[2] = c[k] + (d[kb] - c[k]) * f;
-			out[3] = c[k + 1] + (d[kb + 1] - c[k + 1]) * f;
-			return;
+const RAY_TOLERANCE = 1e-12;
+/** How far (m) a ray held in a duct is followed: about 40 % of the way round the Earth (a choice) */
+const RAY_REACH_M = 1.6e7;
+
+/**
+ * Traces rays through columns of air at distances ds (m) in the vertical plane: height z and elevation b against the ground angle th,
+ *     dz/dth = r tan b,   db/dth = 1 + (r dN/dz - R dN/dd tan b) / (1 + N),   r = R + z,
+ * by Dormand and Prince's 5(4) Runge-Kutta pair (J. Comput. Appl. Math. 6, 1980), whose error estimate sets each step's length
+ * (Hairer, Norsett and Wanner, Solving Ordinary Differential Equations I, II.4-II.6: the 0.9, 0.2 and 5 below are theirs).
+ * The temperature's slope, and with it the ray's curvature, jumps at every level of the forecast. Steps end on those borders, as van
+ * der Werf does (Applied Optics 42, 354, 2003, section 5), and each is worked out with one piece's formulas throughout. Steps of a
+ * fixed 80 m jumped through thin layers: with 1.9 m of warm air just above the eye they put
+ * one spot's visible sunrise 13 s off and its town's 3.6 s (Five Towns, 28 December 2026).
+ * @param {ColumnPieces[]} cols @param {number[]} ds ascending @param {number[]} marks distances (m) steps end at as well, ascending
+ */
+function rayTracer(cols, ds, marks) {
+	/**
+	 * The air between two columns, a and b (one: a alone): the borders of their pieces in height, merged, and which piece of each lies
+	 * below border i (the last: above them all). from, width: where b's share starts and is whole (m); end: where the cell ends.
+	 * @typedef {{ a: ColumnPieces, b: ColumnPieces, one: boolean, zs: number[], ia: number[], ib: number[], from: number, width: number, end: number }} Cell
+	 */
+	/** @type {Cell[]} by the column before it, plus one (0: before the first column) */
+	const cells = [];
+	const borders = (/** @type {ColumnPieces} */ c) => [...c.z, ...c.above.kinks.filter(z => z > c.z[c.z.length - 1] && z < PATH_TOP_M)];
+	/** @param {number} j */
+	const cellAfter = j => {
+		if (cells[j + 1]) return cells[j + 1];
+		const one = j < 0 || j === cols.length - 1, a = cols[Math.max(0, j)], b = one ? a : cols[j + 1];
+		const zs = [...new Set([...borders(a), ...borders(b), PATH_TOP_M])].sort((x, y) => x - y);
+		const pieces = (/** @type {ColumnPieces} */ c) => [-Infinity, ...zs].map(z => { let k = -1; while (k + 1 < c.z.length && c.z[k + 1] <= z) k++; return k; });
+		return cells[j + 1] = { a, b, one, zs, ia: pieces(a), ib: pieces(b), from: one ? 0 : ds[j], width: one ? 1 : ds[j + 1] - ds[j],
+			end: j < 0 ? ds[0] : one ? Infinity : ds[j + 1] };
+	};
+
+	/** the cell the ray is in, the column before it, and the piece of the cell */
+	let cell = cellAfter(cols.length === 1 || ds[0] <= 0 ? 0 : -1), j = 0, piece = 0;
+	let R = 0, eye = 0, th = 0, z = 0, b = 0;
+	/** the next step's length, and whether the slopes at its start are yet to be worked out */
+	let h = 0, fresh = true;
+	/** the ray's end (rad), and the distances (rad) on the way where a step ends, with the next one's place */
+	let end = 0, at = 0;
+	/** @type {number[]} */
+	let stops = [];
+
+	const A = new Float64Array(2), B = new Float64Array(2);
+	/** the slopes at the seven stages (1 to 7) of z and b */
+	const kz = new Float64Array(8), kb = new Float64Array(8);
+	/** the step as polynomials in its fraction */
+	const pz = new Float64Array(5), pb = new Float64Array(5);
+	/** the slopes at a point, to stage i @param {number} i @param {number} t @param {number} y @param {number} e */
+	const slopes = (i, t, y, e) => {
+		pieceInto(cell.a, cell.ia[piece], y, A);
+		let N = A[0], dz = A[1], dd = 0;
+		if (!cell.one) {
+			pieceInto(cell.b, cell.ib[piece], y, B);
+			const w = (R * t - cell.from) / cell.width;
+			dd = (B[0] - A[0]) / cell.width;
+			N += (B[0] - A[0]) * w; dz += (B[1] - A[1]) * w;
 		}
-	}
-	columnInto(t, z, out, 0); columnInto(u, z, out, 2);
+		const r = R + y, tan = Math.tan(e);
+		kz[i] = r * tan; kb[i] = 1 + (r * dz - R * dd * tan) / (1 + N);
+	};
+	/** the pair's stages, its 5th-order step and that less the 4th-order one, for slopes k and a step H */
+	const y2 = (/** @type {Float64Array} */ k, /** @type {number} */ H) => H / 5 * k[1];
+	const y3 = (/** @type {Float64Array} */ k, /** @type {number} */ H) => H * (3 / 40 * k[1] + 9 / 40 * k[2]);
+	const y4 = (/** @type {Float64Array} */ k, /** @type {number} */ H) => H * (44 / 45 * k[1] - 56 / 15 * k[2] + 32 / 9 * k[3]);
+	const y5 = (/** @type {Float64Array} */ k, /** @type {number} */ H) => H * (19372 / 6561 * k[1] - 25360 / 2187 * k[2] + 64448 / 6561 * k[3] - 212 / 729 * k[4]);
+	const y6 = (/** @type {Float64Array} */ k, /** @type {number} */ H) => H * (9017 / 3168 * k[1] - 355 / 33 * k[2] + 46732 / 5247 * k[3] + 49 / 176 * k[4] - 5103 / 18656 * k[5]);
+	const y7 = (/** @type {Float64Array} */ k, /** @type {number} */ H) => H * (35 / 384 * k[1] + 500 / 1113 * k[3] + 125 / 192 * k[4] - 2187 / 6784 * k[5] + 11 / 84 * k[6]);
+	const off = (/** @type {Float64Array} */ k, /** @type {number} */ H) => H * (71 / 57600 * k[1] - 71 / 16695 * k[3] + 71 / 1920 * k[4] - 17253 / 339200 * k[5] + 22 / 525 * k[6] - 1 / 40 * k[7]);
+	/** the pair's 4th-order interpolant from y0 to y1 as a polynomial in the step's fraction (Hairer et al., II.6) */
+	const between = (/** @type {Float64Array} */ k, /** @type {number} */ y0, /** @type {number} */ y1, /** @type {number} */ H, /** @type {Float64Array} */ p) => {
+		const c2 = y1 - y0, c3 = H * k[1] - c2, c4 = c2 - H * k[7] - c3;
+		const c5 = H * (-12715105075 / 11282082432 * k[1] + 87487479700 / 32700410799 * k[3] - 10690763975 / 1880347072 * k[4]
+			+ 701980252875 / 199316789632 * k[5] - 1453857185 / 822651844 * k[6] + 69997945 / 29380423 * k[7]);
+		p[0] = y0; p[1] = c2 + c3; p[2] = c4 + c5 - c3; p[3] = -c4 - 2 * c5; p[4] = c5;
+	};
+	const value = (/** @type {Float64Array} */ p, /** @type {number} */ x) => (((p[4] * x + p[3]) * x + p[2]) * x + p[1]) * x + p[0];
+	/** where p crosses v between lo and hi: Newton's steps, halving where they leave the bracket @param {Float64Array} p @param {number} v @param {number} lo @param {number} hi */
+	const crossing = (p, v, lo, hi) => {
+		const rising = value(p, hi) > value(p, lo);
+		let x = (lo + hi) / 2;
+		for (let i = 0; i < 60; i++) {
+			const y = value(p, x) - v;
+			if (y === 0) break;
+			if ((y < 0) === rising) lo = x; else hi = x;
+			let to = x - y / (((4 * p[4] * x + 3 * p[3]) * x + 2 * p[2]) * x + p[1]);
+			if (!(to > lo && to < hi)) to = (lo + hi) / 2;
+			if (Math.abs(to - x) < 1e-15) break;                       // (as fine as the fraction can tell)
+			x = to;
+		}
+		return x;
+	};
+	/** @param {number} column */
+	const enter = column => {
+		j = column; cell = cellAfter(j); fresh = true; piece = 0;
+		while (piece < cell.zs.length && (cell.zs[piece] < z || (cell.zs[piece] === z && b >= 0))) piece++;
+	};
+
+	const ray = {
+		/** the ray after its last step: height (m), elevation (rad) and ground distance (m) */
+		height: 0, angle: 0, distanceM: 0,
+		/** the least height in that step, and the middle of the step (m): the surface under it is the same all along */
+		low: 0, lowM: 0,
+		/** @param {number} ho @param {number} aDeg @param {number} earthM @param {number} distM where it ends @param {NearFloor | null} near */
+		aim(ho, aDeg, earthM, distM, near) {
+			R = earthM; th = 0; z = eye = ho; b = aDeg * DEG; at = 0;
+			end = Math.min(distM, RAY_REACH_M) / R;
+			stops = (near ? [...marks, near.m].sort((x, y) => x - y) : marks).map(d => d / R);
+			enter(cols.length === 1 || ds[0] <= 0 ? 0 : -1);
+			h = 1;                                                     // (a radian: the error estimate brings it down)
+		},
+		/** One step, as far as the first border it meets. False once the ray is at its end. */
+		step() {
+			while (at < stops.length && stops[at] <= th) at++;
+			while (cell.end / R <= th) enter(j + 1);
+			const limit = Math.min(end, cell.end / R, at < stops.length ? stops[at] : Infinity);
+			const floor = piece > 0 ? cell.zs[piece - 1] : -Infinity, roof = piece < cell.zs.length ? cell.zs[piece] : Infinity;
+			if (fresh) { slopes(1, th, z, b); fresh = false; }
+			let H = 0, z1 = 0, b1 = 0, next = 0, whole = false;
+			for (;;) {
+				whole = th + h >= limit; H = whole ? limit - th : h;
+				slopes(2, th + H / 5, z + y2(kz, H), b + y2(kb, H));
+				slopes(3, th + H * 3 / 10, z + y3(kz, H), b + y3(kb, H));
+				slopes(4, th + H * 4 / 5, z + y4(kz, H), b + y4(kb, H));
+				slopes(5, th + H * 8 / 9, z + y5(kz, H), b + y5(kb, H));
+				slopes(6, th + H, z + y6(kz, H), b + y6(kb, H));
+				z1 = z + y7(kz, H); b1 = b + y7(kb, H);
+				slopes(7, th + H, z1, b1);
+				// (an error in height moves the ray sideways by its cosine's share, seen from as far as the ray has come)
+				const err = Math.max(Math.abs(off(kb, H)), Math.abs(off(kz, H) * Math.cos(b)) / Math.hypot(R * (th + H), z1 - eye)) / RAY_TOLERANCE;
+				// (no number: far too long a step)
+				next = err >= 0 ? H * Math.min(5, Math.max(0.2, 0.9 * Math.pow(err, -0.2))) : H * 0.2;
+				if (err <= 1) break;
+				if (th + next === th) { ray.low = ray.height = NaN; return false; }
+				h = next;
+			}
+			ray.low = z;
+			// where it turns (b passes 0) within the step: one way up to there, the other after it
+			const turns = b !== 0 && (b < 0) !== (b1 < 0), up = b > 0 || (b === 0 && b1 > 0);
+			if (turns || z1 > roof || z1 < floor) {
+				between(kz, z, z1, H, pz); between(kb, b, b1, H, pb);
+				const turn = turns ? crossing(pb, 0, 0, 1) : 1, zTurn = turns ? value(pz, turn) : z1;
+				let to = NaN, x = 1;
+				if (up ? zTurn > roof : zTurn < floor) { to = up ? roof : floor; x = crossing(pz, to, 0, turn); }
+				else if (turns && (up ? z1 < floor : z1 > roof)) { to = up ? floor : roof; x = crossing(pz, to, turn, 1); }
+				if (turns && turn < x) ray.low = Math.min(ray.low, zTurn);
+				if (!Number.isNaN(to)) {
+					ray.lowM = R * (th + H * x / 2);
+					b = value(pb, x); th += H * x; z = to; piece += to === roof ? 1 : -1; h = next; fresh = true;
+					ray.low = Math.min(ray.low, z); ray.height = z; ray.angle = b; ray.distanceM = R * th;
+					return true;
+				}
+			}
+			ray.lowM = R * (th + H / 2);
+			th = whole ? limit : th + H; z = z1; b = b1; kz[1] = kz[7]; kb[1] = kb[7];
+			if (!whole || next > h) h = next;
+			ray.low = Math.min(ray.low, z); ray.height = z; ray.angle = b;
+			ray.distanceM = th === cell.end / R ? cell.end : R * th;
+			return th < end;
+		},
+	};
+	return ray;
 }
 
 /** small string hash for cache keys @param {string} s */
@@ -1071,42 +1238,6 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 	/** heights in the layers that sampling every COL_D1 would miss (ColumnTable.thin), ascending */
 	const thin = [...new Set(tabs.flatMap(t => t.thin))].sort((a, b) => a - b);
 	const moist = humidity && sorted.some(p => (p.levels ?? []).some(l => Number.isFinite(l.td) || Number.isFinite(l.rh)));
-	/** N, dN/dz, dN/dd: the field at the point fieldAt() was last asked for */
-	const F = new Float64Array(3);
-	/** the two neighbouring columns' N, dN/dz */
-	const ab = new Float64Array(4);
-	/** the two columns the last point was between (the next is mostly between the same) */
-	let between = 0;
-	/**
-	 * N, dN/dz, dN/dd at height z and ground distance d, written to F (it runs four times per RK4 step, so
-	 * it allocates nothing)
-	 * @param {number} z @param {number} d
-	 */
-	const fieldAt = (z, d) => {
-		if (tabs.length === 1 || d <= ds[0]) { columnInto(tabs[0], z, F, 0); F[2] = 0; return; }
-		const last = ds.length - 1;
-		if (d >= ds[last]) { columnInto(tabs[last], z, F, 0); F[2] = 0; return; }
-		let j = between;
-		if (!(ds[j] < d && d <= ds[j + 1])) { j = 0; while (ds[j + 1] < d) j++; between = j; }
-		const w = (d - ds[j]) / (ds[j + 1] - ds[j]);
-		columnsInto(tabs[j], tabs[j + 1], z, ab);
-		F[0] = ab[0] + (ab[2] - ab[0]) * w;
-		F[1] = ab[1] + (ab[3] - ab[1]) * w;
-		F[2] = (ab[2] - ab[0]) / (ds[j + 1] - ds[j]);
-	};
-
-	/** derivatives d/ds of the ray state (r, th, b), written by deriv() */
-	const D = new Float64Array(3);
-	/**
-	 * Ray equations in polar coordinates: dr/ds, dth/ds, db/ds into D[0..2]. One function shared by every
-	 * trace (rather than a closure per trace writing captured variables), so it stays inlined.
-	 * @param {number} R @param {number} r @param {number} th @param {number} b
-	 */
-	const deriv = (R, r, th, b) => {
-		fieldAt(r - R, R * th);
-		const cb = Math.cos(b), sb = Math.sin(b);
-		D[0] = sb; D[1] = cb / r; D[2] = cb / r + (F[1] * cb - (R / r) * F[2] * sb) / (1 + F[0]);
-	};
 	/**
 	 * Lowest height from which a climbing ray past the last column can never come back down, for this
 	 * Earth radius (see `run`), or Infinity if there is none. Cached per radius.
@@ -1140,17 +1271,17 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 		climbSafeFrom.set(R, z);
 		return z;
 	};
-	/** ground distance from which only the last column applies (no sideways gradient), as fieldAt() does it */
+	/** ground distance from which only the last column applies (no sideways gradient) */
 	const dLast = tabs.length === 1 ? -Infinity : ds[ds.length - 1];
 
 	/**
 	 * The ray integration. With `probe`, the caller only needs to know whether the ray comes down to the
 	 * surface (NaN) or not, so it stops as soon as the ray provably can't come down any more: climbing
 	 * (0 < b < 1 rad), past the last column and above safeHeight(R), where b only grows and r only
-	 * increases (the integration steps add only non-negative db and positive dr there). It then returns 0
+	 * increases. It then returns 0
 	 * instead of the refraction. Whether the result is NaN is exactly what the full trace would give.
-	 * With `clear`, a probe that measures as well: it returns the ray's least clearance above the surface (m) at
-	 * the ends of its steps, as far as the probe would trace it, negative for a ray that comes down to it (traced
+	 * With `clear`, a probe that measures as well: it returns the ray's least clearance above the surface (m),
+	 * as far as the probe would trace it, negative for a ray that comes down to it (traced
 	 * on past it until it turns up again or is CLEAR_DEPTH_M below it). Negative exactly where the probe gives
 	 * NaN, and it changes smoothly with aDeg, so the sea horizon is found in a few rays (seaHorizon).
 	 * @param {number} ho @param {number} aDeg @param {number} R @param {number} floorM @param {boolean} probe
@@ -1158,30 +1289,32 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 	 * @param {boolean} [clear]
 	 */
 	const run = (ho, aDeg, R, floorM, probe, near = null, clear = false) => {
+		// straight up: across every layer squarely, so not bent (and tan b has no value there)
+		if (aDeg >= 90) return clear ? Infinity : 0;
 		const zSafe = probe || clear ? safeHeight(R) : Infinity;
 		let least = Infinity;
-		// state: r (radius), th (central angle travelled), b (ray elevation above the local horizontal)
-		let r = R + ho, th = 0, b = aDeg * DEG;
-		for (let i = 0; i < 200000 && r - R <= PATH_TOP_M; i++) {
-			const s = Math.min(2000, 80 + 0.3 * (r - R));
-			deriv(R, r, th, b); const r1 = D[0], t1 = D[1], b1 = D[2];
-			deriv(R, r + s / 2 * r1, th + s / 2 * t1, b + s / 2 * b1); const r2 = D[0], t2 = D[1], b2 = D[2];
-			deriv(R, r + s / 2 * r2, th + s / 2 * t2, b + s / 2 * b2); const r3 = D[0], t3 = D[1], b3 = D[2];
-			deriv(R, r + s * r3, th + s * t3, b + s * b3);
-			r += s / 6 * (r1 + 2 * r2 + 2 * r3 + D[0]);
-			th += s / 6 * (t1 + 2 * t2 + 2 * t3 + D[1]);
-			b += s / 6 * (b1 + 2 * b2 + 2 * b3 + D[2]);
-			// blocked below the surface: the basin floor, else the wave crests over water (0 when no column
-			// is over water, so the nearest-column search is skipped then)
-			const fl = near && R * th < near.m ? near.floorM : floorM;
-			const c = r - R - (fl < 0 ? fl : fl + (anyWater ? clearance(R * th) : 0));
+		rays.aim(ho, aDeg, R, Infinity, near);
+		for (;;) {
+			const going = rays.step(), c = rays.low - surfaceAt(rays.lowM, floorM, near);
+			const z = rays.height, b = rays.angle;
 			if (clear) {
 				if (c < least) least = c;
 				if (least < 0 && (b > 0 || c < -CLEAR_DEPTH_M)) return least;
 			} else if (c < 0) return NaN;
-			if (b > 0 && b < 1 && r - R >= zSafe && R * th >= dLast) return clear ? least : 0;
+			if (b > 0 && b < 1 && z >= zSafe && rays.distanceM >= dLast) return clear ? least : 0;
+			if (z >= PATH_TOP_M) return clear ? least : aDeg - (b - rays.distanceM / R) / DEG;
+			// held by a duct all the way round (or lost): it never leaves the air
+			if (!going) return clear && !Number.isNaN(z) ? least : NaN;
 		}
-		return clear ? least : aDeg - (b - th) / DEG;
+	};
+	/**
+	 * The surface that blocks a ray at ground distance d: the basin floor, else the wave crests over water (0 when no column is over
+	 * water, so the nearest-column search is skipped then)
+	 * @param {number} d @param {number} floorM @param {NearFloor | null} near
+	 */
+	const surfaceAt = (d, floorM, near) => {
+		const fl = near && d < near.m ? near.floorM : floorM;
+		return fl < 0 ? fl : fl + (anyWater ? clearance(d) : 0);
 	};
 	/**
 	 * Trace a ray from height ho with apparent altitude aDeg. Returns the refraction (degrees), or NaN
@@ -1192,31 +1325,17 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 
 	/**
 	 * Height (m above sea level) at ground distance distM of the ray leaving an observer at height ho with
-	 * apparent altitude aDeg, traced through the columns (RK4 in polar coordinates, as the path medium's
-	 * solar rays). -Infinity if the ray comes down below the floor (sea level, or a basin floor) before it.
+	 * apparent altitude aDeg, traced through the columns as the path medium's solar rays. -Infinity if the ray comes down below the floor (sea level, or a basin floor) before it.
 	 * @param {number} ho @param {number} aDeg @param {number} R @param {number} distM @param {number} [floorM]
 	 * @param {NearFloor | null} [near] the surface near the eye, where it differs (see NearFloor)
 	 */
 	const rayHeightAt = (ho, aDeg, R, distM, floorM = 0, near = null) => {
-		const floor = floorM, thEnd = distM / R;
-		// ~250 m steps: the field's columns are tabulated every 2 m in height, so a short path still gets 16
-		const n = Math.max(16, Math.ceil(distM / 250));
-		const s = distM / Math.cos(aDeg * DEG) / n;
-		let r = R + ho, th = 0, b = aDeg * DEG;
-		for (let i = 0; i < 4 * n; i++) {
-			const r0 = r, th0 = th;
-			deriv(R, r, th, b); const r1 = D[0], t1 = D[1], b1 = D[2];
-			deriv(R, r + s / 2 * r1, th + s / 2 * t1, b + s / 2 * b1); const r2 = D[0], t2 = D[1], b2 = D[2];
-			deriv(R, r + s / 2 * r2, th + s / 2 * t2, b + s / 2 * b2); const r3 = D[0], t3 = D[1], b3 = D[2];
-			deriv(R, r + s * r3, th + s * t3, b + s * b3);
-			r += s / 6 * (r1 + 2 * r2 + 2 * r3 + D[0]);
-			th += s / 6 * (t1 + 2 * t2 + 2 * t3 + D[1]);
-			b += s / 6 * (b1 + 2 * b2 + 2 * b3 + D[2]);
-			// the last step overshoots the target's distance: linear in th within a step (mm over 250 m)
-			if (th >= thEnd) return r0 + (r - r0) * (thEnd - th0) / (th - th0) - R;
-			if (r - R < (near && R * th < near.m ? near.floorM : floor)) return -Infinity;
+		rays.aim(ho, aDeg, R, distM, near);
+		for (;;) {
+			const going = rays.step();
+			if (!going) return distM <= RAY_REACH_M && !Number.isNaN(rays.height) ? rays.height : -Infinity;
+			if (rays.low < (near && rays.lowM < near.m ? near.floorM : floorM)) return -Infinity;
 		}
-		return -Infinity;
 	};
 
 	// without the surface layer the sea is a smooth surface at sea level: no wave crests, no mirage
@@ -1231,7 +1350,9 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 		while (j < ds.length - 1 && Math.abs(ds[j + 1] - d) < Math.abs(ds[j] - d)) j++;
 		return water[j] ? WAVE_CLEARANCE_M : 0;
 	};
-	// n (R + z) of every column at the heights the ray tracer itself resolves (columnInto: 2 m to 3 km, 20 m
+	// (over water the surface follows the nearest column's, so it changes halfway between two)
+	const rays = rayTracer(cols.map(c => c.pieces), ds, anyWater ? ds.slice(1).map((d, k) => (d + ds[k]) / 2) : []);
+	// n (R + z) of every column at the tables' heights (columnInto: 2 m to 3 km, 20 m
 	// above), from the Dead Sea shore (about -430 m, the lowest land) to the top of the tables; per radius
 	/** @type {Map<number, { z: Float64Array, m: Float64Array[] }>} */
 	const grids = new Map();
