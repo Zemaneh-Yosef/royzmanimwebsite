@@ -1,91 +1,100 @@
 # Forecast air for netz: handoff (24 December 2026)
 
-Everything here is a test. The site and the apps do not use it, and nothing in them was changed for it.
+Built on the website, in the branch `forecast-by-vantage-point` (`fdc7cdb`). Not in main, and nothing was done in the Android
+or iOS app. The prototype it grew from is still in this folder; the site does not use it.
 
 ## The problem
 
-Netz (visible sunrise) moves with the spot the phone asked for the forecast at, though the terrain and the vantage
-point are the same. Usually under 2 s; in Jerusalem 28.7 s, on one day, for a move of 500 m.
+Netz (visible sunrise) moved with the spot the forecast was downloaded at, though the terrain and the vantage point are the
+same. Usually under 2 s; in Jerusalem 28.7 s, on one day, for a move of 500 m.
 
 ## Why
 
-`assets/js/astro/open-meteo-path.js` asks for nine points, from the person out to 400 km towards the Sun, along two
-directions per event. When the person moves, all of them move. For each point, Open-Meteo:
-
-1. adjusts to the exact ground height (90 m terrain map), unless `elevation=nan`;
-2. answers from one weather cell. The docs describe choosing a cell and mention no blending.
-
-The point 50 km from Jerusalem lies in the hills across the Jordan. In a strong inversion its ground height decides
-where the ray passes the warm layer: that point alone made 28.1 of the 28.7 s. The air at the person's own place
-hardly matters (0.13 s at most in the five places).
+The path has nine points, from the person out to 400 km towards the Sun, and all of them move when the person does. For
+each point, Open-Meteo answers from one weather cell and adjusts it to the exact ground height, unless `elevation=nan`. The
+point 50 km from Jerusalem lies in the hills across the Jordan; in a strong inversion its ground height decides where the
+ray passes the warm layer. That point alone made 28.1 of the 28.7 s.
 
 Docs: https://open-meteo.com/en/docs and https://open-meteo.com/en/docs/dwd-api
 
-## Measured (real forecasts, netz of 25-28 December 2026, largest change of the four days)
+## What was built
 
-| Place | 500 m away | At the vantage point that sets netz |
+1. **Netz** uses the air along the path from the vantage point that sets it. Each day has its own point, found in standard
+   air before the forecast is asked for. Everyone in an area gets the same netz.
+2. **Sunset and the other times** keep the air of the person's own place.
+3. **No height adjustment along the path** (`elevation=nan`). Only the observer's own column is moved to the real ground:
+   the vantage point's height from our terrain, a person's own from Open-Meteo's elevation API.
+4. **Blending:** points from 10 to 150 km are blended from the four corners around them of a fixed lattice as fine as the
+   model's cells. From 200 km on the nearest cell serves (0.3 s at most).
+5. **Days downloaded:** through this week's Saturday, and from Wednesday on through next week's.
+6. **Reuse:** a place's forecast serves within 250 m of it; netz's air serves its whole area.
+
+| File (`assets/js/astro/`) | What it does |
+|---|---|
+| `netz-points.js` | which vantage point sets each day's netz; runs in the shared worker |
+| `netz-air.js` | downloads the air of those points; `withNetzAir` puts it beside the place's own air |
+| `open-meteo-path.js` | the path, blending, heights, days (`forecastDays`), cells shared between requests |
+| `refraction-data.js` | storage and reuse (`loadNetzAir`, `FORECAST_REUSE_M`) |
+| `royzmanim-spa-corrections.js` | reads the provider's `netz(date)` for the visible sunrise (`getNetzPoint` finds the point) |
+
+In the stored tables, netz's air is under "date|netz", beside "date|sunrise" and "date|sunset".
+
+## Is it more accurate?
+
+Observed minus computed sunrise, rms in seconds:
+
+| Path air | Golan 2010-13, 153 sunrises, ICON | 2,207 sunrises, ERA5 |
 |---|---|---|
-| Jerusalem | 28.7 s | 26.4 s |
-| Haifa | 0.3 s | 1.8 s |
-| Lakewood | 0.2 s | 1.0 s |
-| Five Towns | 0.01 s | 0.8 s |
-| Tzfat | 0.03 s | 0.7 s |
+| Standard air | 15.12 | 16.83 |
+| No column adjusted | 8.63 | 11.72 |
+| **Only the observer's (as built)** | **8.62** | **11.66** |
+| Every column adjusted (as before) | 9.11 | 12.47 |
 
-Jerusalem on 26 December, moving north, with the height adjustment and without it (`elevation=nan`):
+- **Leaving the heights alone is supported.** With ICON, adjusting every column is 0.49 s worse (95% range 0.23 to 0.93).
+  Rely on the ICON column: ERA5's ground in Israel is far from the real one (245 m at the Dead Sea's south end, 434 m at
+  Eilat; see `cf19b84`).
+- **Blending is there to stop the jumps, not for accuracy.** In Jerusalem the largest change per 250 m went from 14.8 to
+  0.2 s. Against the observed sunrises it made no difference that could be told (8.58 against 8.62 s).
+- **Limits:** the ICON test is one place, with 13 sunrises in November to January, when inversions matter most. Its air is a
+  reanalysis (DWD's ICON-DREAM-EU), not the live forecast. The adjustment tested was our own version of Open-Meteo's (6.5 K/km).
 
-| Moved | As now | Adjustment off |
-|---|---|---|
-| 250 m | 14.8 s | 0.0 s |
-| 500 m | 28.7 s | 31.3 s |
-| 750 m | 16.2 s | 31.3 s |
-| 1 km | 28.7 s | 31.3 s |
+## Checks
 
-So without the adjustment netz stays put until one of the points enters another cell, then jumps.
+All pass, run from the repository root (they need `temporal-polyfill`, and the tests `fake-indexeddb`):
 
-## Also found: the rule for reusing a stored forecast
+- `node _tests/refraction/netz-air.test.mjs`: this change; also `stored-path-429`, `units` and `vantage-skip` beside it
+- `node scripts/check-refraction-cells.mjs`: what is reused where. Its last section still expected a stored fallback forecast
+  to be used again; since `81c8625` it is asked for again on every load, unless Open-Meteo said to wait. It now checks that.
 
-`forecastCellRadiusM` in `refraction-data.js` (and its counterparts in both apps) reuses a forecast within half a
-weather cell, as if the data were the same there. They are not:
+By hand: in a browser with made-up weather, a reload asked for no forecast, and two parts of Jerusalem got netz within 1 ms of
+each other. With real forecasts, outside a browser, Jerusalem's and Tzfat's netz stayed within 0.01 s over a 500 m move.
 
-- it checks the person's cell only, not those of the other eight points;
-- it ignores the height adjustment (up to 2.9 s in the Five Towns between spots that share a forecast);
-- it assumes ICON's regular grid. The docs say ICON moved to its native grid on 30 November 2026.
+## Before main
 
-## The proposal
+1. **Load the page in a browser with real weather.** The one try met Open-Meteo's daily limit and used the fallback.
+2. **Check the notification server.** Its code is not in this repository. If it uses these modules, the extra calls could reach
+   the daily limit.
 
-1. **Netz** uses the air of the vantage point: the same netz for everyone in the area.
-2. **Sunset and the other times** use the air of the person's own place.
-3. The points from 10 to 150 km are **blended** from the four corners around them of a fixed lattice, with the height
-   adjustment off, so the air changes gradually. The points from 200 km on are not: they moved netz by 0.3 s at most.
-4. **Days to download**, as the user asked: through this week's Saturday, and from Wednesday on through next week's.
-   That is 7, 6, 5, 11, 10, 9 and 8 days, Sunday to Saturday, instead of 16.
+## Known consequences
 
-## Files
+- **More calls:** a first load costs roughly 100 to 400, against about 130 before in Israel. Free limits: 600 a minute, 5,000 an
+  hour, 10,000 a day (https://open-meteo.com/en/pricing). A print of several places could reach the first.
+- **Later dates** than the last day downloaded use typical air, and so does the whole of a print that runs past it.
+- **Netz's point is the one that wins in standard air.** In the day's real air another may win; netz is then still computed
+  for every point, all with the first one's air.
+- **Fallback days and the US:** where a model's cells are larger than the lattice, a jump is spread out rather than removed. HRRR
+  lasts 48 h at most, and GFS follows it.
+- Lakewood was not measured with real forecasts in the finished version.
 
-- `open-meteo-path-blended.js`: a copy of the site's module (at `7ace279`) with the options `blend`, `events` and `noFb`.
-- `measure.mjs`: netz as the spot moves, as now and blended. Its header says how to run it.
-- `week-window.js`: the days to download.
+## The apps
 
-`measure.mjs` needs a horizon set for each place (`<Place>.json`). They are 2 to 17 MB each and are not in the branch;
-`fetchHorizonForArea` in `assets/js/astro/horizon-client.js` downloads them from the refraction server.
+Both still work the old way: the person's own air for netz, the height adjustment on, and a stored forecast used again within half
+a weather cell (`forecastCellRadiusM`, in `RefractionRepository.kt` and `RefractionStore.swift`). That rule looks only at the
+person's cell, not the other eight points', and assumes ICON's regular grid. Port only when asked.
 
-## Not done or not known
+## The prototype in this folder
 
-- **Blending has not been measured with real forecasts.** Open-Meteo's hourly limit was reached first. The code was only
-  run on made-up answers. A measurement was waiting for the limit to reset when this was written.
-- Which netz is nearer the real sunrise is not known: neither blending nor turning the adjustment off was compared with
-  observed sunrises. Steadier is not the same as more accurate.
-- With the adjustment off, land whose cell averages 0 m would pass for sea. The prototype therefore takes sea and the
-  person's own height from Open-Meteo's elevation API, one more request.
-- Which vantage point sets netz depends on the air (Jerusalem had two in four days), and it is only known once the
-  terrain has come. How to choose it before the forecast is asked for is open; the winner in standard air is one way.
-- HRRR (US) lasts 48 h at most; the days after come from GFS, whose cells are much larger than the 0.03 degree lattice,
-  so blending there spreads a jump over about 3 km rather than removing it. ICON-EU has the same limit after day 5.
-- Nothing was done in the Android or iOS app.
-
-## Rate limits
-
-Free: 600 calls a minute, 5,000 an hour, 10,000 a day (https://open-meteo.com/en/pricing). The site's own reckoning
-is points x (variables / 10) x (days / 14, at least 1). By it, one load now is about 72 calls and 59 more for the
-fallback model. The new number of days takes the 72 to 59, and on Mondays and Tuesdays the fallback is not needed for
-ICON places. Blending adds points; how many calls in all is not measured yet.
+- `open-meteo-path-blended.js`: the site's module at `7ace279` with the options `blend`, `events` and `noFb`.
+- `measure.mjs`: netz as the spot moves, before and blended. Its header says how to run it. It needs a horizon set per place
+  (`<Place>.json`, 2 to 17 MB, not in the branch; `fetchHorizonForArea` in `horizon-client.js` downloads them).
+- `week-window.js`: the days to download, now `forecastDays` in `open-meteo-path.js`.

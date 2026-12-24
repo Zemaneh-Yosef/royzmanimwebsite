@@ -61,7 +61,10 @@ const now0 = Math.floor(Date.now() / 1000 / 3600) * 3600;
 let sendsOutline = true;
 /** areas the mocked server knows, smallest first: { id, bbox, polygons } */
 let areas = [];
+/** how the path forecast answers: false: with profiles; "error": it fails; "wait": Open-Meteo says to wait (429) */
 let forecastPathFails = false;
+/** where the last single temperature was asked for */
+let singleAt = null;
 const counts = {};
 const count = (k) => { counts[k] = (counts[k] ?? 0) + 1; };
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -78,6 +81,7 @@ globalThis.fetch = async (input) => {
 		if (url.pathname.endsWith("/elevation")) return json({ elevation: lats.map(() => 100) });
 		if (q.get("hourly").includes("hPa")) {                     // path profiles (several points)
 			if (q.get("models") !== "gfs_seamless") count("forecast");   // the model's request (not the fallback alongside)
+			if (forecastPathFails === "wait") return new Response("{}", { status: 429, headers: { "retry-after": "3600" } });
 			if (forecastPathFails) return json({ error: true, reason: "test" }, 400);
 			const lv = [1000, 975, 950, 925, 900, 850, 800, 700];
 			const t = hours(Date.parse(q.get("start_date")) / 1000, (Date.parse(q.get("end_date")) - Date.parse(q.get("start_date"))) / 3600000 + 24);
@@ -91,6 +95,7 @@ globalThis.fetch = async (input) => {
 			}));
 		}
 		count("forecast-single");                                  // one temperature at the observer
+		singleAt = [lats[0], lons[0]];
 		const t = hours(now0 - DAY, 17 * 24);
 		return json({ latitude: snap(lats[0], 0.1), longitude: snap(lons[0], 0.1), elevation: 100,
 			hourly_units: { temperature_2m: "°C" }, hourly: { time: t, temperature_2m: t.map(() => 20), surface_pressure: t.map(() => 1005) } });
@@ -235,14 +240,35 @@ reset(); await load(...P1);
 got(await load(...at(...P1, 15, 15)), "horizon", 0, "no area: 21 m away");
 got(await load(...at(...P1, 40, 0)), "horizon", 1, "no area: 40 m away");
 
-// ── 8. a forecast whose source reports no cell (single temperature): within GPS noise only ──
-forecastPathFails = true;
+// ── 8. a stored fallback (single temperature): its source reports no cell, so it serves within GPS noise only, and it is
+//      never current: the path forecast is asked for again on every load, unless Open-Meteo said to wait ──
+const askedAt = (lat, lon, what) => {
+	assert.ok(Math.abs(singleAt[0] - lat) < 6e-5 && Math.abs(singleAt[1] - lon) < 6e-5, `${what}: asked at ${singleAt}`);
+	checks++;
+};
+const near21 = at(...P0, 15, 15), off40 = at(...P0, 40, 0);
+forecastPathFails = "error";
 reset(); await load(...P0);
-r = await load(...at(...P0, 15, 15));
-got(r, "forecast", 0, "no forecast cell: 21 m away"); got(r, "forecast-single", 0, "no forecast cell: 21 m away");
-r = await load(...at(...P0, 40, 0));
-got(r, "forecast-single", 1, "no forecast cell: 40 m away");
+r = await load(...near21);
+got(r, "forecast", 1, "stored fallback, 21 m away: the path is asked for again");
+askedAt(...P0, "stored fallback, 21 m away: the same place's");
+// Open-Meteo says to wait (a load elsewhere meets the 429): the stored fallback serves, within GPS noise only
+forecastPathFails = "wait";
+await load(40.0, 20.0);
+r = await load(...near21);
+got(r, "forecast", 0, "told to wait, 21 m away"); got(r, "forecast-single", 0, "told to wait, 21 m away");
+assert.equal(r.data.fromCache, true, "told to wait, 21 m away: the stored fallback"); checks++;
+r = await load(...off40);
+assert.equal(r.data.fromCache, false, "told to wait, 40 m away: not the stored fallback"); checks++;
+// the wait is over (force clears it): 40 m away is a place of its own
+forecastPathFails = "error";
+await loadRefraction(40.0, 20.0, { force: true }); await settle();
+r = await load(...off40);
+got(r, "forecast", 1, "stored fallback, 40 m away"); askedAt(...off40, "stored fallback, 40 m away: its own place's");
+// the path forecast is back: it takes the fallback's place, and is then used from storage
 forecastPathFails = false;
+got(await load(...P0), "forecast", 1, "the path forecast is back");
+got(await load(...P0), "forecast", 0, "the path forecast, stored");
 
 console.log(`refraction cache cells: ${checks} checks passed`);
 process.exit(0);
