@@ -9,6 +9,9 @@
 import 'fake-indexeddb/auto';
 import { Temporal } from 'temporal-polyfill';
 globalThis.Temporal = Temporal;
+// as on a Wednesday: only from then on does the forecast go past the server's 7 days (forecastDays)
+const realNow = Date.now, toWednesday = (10 - new Date().getUTCDay()) % 7 * 86400e3;
+Date.now = () => realNow() + toWednesday;
 const store = new Map();
 globalThis.localStorage = {
 	getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)),
@@ -57,7 +60,7 @@ function openMeteo(url, base) {
 /** the refraction server's path profiles: a GFS forecast for 7 days (warmer air, so it is told apart), then climatology */
 function server(url) {
 	const from = Temporal.PlainDate.from(url.searchParams.get('from')), days = +url.searchParams.get('days');
-	const today = Temporal.Now.plainDateISO('UTC');
+	const today = Temporal.Instant.fromEpochMilliseconds(Date.now()).toZonedDateTimeISO('UTC').toPlainDate();
 	const events = [];
 	for (let i = 0; i < days; i++) {
 		const date = from.add({ days: i });
@@ -95,7 +98,7 @@ globalThis.fetch = async (input) => {
 const rd = await import(`${REPO}/assets/js/astro/refraction-data.js`);
 const { atmosphereSourceOf } = await import(`${REPO}/assets/js/core/refraction-snapshot.js`);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const today = Temporal.Now.plainDateISO('UTC');
+const today = Temporal.Instant.fromEpochMilliseconds(Date.now()).toZonedDateTimeISO('UTC').toPlainDate();
 const tomorrow = today.add({ days: 1 }), day10 = today.add({ days: 10 });
 const who = (spec) => !spec ? 'none' : spec.key?.startsWith('om|') || /open-meteo/.test(spec.key ?? '') ? 'stored/om-path'
 	: spec.key?.startsWith('srv|') ? `server(${atmosphereSourceOf(spec)})` : 'temperatureC' in spec ? `single ${spec.temperatureC}` : JSON.stringify(spec).slice(0, 60);

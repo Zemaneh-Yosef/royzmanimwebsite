@@ -541,7 +541,7 @@ export default class LocationModal {
 			source = val(tri({ he: "תחזית מזג אוויר", "he-Latn": "Weather forecast" }),
 				note(ago(forecastAt)));
 			source.appendChild(el("div", "text-muted",
-				tri({ he: "כשבועיים קדימה; אחר כך ממוצעים אקלימיים.", "he-Latn": "About two weeks ahead; later dates use climate averages." })));
+				tri({ he: "עד שבת הקרובה, ומיום רביעי עד השבת שאחריה; אחר כך ממוצעים אקלימיים.", "he-Latn": "Through this Saturday, and from Wednesday through the next; later dates use climate averages." })));
 		} else if (provider) {
 			source = val(tri({ he: "ממוצעים חודשיים (אין תחזית)", "he-Latn": "Monthly averages (no forecast)" }));
 		} else {

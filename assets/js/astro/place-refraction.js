@@ -46,7 +46,7 @@ export function refractionFromStored(cached) {
 		// with this location's own base candidates, when stored (the calculator uses them only for its place and height)
 		horizon: cached?.horizon ? (cached.own ? { ...cached.horizon, own: cached.own } : cached.horizon) : null,
 		haze: cached?.haze ?? null,
-		refractionStamp: cached ? refractionStamp(cached.forecast?.fetchedAt, cached.normals) : null
+		refractionStamp: cached ? refractionStamp(cached.forecast?.fetchedAt, cached.normals, cached.netz?.fetchedAt) : null
 	};
 }
 
@@ -57,11 +57,11 @@ export function refractionFromStored(cached) {
  */
 export function refractionFromData(data) {
 	return { atmosphereProvider: data.provider, horizon: data.horizon, haze: data.haze,
-		refractionStamp: refractionStamp(data.forecastFetchedAt, data.normals) };
+		refractionStamp: refractionStamp(data.forecastFetchedAt, data.normals, data.netzFetchedAt) };
 }
 
-/** @param {number | null | undefined} forecastFetchedAt @param {unknown} normals */
-const refractionStamp = (forecastFetchedAt, normals) => `${forecastFetchedAt ?? "none"}|${normals != null}`;
+/** @param {number | null | undefined} forecastFetchedAt @param {unknown} normals @param {number | null | undefined} netzFetchedAt */
+const refractionStamp = (forecastFetchedAt, normals, netzFetchedAt) => `${forecastFetchedAt ?? "none"}|${normals != null}|${netzFetchedAt ?? "none"}`;
 
 /**
  * Load a place's data (from storage when current, else the network). Logs what could not be had and a failure,

@@ -68,6 +68,8 @@ export default class ZmanimList {
 		this.refraction = null;
 		/** When the forecast currently on screen was downloaded (null = normals only), to skip no-op re-renders. @type {number | null} */
 		this._shownForecastAt = null;
+		/** when netz's own air on screen was downloaded @type {number | null} */
+		this._shownNetzAt = null;
 		/** Bumped on every location change, so a slow load for an old location is dropped. */
 		this._refractionToken = 0;
 		/** Bumped on every resetCalendar, so a slow read of stored data for an old location is dropped. */
@@ -257,6 +259,7 @@ export default class ZmanimList {
 		if (samePlace) {
 			const data = /** @type {import("../astro/refraction-data.js").RefractionData} */ (loaded);
 			this._shownForecastAt = data.forecastFetchedAt;
+			this._shownNetzAt = data.netzFetchedAt ?? null;
 			refraction = refractionFromData(data);
 		} else {
 			const stopLoading = this._stopListLoading = showListLoadingAfterDelay();
@@ -266,6 +269,7 @@ export default class ZmanimList {
 				return; // another location (or setting) came in while this was read
 
 			this._shownForecastAt = cached?.forecast?.fetchedAt ?? null;
+			this._shownNetzAt = cached?.netz?.fetchedAt ?? null;
 			refraction = refractionFromStored(cached);
 		}
 		// same place: its visible sunrises stay on screen until the worker computes them again
@@ -315,6 +319,7 @@ export default class ZmanimList {
 		// Same forecast and horizon as on screen (the usual case on a reload): nothing to redo
 		const shownHaze = this.zmanCalc.config.haze ?? null;
 		const changed = data.forecastFetchedAt !== this._shownForecastAt
+			|| (data.netzFetchedAt ?? null) !== this._shownNetzAt
 			|| !!data.horizon !== !!this.zmanCalc.config.horizon
 			|| !!data.haze !== !!shownHaze
 			|| (data.haze?.forecastFetchedAt ?? null) !== (shownHaze?.forecastFetchedAt ?? null);
@@ -336,6 +341,7 @@ export default class ZmanimList {
 
 		const selectedDate = this.zmanCalc.coreZC.getDate();
 		this._shownForecastAt = this.refraction.forecastFetchedAt;
+		this._shownNetzAt = this.refraction.netzFetchedAt ?? null;
 		this._setupZmanCalc(refractionFromData(this.refraction), this.zmanCalc.config);
 		this.setNextUpcomingZman();
 		this.changeDate(selectedDate);

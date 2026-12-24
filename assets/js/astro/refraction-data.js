@@ -23,10 +23,13 @@
  *     was fetched. Current (no model behind it has published a newer run since: model-runs.js) -> used
  *     with no forecast download; older but within FORECAST_MAX_AGE_MS -> shown at once while a new one
  *     loads (stale-while-revalidate).
+ *   - netz's own air (netz-air.js), with the area's horizon: along the path from the vantage points netz is seen from,
+ *     as fresh as the forecast's
  *   - haze (for Tzet by the stars' haze delay, star-nightfall.js): monthly averages + reference (refetched
  *     after HAZE_NORMALS_MAX_AGE_MS) and the evening forecast (again when CAMS has a newer run).
  *   - sky: the light pollution (the atlas doesn't change).
- * A location is served by whichever stored place's data its own source would answer the same for (see "Which
+ * A location is served by whichever stored place's data its own source would answer the same for (the forecast:
+ * the same but for a fraction of a second; see "Which
  * stored place serves a location" below), so a GPS fix a few metres from the last one downloads nothing anew.
  * Settings stay in localStorage (small, and read synchronously before the page renders). This cache used
  * to live there too (capped at 3 places by localStorage's ~5 MB); what a browser still has there is moved
@@ -44,7 +47,8 @@ import { fetchOpenMeteoNormals, openMeteoBlockedUntil, clearOpenMeteoBlock } fro
 import { fetchNearestNormals } from "./nws-atmosphere.js";
 import { forecastDomains, hazeDomains, runState } from "./model-runs.js";
 import { fetchHorizonForArea, fetchBase, fetchTerrainVersion, sameTerrain, terrainOf, areaContains, HorizonPendingError } from "./horizon-client.js";
-import { chooseOpenMeteoModel } from "./open-meteo-path.js";
+import { forecastDays } from "./open-meteo-path.js";
+import { findNetzPoints, fetchNetzAir, withNetzAir, horizonStamp } from "./netz-air.js";
 import { horizonProblem, report } from "./atmosphere-guard.js";
 import { envelopeCellId, isClimateEnvelope, setClimateEnvelope } from "./climate-envelope.js";
 import { fetchHazeNormals, fetchHazeForecastBoth, fetchGefsHazeForecastBoth } from "./open-meteo-haze.js";
@@ -60,10 +64,8 @@ export const REFRACTION_SERVER = "https://hanetz.royzmanim.com/selfhost";
 export const FORECAST_TTL_MS = 3 * 60 * 60 * 1000;
 /** Older than TTL but younger than this: shown immediately while a fresh forecast loads. */
 export const FORECAST_MAX_AGE_MS = 48 * 60 * 60 * 1000;
-/** Days stored from yesterday on (Open-Meteo covers ~16, the server's profiles ~31). */
+/** Days stored from yesterday on (Open-Meteo's go through a Saturday: forecastDays; the server's profiles ~31). */
 const FORECAST_DAYS = 33;
-/** Days, from today, that the day's own weather reaches (Open-Meteo's forecast). */
-export const FORECAST_REACH_DAYS = 16;
 /** The haze forecast (CAMS, two runs a day) is fetched again after this when CAMS's runs can't be read. */
 export const HAZE_TTL_MS = 6 * 60 * 60 * 1000;
 /** The server's AERONET calibration factor is asked again after this. */
@@ -111,6 +113,7 @@ const CELLS_KEY = `refraction:v${CACHE_VERSION}:cells`;
 /** @typedef {import("../core/refraction-snapshot.js").Normals} Normals */
 /** @typedef {import("../core/refraction-snapshot.js").ProviderSnapshot} ProviderSnapshot */
 /** @typedef {import("./star-nightfall.js").HazeData} HazeData */
+/** @typedef {import("./netz-air.js").NetzAir} NetzAir */
 /**
  * What is stored for a place's haze (its light pollution is stored apart, as the place's sky).
  * @typedef {{ normals: HazeSeries, normalsRange: [string, string], source: string, normalsFetchedAt: number,
@@ -125,8 +128,9 @@ const CELLS_KEY = `refraction:v${CACHE_VERSION}:cells`;
 export { providerFromNormals, snapshotProvider, providerFromSnapshot } from "../core/refraction-snapshot.js";
 
 /**
- * @typedef {{ fetchedAt: number, table: ProviderSnapshot, cell?: [number, number] | null, kind?: "path" | "fallback" }} CachedForecast
+ * @typedef {{ fetchedAt: number, table: ProviderSnapshot, cell?: [number, number] | null, kind?: "path" | "fallback", through?: string }} CachedForecast
  *   cell: the centre of the weather model's cell Open-Meteo answered from (null: its source reported none)
+ *   through: the last day it was asked for (lastForecastDay then, ISO)
  *   kind: "path" = Open-Meteo's path profiles; "fallback" = what stood in when they could not be had (the server's
  *     forecast along the path, a single temperature). Entries from before it was stored: "path" when they have a cell.
  */
@@ -186,6 +190,7 @@ export function providerWithStoredPath({ stored, fresh, freshPath = null, server
  * @property {Normals | null} normals
  * @property {CachedForecast | null} forecast  null when none, or older than FORECAST_MAX_AGE_MS
  * @property {HazeData | null} haze            null when none stored
+ * @property {NetzAir | null} [netz]           netz's own air, stored with the horizon (null as the forecast)
  * @property {number | null} [terrainCheckedAt] when the stored horizon was last found current (epoch ms)
  * @property {OwnBase | null} [own] the base candidates stored for this location (its own place and eye), if any
  */
@@ -197,7 +202,8 @@ export function providerWithStoredPath({ stored, fresh, freshPath = null, server
  * @property {Normals | null} normals        monthly normals
  * @property {number | null} forecastFetchedAt when the forecast behind `provider` was downloaded (epoch ms);
  *   null = no forecast (normals only). Compare it to tell whether data actually changed.
- * @property {boolean} fromCache            true = no forecast request was made
+ * @property {number | null} [netzFetchedAt] the same for netz's own air (null: netz has the air of the day's other times)
+ * @property {boolean} fromCache            true = no forecast request was made (netz's own aside)
  * @property {HazeData | null} haze          evening haze + light pollution for nightfall by the stars
  *   (ZemanimConfig.haze); null when it could not be had
  * @property {string[]} notes               what could not be loaded, for logging
@@ -212,10 +218,14 @@ export function providerWithStoredPath({ stored, fresh, freshPath = null, server
 
 /** @param {number} lat @param {number} lon */
 const placeId = (lat, lon) => `${lat.toFixed(5)},${lon.toFixed(5)}`;
+/** How forecasts' keys end. Change it when their air is put together otherwise. 2: blended between the model's cells */
+const FORECAST_KIND = ":forecast2";
 /** @param {string} id */
 const horizonKey = (id) => `refraction:v${CACHE_VERSION}:${id}:horizon:${TERRAIN_VERSION}`;
 /** @param {string} id */
-const forecastKey = (id) => `refraction:v${CACHE_VERSION}:${id}:forecast`;
+const forecastKey = (id) => `refraction:v${CACHE_VERSION}:${id}${FORECAST_KIND}`;
+/** @param {string} id */
+const netzKey = (id) => `refraction:v${CACHE_VERSION}:${id}:netz`;
 /** @param {string} id */
 const normalsKey = (id) => `refraction:v${CACHE_VERSION}:${id}:normals`;
 /** @param {string} id */
@@ -223,7 +233,7 @@ const hazeKey = (id) => `refraction:v${CACHE_VERSION}:${id}:haze`;
 /** @param {string} id */
 const skyKey = (id) => `refraction:v${CACHE_VERSION}:${id}:sky`;
 /** Ends of the keys that are current while CACHE_VERSION is (the horizon's also needs TERRAIN_VERSION). */
-const CURRENT_KINDS = [":forecast", ":normals", ":haze", ":sky", ":climate", `:horizon:${TERRAIN_VERSION}`];
+const CURRENT_KINDS = [FORECAST_KIND, ":netz", ":normals", ":haze", ":sky", ":climate", `:horizon:${TERRAIN_VERSION}`];
 /**
  * Haze of a reference place (e.g. Jerusalem's average sky, for dawn by the horizon glow): outside the place
  * index, so it never pushes out one of the user's places. Ends in ":haze", so sweepOldEntries keeps it.
@@ -261,9 +271,8 @@ function isStaleKey(key) {
 //              serves every location inside that area: its outline (area.polygons, asked with outline=1) where the
 //              server sent one, else its box; the smallest area where several do. A point in no known area gets a
 //              horizon for the point itself, which serves only within GPS noise.
-//  - forecast: the weather model's cell around the observer, as Open-Meteo reported it. Several models are on
-//              projected grids, so a location must lie within half a cell of the reported
-//              centre: the circle inside the cell (forecastCellRadiusM).
+//  - forecast: the place it was asked for and FORECAST_REUSE_M around it: its path moves with the place, and is blended
+//              between the model's cells, so no cell's edge matters.
 //  - normals:  the reanalysis cell Open-Meteo reported (ERA5-Land, 0.1 degrees; a coarser ERA5 cell holds that square too).
 //  - haze:     the CAMS cell Open-Meteo reported (0.4 degrees); a location within 0.125 degrees of its centre is in it.
 //  - sky:      the light-pollution atlas pixel the server read (its `pixel`), else computed as the server locates them.
@@ -273,6 +282,11 @@ function isStaleKey(key) {
 
 /** How far apart two fixes of the same spot can be, metres. */
 const GPS_NOISE_M = 25;
+/**
+ * How far from its own place a forecast is used, metres. Over this distance the times changed by at most 0.2 s, the worst of
+ * the places measured (Jerusalem in a strong inversion; 0.1 s in Tzfat, Haifa and the Five Towns; December 2026).
+ */
+const FORECAST_REUSE_M = 250;
 const NORMALS_HALF_CELL_DEG = 0.05;
 const HAZE_HALF_CELL_DEG = 0.125;
 // the World Atlas grid as the refraction server reads it (zemaneh-shamayim light_pollution.py: TOP, LEFT, PX)
@@ -314,24 +328,6 @@ function metres(aLat, aLon, lat, lon) {
 const lonDiff = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
 
 /**
- * Half the cell of the finest model behind a place's forecast (chooseOpenMeteoModel): the circle inside it, metres.
- * @param {number} lat @param {number} lon
- */
-export function forecastCellRadiusM(lat, lon) {
-	const lonM = 111320 * Math.cos(lat * Math.PI / 180);
-	switch (chooseOpenMeteoModel(lat, lon)) {
-		case "gem_seamless": return 1250;                // Canada: HRDPS 2.5 km
-		case "icon_seamless":                            // Europe and Israel
-			return lat >= 43.18 && lat <= 58.08 && lon >= -3.94 && lon <= 20.34
-				? 0.01 * lonM                            // central Europe: ICON-D2 0.02 degrees
-				: 0.03125 * lonM;                        // elsewhere: ICON-EU 0.0625 degrees
-		default: return lat >= 24 && lat <= 50 && lon >= -125 && lon <= -66
-			? 1500                                       // contiguous US: HRRR 3 km
-			: 0.055 * lonM;                              // elsewhere: GFS 0.11 degrees
-	}
-}
-
-/**
  * Whether a stored place's data of one kind are what its source would give at (lat, lon). The horizon's outline is
  * tested apart (placesFor), as it lives in the horizon entry.
  * @param {Kind} kind @param {PlaceCells} c @param {number} lat @param {number} lon
@@ -343,7 +339,7 @@ function serves(kind, c, lat, lon) {
 			const b = c.horizon?.bbox;
 			return b ? lat >= b[0] && lat <= b[2] && lon >= b[1] && lon <= b[3] : near();
 		}
-		case "forecast": return c.forecast ? metres(c.forecast[0], c.forecast[1], lat, lon) <= forecastCellRadiusM(lat, lon) : near();
+		case "forecast": return c.forecast ? metres(c.lat, c.lon, lat, lon) <= FORECAST_REUSE_M : near();
 		case "normals": return c.normals
 			? Math.abs(c.normals[0] - lat) <= NORMALS_HALF_CELL_DEG && lonDiff(c.normals[1], lon) <= NORMALS_HALF_CELL_DEG : near();
 		case "haze": return c.haze
@@ -620,7 +616,7 @@ const readOne = async (key) => (await readMany([key]))[0];
 
 /** @param {IDBObjectStore} store @param {string} id @param {Record<string, PlaceCells>} cells */
 function removePlace(store, id, cells) {
-	for (const key of [horizonKey, forecastKey, normalsKey, hazeKey, skyKey]) store.delete(key(id));
+	for (const key of [horizonKey, netzKey, forecastKey, normalsKey, hazeKey, skyKey]) store.delete(key(id));
 	delete cells[id];
 }
 
@@ -634,18 +630,18 @@ let inUse = /** @type {string[]} */ ([]);
  * cell already recorded, else none), keeping only the last MAX_LOCATIONS places. If the quota is hit, keep fewer of
  * the older places and try again; if even this place alone doesn't fit, give up quietly (the data is used for this
  * page anyway). Never rejects.
- * @param {Spot} place @param {Kind} kind @param {unknown} value @param {any} cell
+ * @param {Spot} place @param {Kind | "netz"} kind "netz": of the area's horizon @param {unknown} value @param {any} cell
  * @returns {Promise<void>}
  */
 function writeForPlace(place, kind, value, cell) {
-	const key = { horizon: horizonKey, forecast: forecastKey, normals: normalsKey, haze: hazeKey, sky: skyKey }[kind](place.id);
+	const key = { horizon: horizonKey, netz: netzKey, forecast: forecastKey, normals: normalsKey, haze: hazeKey, sky: skyKey }[kind](place.id);
 	const run = writeQueue.then(async () => writeForPlaceNow(place, key, kind === "horizon" ? await packHorizonEntry(value) : value, kind, cell))
 		.catch(() => { /* best-effort */ });
 	writeQueue = run;
 	return run;
 }
 
-/** @param {Spot} place @param {string} key @param {unknown} value @param {Kind} kind @param {any} cell */
+/** @param {Spot} place @param {string} key @param {unknown} value @param {Kind | "netz"} kind @param {any} cell */
 async function writeForPlaceNow(place, key, value, kind, cell) {
 	const id = place.id;
 	const db = await openDB();
@@ -671,7 +667,7 @@ async function writeForPlaceNow(place, key, value, kind, cell) {
 			for (const evicted of index.splice(keep))
 				removePlace(store, evicted, cells);
 			const mine = cells[id] ?? { lat: place.lat, lon: place.lon };
-			if (cell !== undefined || mine[kind] === undefined) mine[kind] = cell ?? null;
+			if (kind !== "netz" && (cell !== undefined || mine[kind] === undefined)) mine[kind] = cell ?? null;
 			cells[id] = mine;
 			putValue(store, key, value);
 			store.put(index, INDEX_KEY);
@@ -748,21 +744,24 @@ const carriesBase = (horizon) => (horizon?.points ?? []).some(p =>
  */
 async function readStored(lat, lon) {
 	const places = await placesFor(lat, lon);
-	const [stat, storedForecast, storedNormals, storedHaze, sky] = await readMany([horizonKey(places.horizon.id),
-		forecastKey(places.forecast.id), normalsKey(places.normals.id), hazeKey(places.haze.id), skyKey(places.sky.id)]);
+	const [stat, storedForecast, storedNormals, storedHaze, sky, storedNetz] = await readMany([horizonKey(places.horizon.id),
+		forecastKey(places.forecast.id), normalsKey(places.normals.id), hazeKey(places.haze.id), skyKey(places.sky.id),
+		netzKey(places.horizon.id)]);
 	/** @type {CachedForecast | null} */
 	let forecast = storedForecast;
 	if (!forecast || typeof forecast.fetchedAt !== "number" || !forecast.table
 		|| Date.now() - forecast.fetchedAt > FORECAST_MAX_AGE_MS)
 		forecast = null;
+	/** @type {NetzAir | null} */
+	const netz = storedNetz?.table && Date.now() - storedNetz.fetchedAt <= FORECAST_MAX_AGE_MS ? storedNetz : null;
 	const haze = hazeFromStored(storedHaze, sky?.blpCdM2 ?? null);
 	const normals = storedNormals?.normals ?? null;
 	/** @type {Record<string, OwnBase>} the base candidates kept for each location the area's horizon serves */
 	const owns = stat?.owns && typeof stat.owns === "object" ? stat.owns : {};
-	if (!stat && !forecast && !haze && !normals) return { places, cached: null, sky, owns };
+	if (!stat && !forecast && !haze && !normals && !netz) return { places, cached: null, sky, owns };
 	// a damaged stored horizon, or another place's (atmosphere-guard.js), is not used: downloaded again
 	const horizon = guardHorizon(await unpackHorizon(stat), lat, lon, "stored horizon");
-	return { places, sky, owns, cached: { horizon, normals, forecast, haze,
+	return { places, sky, owns, cached: { horizon, normals, forecast, haze, netz,
 		terrainCheckedAt: stat?.terrainCheckedAt ?? null, own: stat?.owns?.[ownKey(lat, lon)] ?? null } };
 }
 
@@ -938,8 +937,8 @@ export async function readCachedReferenceHaze(lat, lon) {
  */
 export function providerFromCache(cached) {
 	if (!cached) return null;
-	if (cached.forecast) return providerFromSnapshot(cached.forecast.table, cached.normals);
-	return providerFromNormals(cached.normals);
+	const own = cached.forecast ? providerFromSnapshot(cached.forecast.table, cached.normals) : providerFromNormals(cached.normals);
+	return cached.netz ? withNetzAir(own ?? (() => null), cached.netz) : own;
 }
 
 /** Floor for the next refraction check (e.g. when offline), so a failure doesn't loop. */
@@ -976,7 +975,7 @@ export function yesterdayAt(lon) {
 }
 
 /**
- * Whether a printed range runs past the day's own weather (FORECAST_REACH_DAYS from today). Such a print
+ * Whether a printed range runs past the day's own weather (lastForecastDay). Such a print
  * uses typical air on every day (loadRefraction's `typical`), so its times have no step where the forecast
  * ends; a print within the forecast keeps the forecast.
  * @param {Temporal.PlainDate} last last printed date (any calendar) @param {number} lon
@@ -986,11 +985,12 @@ export function printNeedsTypicalAir(last, lon) {
 }
 
 /**
- * The last day the weather forecast reaches at this longitude (ISO).
+ * The last day the weather forecast is downloaded for at this longitude (ISO): a Saturday (forecastDays).
  * @param {number} lon
  */
 export function lastForecastDay(lon) {
-	return yesterdayAt(lon).add({ days: FORECAST_REACH_DAYS });
+	const today = yesterdayAt(lon).add({ days: 1 });
+	return today.add({ days: forecastDays(today.dayOfWeek) - 1 });
 }
 
 /** requestIdleCallback where it exists, else a short timeout. @param {() => void} fn */
@@ -1028,24 +1028,69 @@ const whenIdle = (fn) => (typeof requestIdleCallback === "function" ? requestIdl
  * @returns {Promise<RefractionData>}
  */
 export async function loadRefraction(lat, lon, options = {}) {
-	const schedule = { at: Infinity };
+	/** @type {Schedule} */
+	const schedule = { at: Infinity, netz: Promise.resolve([]) };
 	// alongside the rest; in place before the provider is used (the guardrails read it then)
 	const envelopeP = loadClimateEnvelope(options.serverUrl ?? REFRACTION_SERVER, lat, lon, options.signal);
 	const data = await loadRefractionNow(lat, lon, options, schedule);
 	const envelopeNote = await envelopeP;
 	if (envelopeNote) data.notes.push(envelopeNote);
-	if (data.forecastFetchedAt !== null) {
+	const netz = await schedule.netz;
+	const netzFetchedAt = netz[0]?.fetchedAt ?? null;
+	for (const at of [data.forecastFetchedAt, netzFetchedAt]) {
+		if (at === null) continue;
 		// the records were just read for this, so this is no request
-		const runs = await runState(forecastDomains(lat, lon), data.forecastFetchedAt, FORECAST_TTL_MS);
+		const runs = await runState(forecastDomains(lat, lon), at, FORECAST_TTL_MS);
 		schedule.at = Math.min(schedule.at, runs.nextCheckAt);
 	}
-	return { ...data, nextCheckAt: Number.isFinite(schedule.at) ? schedule.at : null, retryAt: openMeteoBlockedUntil() || null };
+	return { ...data, provider: withNetzAir(data.provider, ...netz), netzFetchedAt, nextCheckAt: Number.isFinite(schedule.at) ? schedule.at : null, retryAt: openMeteoBlockedUntil() || null };
 }
 
 /**
- * loadRefraction without the schedule.
+ * Netz's own air (netz-air.js) for an area: the stored one while it is current, else a new download; best first (a download
+ * with something missing is filled in from the stored one, and not kept). Empty when there is none to be had: netz then has
+ * the air of the day's other times.
+ * @param {Horizon | null} horizon @param {Spot} place the horizon's @param {NetzAir | null} stored
+ * @param {{ force?: boolean, humidity?: boolean, seaSurface?: boolean }} options
+ * @param {import("./open-meteo-path.js").PathOptions['shared']} shared the cells the place's own forecast asks for
+ * @param {string[]} notes
+ * @returns {Promise<NetzAir[]>}
+ */
+async function loadNetzAir(horizon, place, stored, options, shared, notes) {
+	if (!horizon?.points?.length) return stored ? [stored] : [];
+	const known = stored?.horizon === horizonStamp(horizon) ? stored : null;
+	try {
+		const last = lastForecastDay(place.lon);
+		if (known && !options.force && known.through >= last.toString()
+			&& (!options.humidity || snapshotHasHumidity(known.table)) && (!options.seaSurface || !snapshotLacksSeaTemperature(known.table))
+			&& (await runState(forecastDomains(place.lat, place.lon), known.fetchedAt, FORECAST_TTL_MS)).current)
+			return [known];
+		// Open-Meteo said to wait: no use finding the points
+		if (openMeteoBlockedUntil()) return known ? [known] : [];
+		/** @type {string[]} */
+		const dates = [];
+		for (let d = yesterdayAt(place.lon); Temporal.PlainDate.compare(d, last) <= 0; d = d.add({ days: 1 })) dates.push(d.toString());
+		const points = await findNetzPoints(horizon, place.lat, place.lon, dates, known);
+		const got = await fetchNetzAir(points, { humidity: !!options.humidity, seaSurfaceTemperature: !!options.seaSurface, shared });
+		if (!got || !Object.keys(got.air.table).length) return known ? [known] : [];
+		if (got.problem) {
+			notes.push(`netz's own air (partly): ${got.problem.message}`);
+			return known ? [got.air, known] : [got.air];
+		}
+		writeForPlace(place, "netz", got.air, undefined);
+		return [got.air];
+	} catch (e) {
+		notes.push(`netz's own air: ${/** @type {Error} */ (e).message}${known ? "; using the stored one" : ""}`);
+		return known ? [known] : [];
+	}
+}
+
+/** @typedef {{ at: number, netz: Promise<NetzAir[]> }} Schedule at: when newer data are due; netz: loadNetzAir's */
+
+/**
+ * loadRefraction without the schedule, and without netz's own air.
  * @param {number} lat @param {number} lon @param {Parameters<typeof loadRefraction>[2] & {}} options
- * @param {{ at: number }} schedule lowered to when the haze forecast's next run is due
+ * @param {Schedule} schedule `at` lowered to when the haze forecast's next run is due; `netz` set to netz's own air, on its way
  * @returns {Promise<RefractionData>}
  */
 async function loadRefractionNow(lat, lon, options, schedule) {
@@ -1060,6 +1105,7 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 		? await runState(forecastDomains(p.forecast.lat, p.forecast.lon), cached.forecast.fetchedAt, FORECAST_TTL_MS) : null;
 	// a stored fallback is never current: Open-Meteo is asked again (unless a 429's wait still runs, here or remembered from another load)
 	const freshForecast = cached?.forecast && runs?.current && (isPathForecast(cached.forecast) || openMeteoBlockedUntil())
+		&& (cached.forecast.through ?? "") >= lastForecastDay(p.forecast.lon).toString()
 		&& (!options.humidity || snapshotHasHumidity(cached.forecast.table))
 		&& (!options.seaSurface || !snapshotLacksSeaTemperature(cached.forecast.table)) ? cached.forecast : null;
 	// normals stored without dew points are fetched again when humidity is wanted
@@ -1166,6 +1212,10 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 		}
 	});
 
+	/** weather cells asked for: by the place's own forecast and netz's, whichever asks first */
+	const shared = new Map();
+	if (!options.typical) schedule.netz = horizonP.then(h => loadNetzAir(h, p.horizon, cached?.netz ?? null, options, shared, notes));
+
 	// ── Typical air only (a print that runs past the forecast): the server's climatology, then the normals ──
 	if (options.typical) {
 		/** @type {AtmosphereProvider | null} */
@@ -1242,10 +1292,10 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 	// ── Fetch ──
 	// wait: this page already shows the stored forecast / normals while this runs (resetCalendar), and
 	// what follows needs the complete result (snapshot, normals, gotForecast)
-	// for the place whose forecast cell holds this location (the same cell again), normals for the normals' place
+	// for the place whose forecast serves this location (the same place again), normals for the normals' place
 	const atm = await createAutoAtmosphere(p.forecast.lat, p.forecast.lon, { serverUrl, normals: usableNormals, wait: true,
 		normalsAt: [p.normals.lat, p.normals.lon],
-		openMeteo: { humidity: !!options.humidity, seaSurfaceTemperature: !!options.seaSurface } })
+		openMeteo: { humidity: !!options.humidity, seaSurfaceTemperature: !!options.seaSurface, shared } })
 		.catch((/** @type {Error} */ e) => { notes.push(`atmosphere: ${e.message}`); return null; });
 	const horizon = await horizonP;
 	if (atm) notes.push(...atm.notes);
@@ -1299,11 +1349,12 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 		// kept by the path model's cell Open-Meteo reported (none from NWS, Open-Meteo's single temperature or the
 		// server alone: then only within GPS noise)
 		const cell = atm?.forecastCell ?? undefined;
+		const through = lastForecastDay(p.forecast.lon).toString();
 		// Evaluating ~66 sunrises/sunsets takes a moment; do it after the page has rendered. Not where there is
 		// nowhere to keep it (no IndexedDB: the notification server, which loads every place's forecast itself)
 		if (typeof indexedDB !== "undefined") whenIdle(() => {
 			/** @type {CachedForecast} */
-			const forecast = { fetchedAt, table: snapshotProvider(provider, null, yesterdayAt(p.forecast.lon), FORECAST_DAYS), cell: cell ?? null, kind };
+			const forecast = { fetchedAt, table: snapshotProvider(provider, null, yesterdayAt(p.forecast.lon), FORECAST_DAYS), cell: cell ?? null, kind, through };
 			writeForPlace(p.forecast, "forecast", forecast, cell);
 		});
 	} else if (cached?.forecast) {

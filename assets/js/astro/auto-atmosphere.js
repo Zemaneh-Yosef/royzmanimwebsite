@@ -26,7 +26,7 @@
  * behaviour): pass `wait: true` (or `await atm.ready`).
  *
  * Order, per sunrise / sunset (the first that has the date wins):
- *   1. Open-Meteo path profiles (open-meteo-path.js), the next 16 days: temperatures from the ground
+ *   1. Open-Meteo path profiles (open-meteo-path.js), through this or next Saturday (forecastDays): temperatures from the ground
  *      to ~3 km at 9 points along the line of sight, plus the sea temperature where it crosses water,
  *      from the model chosen for the place (open-meteo-path.js says which). Worldwide.
  *      Until they arrive, and if they fail: your refraction-server's forecast along the same line of sight
@@ -71,7 +71,7 @@ import { createServerPathAtmosphere } from './path-atmosphere.js';
  *           onUpdate?: (atm: any, what: UpdateKind) => void,
  *           openMeteo?: { forecastUrl?: string, archiveUrl?: string, marineUrl?: string, extraParams?: string,
  *                         models?: string, fallbackModel?: string | null, humidity?: boolean,
- *                         seaSurfaceTemperature?: boolean } }} [options]
+ *                         seaSurfaceTemperature?: boolean, shared?: import('./open-meteo-path.js').PathOptions['shared'] } }} [options]
  *   forecast: 'path' (default) as above; 'nws' / 'open-meteo' force a single-temperature forecast.
  *   serverDays: days of server profiles to load at start (default 31; more with atm.paths.prefetch).
  *   serverEnsemble: also load the server's ensembles (atm.paths.members(date, event); see ensemble.js).

@@ -17,8 +17,10 @@ import { chainProviders, monthlyClimate } from "../astro/royzmanim-spa-correctio
 /** @typedef {'sunrise'|'sunset'} SolarEvent */
 
 /**
- * What ROYSPACalculator.setAtmosphereProvider accepts.
- * @typedef {(date: Temporal.PlainDate, event: SolarEvent, geo?: import('../../libraries/kosherZmanim/kosher-zmanim.js').GeoLocation) => AtmosphereSpec | null | undefined} AtmosphereProvider
+ * What ROYSPACalculator.setAtmosphereProvider accepts. netz: the air at the vantage point the day's visible sunrise is
+ * seen from, for that sunrise alone (null, or no netz: the same as the day's other sunrises).
+ * @typedef {((date: Temporal.PlainDate, event: SolarEvent, geo?: import('../../libraries/kosherZmanim/kosher-zmanim.js').GeoLocation) => AtmosphereSpec | null | undefined)
+ *           & { netz?: (date: Temporal.PlainDate) => AtmosphereSpec | null | undefined }} AtmosphereProvider
  */
 
 /**
@@ -28,7 +30,7 @@ import { chainProviders, monthlyClimate } from "../astro/royzmanim-spa-correctio
 /** @typedef {{ minC: number[], meanC: number[], pressureMb?: number, heightM?: number, sunriseDewC?: number[], sunsetDewC?: number[] }} Normals */
 
 /**
- * Provider results for a date range, keyed "YYYY-MM-DD|sunrise" / "YYYY-MM-DD|sunset".
+ * Provider results for a date range, keyed "YYYY-MM-DD|sunrise" / "YYYY-MM-DD|sunset" / "YYYY-MM-DD|netz".
  * Plain JSON: safe for postMessage and JSON.stringify.
  * @typedef {Record<string, AtmosphereSpec>} ProviderSnapshot
  */
@@ -44,7 +46,7 @@ export function providerFromNormals(normals) {
 
 /**
  * ISO key for a date in any calendar.
- * @param {Temporal.PlainDate} date @param {SolarEvent} event
+ * @param {Temporal.PlainDate} date @param {SolarEvent | 'netz'} event
  */
 function snapshotKey(date, event) {
 	return `${date.withCalendar("iso8601").toString({ calendarName: "never" })}|${event}`;
@@ -69,6 +71,8 @@ export function snapshotProvider(provider, geo, from, days) {
 			const spec = provider(date, event, geo);
 			if (spec) table[snapshotKey(date, event)] = spec;
 		}
+		const netz = provider.netz?.(date);
+		if (netz) table[snapshotKey(date, "netz")] = netz;
 	}
 	return table;
 }
@@ -106,6 +110,7 @@ export function snapshotLacksSeaTemperature(table) {
 export function providerFromSnapshot(table, normals) {
 	/** @type {AtmosphereProvider} */
 	const fromTable = (date, event) => table?.[snapshotKey(date, event)] ?? null;
+	fromTable.netz = (date) => table?.[snapshotKey(date, "netz")] ?? null;
 	return chainProviders(fromTable, providerFromNormals(normals));
 }
 

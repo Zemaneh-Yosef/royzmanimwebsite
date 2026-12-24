@@ -3,7 +3,7 @@
  * open-meteo-path.js
  *
  * The air along the whole line of sight, straight from the browser: for each sunrise and sunset in
- * the next 16 days, model temperature profiles (2 m plus pressure levels up to 700 mb, ~3 km; 500 mb, ~5.6 km, over
+ * the days ahead (forecastDays), model temperature profiles (2 m plus pressure levels up to 700 mb, ~3 km; 500 mb, ~5.6 km, over
  * high ground) at
  * 0, 10, 25, 50, 100, 150, 200, 300 and 400 km along the Sun's direction, with the sea-surface
  * temperature where the path crosses the sea. Worldwide, no API key, no server: Open-Meteo
@@ -47,20 +47,32 @@
  * level, for a calculator with setHumidity(true) (water vapour in the refractivity; at most a few
  * seconds). About 50% more data per refresh, so ask for it only when it is used.
  *
- * Cost per refresh: one or two forecast requests for 33 points (the chosen model; GFS only for the days after
- * where the chosen model may have ended), plus marine for the sea points when sea temperatures are asked for
- * (options.seaSurfaceTemperature); 1-3 MB of JSON (less with compression), roughly 70-110 "calls" of
- * Open-Meteo's free quota of 10,000 a day per user. A model Open-Meteo has not served for a while can
+ * Between the model's cells. Open-Meteo answers a point from one cell, so a step of a few metres across a cell's edge
+ * changed the whole column there, and its adjustment of a column to the exact ground height changed it with every rise of
+ * the ground: Jerusalem's netz moved by up to 14.8 s within 250 m (December 2026, the hills beyond the Jordan 50 km away).
+ * So each point from BLEND_KM on is asked at the corners of a fixed lattice as fine as the model's cells (modelCellDeg), at
+ * the cells' own average height (elevation=nan), and blended between them by its place (0.2 s at most in that test). The
+ * column at the observer is one cell's, at the ground's real height; from NEAREST_KM on one cell will do (0.3 s at most).
+ * Against 2,207 observed sunrises (ERA5 air) no height adjustment was 0.75 s nearer (rms 11.7 s; 12.5 s with it).
+ *
+ * Netz. The visible sunrise is seen from a vantage point, which can be kilometres from the person: its air is the air
+ * of that point (createOpenMeteoNetzAtmosphere), the same for everyone in the area.
+ *
+ * Cost per refresh: the points' heights (the elevation API, once a page), then one or two forecast requests (the chosen
+ * model; GFS only for the days after where the chosen model may have ended), plus marine for the sea points when sea
+ * temperatures are asked for (options.seaSurfaceTemperature). A cell asked for once is not asked for again by another
+ * atmosphere with the same options.shared. The free quota is 10,000 "calls" a day per user. A model Open-Meteo has not served for a while can
  * take 30-50 s to answer the first time (seen live); give the request a long timeout (60 s) and run
  * it in the background (auto-atmosphere.js does both). Terms: non-commercial use; credit
  * "Weather data by Open-Meteo.com" (CC BY 4.0).
  */
 
-import { getOpenMeteoJson, openMeteoCallsLeft } from './open-meteo-atmosphere.js';
+import { getOpenMeteoJson } from './open-meteo-atmosphere.js';
 import { correctSunsetPath } from './sunset-air.js';
 import { pathProblem } from './atmosphere-guard.js';
 
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
+const ELEVATION_URL = 'https://api.open-meteo.com/v1/elevation';
 const MARINE_URL = 'https://marine-api.open-meteo.com/v1/marine';
 const DEG = Math.PI / 180;
 const R_EARTH = 6371008.8;
@@ -90,8 +102,54 @@ export const FALLBACK_MODEL = 'gfs_seamless';
  * A model not listed gets the fallback's whole range.
  */
 const REACH_HOURS = /** @type {Record<string, number>} */ ({ icon_seamless: 160, gem_seamless: 216 });
-/** Calls kept in hand when deciding whether the sea temperatures can be asked for at once (see refresh). */
-const QUOTA_MARGIN = 100;
+/** Points from this far to NEAREST_KM are blended between the model's cells; nearer is the observer's own column. */
+const BLEND_KM = 10;
+/** From this far on the cell nearest the lattice corner stands for the point: which cell moves netz 0.3 s at most (measured). */
+const NEAREST_KM = 200;
+/** Most coordinates in one request (the elevation API's limit; it also keeps the addresses short). */
+const MAX_COORDS = 100;
+/** Open-Meteo's forecast: at most this many days, today (UTC) included. */
+const MAX_DAYS = 16;
+const DAY_MS = 86400000;
+const KM_PER_DEG = R_EARTH * DEG / 1000;
+
+/**
+ * Days of forecast to download, the day itself included: through this week's Saturday, and from Wednesday on through next
+ * week's, so that whole weeks (Sunday to Saturday) can be seen.
+ * @param {number} dayOfWeek ISO: 1 = Monday ... 7 = Sunday
+ */
+export function forecastDays(dayOfWeek) {
+	const sinceSunday = dayOfWeek % 7;
+	return 7 - sinceSunday + (sinceSunday >= 3 ? 7 : 0);
+}
+
+/**
+ * Today at a longitude, by the mean Sun (as eventTime counts its days).
+ * @param {number} lon @param {number} [now] epoch ms
+ * @returns {{ year: number, month: number, day: number, dayOfWeek: number }} dayOfWeek: ISO (7 = Sunday)
+ */
+function dayAt(lon, now = Date.now()) {
+	const d = new Date(now + lon / 15 * 3600000);
+	return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate(), dayOfWeek: d.getUTCDay() || 7 };
+}
+
+/** @param {{ year: number, month: number, day: number }} date @param {number} n */
+function plusDays(date, n) {
+	const d = new Date(Date.UTC(date.year, date.month - 1, date.day + n));
+	return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
+}
+
+/**
+ * The size of a model's finest cells at a place, degrees of latitude (Open-Meteo's documentation of each model):
+ * GEM's HRDPS 2.5 km; ICON-D2 0.02 degrees in central Europe, ICON-EU 0.0625 elsewhere; HRRR 3 km in the contiguous US,
+ * GFS 0.11 degrees elsewhere, and everywhere as the fallback (which begins after HRRR's hours).
+ * @param {string} model @param {number} lat @param {number} lon @param {boolean} [asFallback]
+ */
+export function modelCellDeg(model, lat, lon, asFallback = false) {
+	if (model === 'gem_seamless') return 2.5 / KM_PER_DEG;
+	if (model === 'icon_seamless') return lat >= 43.18 && lat <= 58.08 && lon >= -3.94 && lon <= 20.34 ? 0.02 : 0.0625;
+	return !asFallback && lat >= 24 && lat <= 50 && lon >= -125 && lon <= -66 ? 3 / KM_PER_DEG : 0.11;
+}
 
 /** @param {number} ms @returns {string} the UTC date, YYYY-MM-DD */
 const utcDate = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -261,13 +319,31 @@ function toSeries(json, levels = []) {
 	});
 }
 
+/** Ground heights (m) by point, for the page's life: the terrain doesn't change. @type {Map<string, number>} */
+const groundHeights = new Map();
+
+/** @param {number[]} p */
+const coord = (p) => `${p[0].toFixed(4)},${p[1].toFixed(4)}`;
+
 /**
- * @param {number} latitude @param {number} longitude
- * @param {{ days?: number, distancesKm?: number[], levelsMb?: number[], fetch?: typeof fetch,
- *           forecastUrl?: string, marineUrl?: string, extraParams?: string, models?: string,
+ * @template T
+ * @param {T[]} list @returns {T[][]} in parts of at most MAX_COORDS
+ */
+const parts = (list) => Array.from({ length: Math.ceil(list.length / MAX_COORDS) }, (_, i) => list.slice(i * MAX_COORDS, (i + 1) * MAX_COORDS));
+
+/**
+ * A point the air is wanted for.
+ * @typedef {{ lat: number, lon: number, groundM?: number, dates?: { year: number, month: number, day: number }[] }} Observer
+ *   groundM: the height of the ground there (default: Open-Meteo's 90 m terrain model)
+ *   dates: the only dates it is wanted on (default: all)
+ */
+
+/**
+ * @typedef {{ days?: number, distancesKm?: number[], levelsMb?: number[], fetch?: typeof fetch,
+ *           forecastUrl?: string, marineUrl?: string, elevationUrl?: string, extraParams?: string, models?: string,
  *           fallbackModel?: string | null, retries?: number, humidity?: boolean,
- *           sunsetAirCorrection?: boolean, seaSurfaceTemperature?: boolean }} [options]
- *   days: forecast days (default 16, Open-Meteo's maximum).
+ *           sunsetAirCorrection?: boolean, seaSurfaceTemperature?: boolean, shared?: Map<string, Promise<Series>> }} PathOptions
+ *   days: forecast days from today on (default forecastDays; Open-Meteo's maximum is 16).
  *   models: 'auto' (default: chooseOpenMeteoModel) or one Open-Meteo model name. A model not in REACH_HOURS
  *   (a forced 'best_match', say, which mixes models and is not recommended) is used wherever its columns are
  *   complete and real air; the fallback's whole range is fetched for the rest.
@@ -275,17 +351,43 @@ function toSeries(json, levels = []) {
  *   levelsMb: pressure levels (default GEM_LEVELS_MB for GEM, else DEFAULT_LEVELS_MB).
  *   retries: retries of a failed request (default 1; see getOpenMeteoJson).
  *   humidity: also fetch dew point / relative humidity (see the header; default false).
- *   forecastUrl / marineUrl / extraParams: e.g. a paid endpoint and "&apikey=...".
+ *   forecastUrl / marineUrl / elevationUrl / extraParams: e.g. a paid endpoint and "&apikey=...".
  *   sunsetAirCorrection: correct sunset air from a model sunset-air.js has coefficients for (default true;
  *   see sunsetAirModel).
  *   seaSurfaceTemperature: also fetch the sea-surface temperature of the points on open water (Open-Meteo's
  *   marine API), for the sea surface layer (ROYSPACalculator.setSeaSurfaceLayer; default false). Without it
  *   those points are still marked `water` (from their height: the 90 m terrain model puts the sea at 0 m),
  *   which is all the rest of the calculator needs.
+ *   shared: cells already asked for, by atmospheres loaded together (one Map given to each of them).
  */
-export async function createOpenMeteoPathAtmosphere(latitude, longitude, options = {}) {
+
+/**
+ * The air along the paths of a place's sunrises and sunsets (see the header).
+ * @param {number} latitude @param {number} longitude @param {PathOptions} [options]
+ */
+export function createOpenMeteoPathAtmosphere(latitude, longitude, options = {}) {
+	return pathAtmosphere([{ lat: latitude, lon: longitude }], ['sunrise', 'sunset'], options);
+}
+
+/**
+ * The air along the paths of the visible sunrises, each day's from its own vantage point: `netz(date)`.
+ * @param {(Observer & { dates: NonNullable<Observer['dates']> })[]} spots the vantage points, each with its dates
+ * @param {PathOptions} [options]
+ */
+export function createOpenMeteoNetzAtmosphere(spots, options = {}) {
+	return pathAtmosphere(spots, ['sunrise'], options);
+}
+
+/** @param {{ year: number, month: number, day: number }} d */
+const dateKey = (d) => `${d.year}-${d.month}-${d.day}`;
+
+/**
+ * @param {Observer[]} observers near each other (one model and one window serve all: the first's)
+ * @param {('sunrise'|'sunset')[]} events @param {PathOptions} options
+ */
+async function pathAtmosphere(observers, events, options) {
+	const { lat: latitude, lon: longitude } = observers[0];
 	const doFetch = options.fetch ?? globalThis.fetch;
-	const days = Math.max(1, Math.min(options.days ?? 16, 16));
 	const dists = options.distancesKm ?? DEFAULT_DISTANCES_KM;
 	const model = !options.models || options.models === 'auto' ? chooseOpenMeteoModel(latitude, longitude) : options.models;
 	const fallback = options.fallbackModel === undefined ? FALLBACK_MODEL : options.fallbackModel;
@@ -295,11 +397,13 @@ export async function createOpenMeteoPathAtmosphere(latitude, longitude, options
 	const levelsFor = (/** @type {string} */ m) => options.levelsMb
 		?? [...(/^(cmc_)?gem/.test(m) ? GEM_LEVELS_MB : DEFAULT_LEVELS_MB), ...(high ? HIGH_LEVELS_MB : [])];
 	const json = { retries: options.retries ?? 1 };
+	/** cells asked for, by model, dates, variables and place; a refresh starts anew */
+	let shared = options.shared ?? /** @type {Map<string, Promise<Series>>} */ (new Map());
 
-	/** @type {{ event: 'sunrise'|'sunset', az: number, idx: number[] }[]} fans of points by azimuth */
+	/** @type {{ observer: number, event: 'sunrise'|'sunset', az: number, idx: number[] }[]} fans of points by azimuth */
 	let fans = [];
 	/** @type {Series[]} chosen model */ let fc = [];
-	/** @type {Series[]} fallback model (empty if none / failed) */ let fb = [];
+	/** @type {Series[]} fallback model (empty if none / failed / not needed) */ let fb = [];
 	/** @type {Map<number, Series>} marine series by point index */ let marine = new Map();
 	/** @type {Set<number>} indices of the points on open water */ let water = new Set();
 	/** @type {Map<string, { path: PathProfile[], key: string } | null>} */ let built = new Map();
@@ -308,91 +412,163 @@ export async function createOpenMeteoPathAtmosphere(latitude, longitude, options
 	let fetchedAt = 0;
 	/** @type {{ start: number, end: number } | null} */ let coverage = null;
 	/** @type {Error | null} */ let lastError = null;
-	/** the centre of the model's grid cell around the observer, as Open-Meteo reported it @type {[number, number] | null} */
+	/** the centre of the model's grid cell around the (first) observer, as Open-Meteo reported it @type {[number, number] | null} */
 	let cell = null;
 
 	const refresh = async () => {
-		// two azimuths per event, at 1/4 and 3/4 of the window: every date is within ~2 deg of one
 		const now = Date.now();
-		const span = (days + 1) * 86400000, t0 = now - 86400000;
+		/** @type {Error | null} */
+		let problem = null;
+		// from yesterday's sunrise to the last day's sunset, by this place's own days (in America sunset is already the
+		// next UTC day)
+		const today = dayAt(longitude, now);
+		const days = Math.max(1, Math.min(options.days ?? forecastDays(today.dayOfWeek), MAX_DAYS));
+		const edge = (/** @type {number} */ n, /** @type {'sunrise'|'sunset'} */ event) => {
+			const d = plusDays(today, n), t = eventTime(d, latitude, longitude, event);
+			// no sunrise or sunset (polar day or night): the whole day
+			return Number.isFinite(t) ? t : Date.UTC(d.year, d.month - 1, d.day, event === 'sunrise' ? 0 : 24) - longitude / 15 * 3600000;
+		};
+		const t0 = edge(-1, 'sunrise'), t1 = edge(days - 1, 'sunset');
+		/** the hours are read in pairs: one more after the last event */
+		const window = { start: t0, end: Math.min(t1 + 3600000, now + (MAX_DAYS - 1) * DAY_MS) };
+
+		// two azimuths per event, at 1/4 and 3/4 of the window: every date is within ~2 deg of one
 		/** @type {[number, number][]} */
-		const pts = [[latitude, longitude]];
+		const pts = observers.map(o => [o.lat, o.lon]);
+		/** each point's distance from its observer, km @type {number[]} */
+		const distOf = observers.map(() => 0);
+		/** @type {typeof fans} */
 		const newFans = [];
-		for (const event of /** @type {const} */ (['sunrise', 'sunset'])) {
-			for (const frac of [0.25, 0.75]) {
-				const az = eventAzimuth(latitude, t0 + span * frac, event);
-				const idx = dists.map(d => {
-					if (d === 0) return 0;
-					pts.push(destination(latitude, longitude, az, d * 1000));
-					return pts.length - 1;
+		observers.forEach((o, observer) => {
+			for (const event of events) {
+				const azimuths = [0.25, 0.75].map(frac => eventAzimuth(o.lat, t0 + (t1 - t0) * frac, event));
+				// only the ones the observer's dates are read from
+				const used = o.dates && new Set(o.dates.map(d => nearestTo(azimuths, eventAzimuth(o.lat, eventTime(d, o.lat, o.lon, event), event))));
+				azimuths.forEach((az, n) => {
+					if (used && !used.has(n)) return;
+					const idx = dists.map(d => {
+						if (d === 0) return observer;
+						distOf.push(d);
+						return pts.push(destination(o.lat, o.lon, az, d * 1000)) - 1;
+					});
+					newFans.push({ observer, event, az, idx });
 				});
-				newFans.push({ event, az, idx });
 			}
+		});
+
+		// the ground's height at each point: which are open water, and an observer's own where it isn't given
+		/** @type {(number | undefined)[]} */
+		let ground = [];
+		try {
+			const unknown = [...new Map(pts.map(p => [coord(p), p])).entries()].filter(([k]) => !groundHeights.has(k)).map(([, p]) => p);
+			await Promise.all(parts(unknown).map(async list => {
+				const j = await getOpenMeteoJson(doFetch, `${options.elevationUrl ?? ELEVATION_URL}?latitude=${list.map(p => p[0].toFixed(4)).join(',')}`
+					+ `&longitude=${list.map(p => p[1].toFixed(4)).join(',')}` + (options.extraParams ?? ''), json);
+				if (j?.elevation?.length !== list.length) throw new Error('Open-Meteo returned no ground heights');
+				list.forEach((p, i) => { if (Number.isFinite(j.elevation[i])) groundHeights.set(coord(p), j.elevation[i]); });
+			}));
+			ground = pts.map(p => groundHeights.get(coord(p)));
+		} catch (e) {
+			problem = /** @type {Error} */ (e);                // the cells' own heights stand in (below)
 		}
-		const lats = pts.map(p => p[0].toFixed(4)).join(','), lons = pts.map(p => p[1].toFixed(4)).join(',');
-		/** @param {string} m @param {{ start: number, end: number } | null} [range] dates (epoch ms; default the whole window) */
-		const fetchModel = async (m, range = null) => {
+
+		/** @param {string} m @param {{ start: number, end: number }} [range] epoch ms (default the whole window) @returns {Promise<Series[]>} by point */
+		const fetchModel = async (m, range = window) => {
 			const lv = levelsFor(m);
 			const hourly = ['temperature_2m', 'surface_pressure',
 				...lv.map(p => `temperature_${p}hPa`), ...lv.map(p => `geopotential_height_${p}hPa`),
-				...(options.humidity ? ['dew_point_2m', ...lv.map(p => `relative_humidity_${p}hPa`)] : [])];
-			const when = range ? `&start_date=${utcDate(range.start)}&end_date=${utcDate(range.end)}`
-				: `&past_days=1&forecast_days=${days}`;
-			const url = `${options.forecastUrl ?? FORECAST_URL}?latitude=${lats}&longitude=${lons}`
-				+ `&hourly=${hourly.join(',')}${when}&timeformat=unixtime&timezone=GMT`
+				...(options.humidity ? ['dew_point_2m', ...lv.map(p => `relative_humidity_${p}hPa`)] : [])].join(',');
+			const query = `&hourly=${hourly}&start_date=${utcDate(range.start)}&end_date=${utcDate(range.end)}&timeformat=unixtime&timezone=GMT`
 				+ '&cell_selection=nearest' + (m === 'best_match' ? '' : `&models=${m}`) + (options.extraParams ?? '');
-			const s = toSeries(await getOpenMeteoJson(doFetch, url, json), lv);
-			if (s.length !== pts.length) throw new Error(`Open-Meteo returned ${s.length} locations, expected ${pts.length}`);
-			if (!s[0].times.length) throw new Error(`Open-Meteo returned no hourly data for ${m}`);
-			return s;
+			const step = modelCellDeg(m, latitude, longitude, m === fbModel);
+
+			/** the cells wanted: [lat, lon, height] by key @type {Map<string, [string, string, string]>} */
+			const cells = new Map();
+			const ask = (/** @type {number} */ la, /** @type {number} */ lo, /** @type {string} */ height) => {
+				/** @type {[string, string, string]} */
+				const c = [Math.max(-90, Math.min(90, la)).toFixed(4), (((lo + 540) % 360 + 360) % 360 - 180).toFixed(4), height];
+				const k = query + c.join();
+				cells.set(k, c);
+				return k;
+			};
+			/** @type {{ k: string, w: number }[][]} */
+			const mixes = pts.map(([la, lo], i) => {
+				if (distOf[i] === 0) {
+					const h = observers[i].groundM ?? ground[i];
+					return [{ k: ask(la, lo, Number.isFinite(h) ? /** @type {number} */ (h).toFixed(1) : 'nan'), w: 1 }];
+				}
+				const y = la / step, x = lo / step;
+				if (distOf[i] >= NEAREST_KM || distOf[i] < BLEND_KM) return [{ k: ask(Math.round(y) * step, Math.round(x) * step, 'nan'), w: 1 }];
+				const j = Math.floor(y), n = Math.floor(x), v = y - j, u = x - n;
+				return [[j, n, (1 - v) * (1 - u)], [j, n + 1, (1 - v) * u], [j + 1, n, v * (1 - u)], [j + 1, n + 1, v * u]]
+					.filter(([, , w]) => w > 0).map(([a, b, w]) => ({ k: ask(a * step, b * step, 'nan'), w }));
+			});
+
+			const mine = shared;
+			for (const list of parts([...cells].filter(([k]) => !mine.has(k)))) {
+				const url = `${options.forecastUrl ?? FORECAST_URL}?latitude=${list.map(([, c]) => c[0]).join(',')}`
+					+ `&longitude=${list.map(([, c]) => c[1]).join(',')}&elevation=${list.map(([, c]) => c[2]).join(',')}${query}`;
+				const answer = getOpenMeteoJson(doFetch, url, json).then(j => {
+					const s = toSeries(j, lv);
+					if (s.length !== list.length) throw new Error(`Open-Meteo returned ${s.length} locations, expected ${list.length}`);
+					if (!s[0].times.length) throw new Error(`Open-Meteo returned no hourly data for ${m}`);
+					return s;
+				});
+				list.forEach(([k], i) => {
+					const one = answer.then(s => s[i]);
+					one.catch(() => mine.delete(k));          // asked again next time
+					mine.set(k, one);
+				});
+			}
+			/** @type {Map<string, Series>} */
+			const got = new Map(await Promise.all([...cells.keys()].map(async k => /** @type {[string, Series]} */ ([k, await /** @type {Promise<Series>} */ (mine.get(k))]))));
+			return mixes.map(mix => blend(mix.map(({ k, w }) => ({ s: /** @type {Series} */ (got.get(k)), w }))));
 		};
 		/** @param {number[]} idx points @returns {Promise<Map<number, Series>>} sea-surface temperature by point index */
 		const fetchMarine = async (idx) => {
-			const murl = `${options.marineUrl ?? MARINE_URL}?latitude=${idx.map(i => pts[i][0].toFixed(4)).join(',')}`
-				+ `&longitude=${idx.map(i => pts[i][1].toFixed(4)).join(',')}`
-				+ `&hourly=sea_surface_temperature&past_days=1&forecast_days=${Math.min(days, 8)}&timeformat=unixtime&timezone=GMT`
-				+ (options.extraParams ?? '');
-			const ms = toSeries(await getOpenMeteoJson(doFetch, murl, json));
 			/** @type {Map<number, Series>} */
 			const out = new Map();
-			idx.forEach((i, k) => {
-				if (ms[k]?.times.length && (ms[k].cols.sea_surface_temperature ?? []).some((/** @type {any} */ v) => v != null))
-					out.set(i, ms[k]);
-			});
+			await Promise.all(parts(idx).map(async list => {
+				const murl = `${options.marineUrl ?? MARINE_URL}?latitude=${list.map(i => pts[i][0].toFixed(4)).join(',')}`
+					+ `&longitude=${list.map(i => pts[i][1].toFixed(4)).join(',')}`
+					+ `&hourly=sea_surface_temperature&past_days=1&forecast_days=${Math.min(days, 8)}&timeformat=unixtime&timezone=GMT`
+					+ (options.extraParams ?? '');
+				const ms = toSeries(await getOpenMeteoJson(doFetch, murl, json));
+				list.forEach((i, k) => {
+					if (ms[k]?.times.length && (ms[k].cols.sea_surface_temperature ?? []).some((/** @type {any} */ v) => v != null))
+						out.set(i, ms[k]);
+				});
+			}));
 			return out;
 		};
 
-		// The fallback only where the chosen model may have ended: from a day before its least reach on
+		// The fallback only where the chosen model may have ended: from a day before its least reach on, if the window
+		// goes that far
 		const reach = REACH_HOURS[model];
-		const fbRange = fbModel && reach ? { start: now + (reach - 24) * 3600000, end: t0 + span - 86400000 } : null;
-		// Sea temperatures for every point at once (land points come back empty) when the minute's quota clearly
-		// allows it, else afterwards for the sea points alone (finding them takes the forecast's heights).
-		// A request costs points x (variables / 10, at least 1) x (days / 14, at least 1) calls.
-		const cost = (/** @type {string} */ m, /** @type {number} */ d) => {
-			const vars = 2 + levelsFor(m).length * (options.humidity ? 3 : 2) + (options.humidity ? 1 : 0);
-			return pts.length * Math.max(1, vars / 10) * Math.max(1, d / 14);
-		};
-		const forecastCost = cost(model, days + 1)
-			+ (fbModel ? cost(fbModel, fbRange ? (fbRange.end - fbRange.start) / 86400000 + 1 : days + 1) : 0);
-		const marineAtOnce = !!options.seaSurfaceTemperature && openMeteoCallsLeft() >= forecastCost + pts.length + QUOTA_MARGIN;
+		const fbStart = reach ? now + (reach - 24) * 3600000 : window.start;
+		const fbRange = fbModel && fbStart < window.end ? { start: fbStart, end: window.end } : null;
+		// open water: where the 90 m terrain model puts the point at sea level (without it: where all its cells are)
+		const seaIn = (/** @type {(number | undefined)[]} */ heights) => heights.map((h, i) => h === 0 ? i : -1).filter(i => i >= 0);
+		const knownSea = ground.length ? seaIn(ground) : null;
 
 		const [a, b, c] = await Promise.allSettled([
 			fetchModel(model),
-			fbModel ? fetchModel(fbModel, fbRange) : Promise.resolve([]),
-			marineAtOnce ? fetchMarine(pts.map((_, i) => i)) : Promise.resolve(null),
+			fbModel && fbRange ? fetchModel(fbModel, fbRange) : Promise.resolve([]),
+			options.seaSurfaceTemperature && knownSea?.length ? fetchMarine(knownSea) : Promise.resolve(null),
 		]);
 		if (a.status === 'rejected' && (b.status === 'rejected' || !fbModel)) throw a.reason;
 		let newFc = a.status === 'fulfilled' ? a.value : [];
 		let newFb = b.status === 'fulfilled' ? b.value : [];
-		let fbWhole = false;
-		lastError = a.status === 'rejected' ? a.reason : b.status === 'rejected' ? b.reason : null;
-		// the chosen model failed, or ended before the fallback's days begin: the fallback's whole range after all
-		if (fbModel && fbRange && (!newFc.length || newFc[0].times[newFc[0].times.length - 1] * 1000 < fbRange.start)) {
+		/** @type {typeof fbRange} */
+		let fbAsked = fbRange;
+		problem = a.status === 'rejected' ? a.reason : b.status === 'rejected' ? b.reason : problem;
+		// the chosen model failed, or ended before the fallback's days (or the window's end): the fallback's whole range after all
+		if (fbModel && reach && (!newFc.length || newFc[0].times[newFc[0].times.length - 1] * 1000 < Math.min(fbStart, t1))) {
 			try {
 				newFb = await fetchModel(fbModel);
-				fbWhole = true;
+				fbAsked = window;
 			} catch (e) {
-				lastError = /** @type {Error} */ (e);
+				problem = /** @type {Error} */ (e);
 				if (!newFc.length) throw e;
 			}
 		}
@@ -402,15 +578,14 @@ export async function createOpenMeteoPathAtmosphere(latitude, longitude, options
 			high = true;
 			const [a2, b2] = await Promise.allSettled([
 				newFc.length ? fetchModel(model) : Promise.resolve(newFc),
-				newFb.length && fbModel ? fetchModel(fbModel, fbWhole ? null : fbRange) : Promise.resolve(newFb),
+				newFb.length && fbModel && fbAsked ? fetchModel(fbModel, fbAsked) : Promise.resolve(newFb),
 			]);
-			if (a2.status === 'fulfilled') newFc = a2.value; else lastError = a2.reason;
-			if (b2.status === 'fulfilled') newFb = b2.value; else lastError = b2.reason;
+			if (a2.status === 'fulfilled') newFc = a2.value; else problem = a2.reason;
+			if (b2.status === 'fulfilled') newFb = b2.value; else problem = b2.reason;
 		}
 		const any = newFc.length ? newFc : newFb;
 
-		// open water: where the 90 m terrain model puts the point at sea level
-		const newWater = new Set(pts.map((_, i) => i).filter(i => any[i].elevation === 0));
+		const newWater = new Set(knownSea ?? seaIn(any.map(s => s.elevation)));
 		/** @type {Map<number, Series>} */
 		let newMarine = new Map();
 		if (options.seaSurfaceTemperature && newWater.size) {
@@ -418,12 +593,13 @@ export async function createOpenMeteoPathAtmosphere(latitude, longitude, options
 				if (c.status === 'rejected') throw c.reason;
 				newMarine = c.value ?? await fetchMarine([...newWater]);
 			} catch (e) {
-				lastError = /** @type {Error} */ (e);                // keep going without water temperatures
+				problem = /** @type {Error} */ (e);                // keep going without water temperatures
 			}
 		}
 		const ends = [newFc, newFb].filter(s => s.length).map(s => s[0].times);
 		fans = newFans; fc = newFc; fb = newFb; marine = newMarine; water = newWater; built = new Map(); usedModel = new Map();
 		fetchedAt = now;
+		lastError = problem;
 		cell = any[0].cell;
 		coverage = {
 			start: Math.min(...ends.map(ts => ts[0])) * 1000,
@@ -482,41 +658,55 @@ export async function createOpenMeteoPathAtmosphere(latitude, longitude, options
 		return prof;
 	};
 
-	/** @type {(date: any, event: 'sunrise'|'sunset', geo: any) => ({ path: PathProfile[], key: string } | null)} */
-	const provider = (date, event, geo) => {
-		const k = `${date.year}-${date.month}-${date.day}|${event}`;
-		if (built.has(k)) return /** @type {any} */ (built.get(k));
+	/**
+	 * @param {number} observer @param {{ year: number, month: number, day: number }} date @param {'sunrise'|'sunset'} event
+	 * @returns {{ path: PathProfile[], key: string } | null}
+	 */
+	const airAt = (observer, date, event) => {
+		const { lat, lon } = observers[observer];
+		const k = `${dateKey(date)}|${event}`;
+		// the place too: netz's air and the person's own are of the same day
+		const id = `${k}|@${lat.toFixed(5)},${lon.toFixed(5)}`;
+		if (built.has(id)) return /** @type {any} */ (built.get(id));
 		let res = null;
-		const t = eventTime(date, geo?.getLatitude?.() ?? latitude, geo?.getLongitude?.() ?? longitude, event);
+		const t = eventTime(date, lat, lon, event);
 		if (coverage && Number.isFinite(t) && t >= coverage.start && t <= coverage.end) {
-			const az = eventAzimuth(latitude, t, event);
-			const fan = fans.filter(f => f.event === event)
-				.reduce((b, f) => Math.abs(f.az - az) < Math.abs(b.az - az) ? f : b);
+			const mine = fans.filter(f => f.observer === observer && f.event === event);
+			const fan = mine[nearestTo(mine.map(f => f.az), eventAzimuth(lat, t, event))];
 			// the whole path from one model: the chosen one if it is complete and real air (atmosphere-guard.js), else the
 			// fallback's
 			for (const [series, name] of /** @type {[Series[], string][]} */ ([[fc, model], [fb, fbModel ?? '']])) {
 				if (!series.length) continue;
 				const path = fan.idx.map((i, n) => profileFrom(series[i], i, t, dists[n]));
 				if (path.every(Boolean)) {
-					const air = (options.sunsetAirCorrection ?? true) ? sunsetAirModel(name, event, latitude, longitude, t, fetchedAt) : null;
+					const air = (options.sunsetAirCorrection ?? true) ? sunsetAirModel(name, event, lat, lon, t, fetchedAt) : null;
 					const final = air ? correctSunsetPath(/** @type {PathProfile[]} */ (path), air) : /** @type {PathProfile[]} */ (path);
 					if (pathProblem(final)) continue;                // as the calculator would refuse it: the next model's
 					res = {
 						path: final,
-						key: `om|${name}|${stamp}|${k}${options.humidity ? '|h' : ''}${air ? `|air-${air}1` : ''}`,
+						key: `om|${name}|${stamp}|${id}${options.humidity ? '|h' : ''}${air ? `|air-${air}1` : ''}`,
 					};
 					usedModel.set(k, name);
 					break;
 				}
 			}
 		}
-		built.set(k, res);
+		built.set(id, res);
 		return res;
 	};
+	/** which observer each date is read at (dates given: that one's) @type {Map<string, number>} */
+	const observerOn = new Map(observers.flatMap((o, i) => (o.dates ?? []).map(d => /** @type {[string, number]} */ ([dateKey(d), i]))));
 
 	return {
-		provider,
+		/** the air at the (first) observer's sunrises and sunsets @type {(date: any, event: 'sunrise'|'sunset', geo?: any) => ({ path: PathProfile[], key: string } | null)} */
+		provider: (date, event) => events.includes(event) ? airAt(0, date, event) : null,
+		/** the air at a day's sunrise from that day's own vantage point; null on a day none was given for */
+		netz(/** @type {{ year: number, month: number, day: number }} */ date) {
+			const i = observerOn.get(dateKey(date));
+			return i === undefined ? null : airAt(i, date, 'sunrise');
+		},
 		async refresh() {
+			shared = new Map();
 			try { await refresh(); } catch (e) { lastError = /** @type {Error} */ (e); throw e; }
 		},
 		/** the model chosen for this place, and the one used where it ends (or null) */
@@ -524,10 +714,10 @@ export async function createOpenMeteoPathAtmosphere(latitude, longitude, options
 		fallbackModel: fbModel,
 		/** which model an event's path came from (after the provider was asked for it), or undefined */
 		modelOf(/** @type {{year:number, month:number, day:number}} */ date, /** @type {'sunrise'|'sunset'} */ event) {
-			return usedModel.get(`${date.year}-${date.month}-${date.day}|${event}`);
+			return usedModel.get(`${dateKey(date)}|${event}`);
 		},
 		get coverage() { return coverage; },
-		/** the last problem (a failed fallback or marine request) even when the data are usable */
+		/** the last problem (a failed fallback, ground height or marine request) even when the data are usable */
 		get lastError() { return lastError; },
 		/** the centre of the model's grid cell around the observer [lat, lon], as Open-Meteo reported it (null if it didn't) */
 		get cell() { return cell; },
@@ -541,4 +731,37 @@ export async function createOpenMeteoPathAtmosphere(latitude, longitude, options
 		/** whether dew point / relative humidity were asked for */
 		humidity: !!options.humidity,
 	};
+}
+
+/** Index of the azimuth nearest to `az`. @param {number[]} azimuths @param {number} az */
+function nearestTo(azimuths, az) {
+	let best = 0;
+	for (let i = 1; i < azimuths.length; i++) if (Math.abs(azimuths[i] - az) < Math.abs(azimuths[best] - az)) best = i;
+	return best;
+}
+
+/**
+ * One series from several cells', each column the weighted mean (missing where any cell lacks it).
+ * @param {{ s: Series, w: number }[]} mix weights summing to 1 @returns {Series}
+ */
+function blend(mix) {
+	const first = mix[0].s;
+	if (mix.length === 1) return first;
+	/** @type {Series['cols']} */
+	const cols = { time: first.times };
+	for (const name of Object.keys(first.cols)) {
+		if (name === 'time') continue;
+		cols[name] = first.times.map((_, h) => {
+			let sum = 0;
+			for (const { s, w } of mix) {
+				const v = s.cols[name]?.[h];
+				if (v == null) return null;
+				sum += w * v;
+			}
+			return sum;
+		});
+	}
+	return { times: first.times, cols, cell: first.cell,
+		elevation: mix.reduce((sum, { s, w }) => sum + w * s.elevation, 0),
+		levels: first.levels.filter(p => mix.every(({ s }) => s.levels.includes(p))) };
 }

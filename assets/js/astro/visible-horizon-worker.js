@@ -20,12 +20,14 @@
  *   { job: 'moon', type: 'compute', id, key, init, params }
  *        init: the RefractionInit (or null) and params: the birkatWorkerParam of the print protocol; key: place +
  *        year + month. A newer request with the same key replaces one still waiting in the queue.
+ *   { job: 'netz', id, horizon, lat, lon, dates }   where each date's netz is seen from (netz-points.js)
  * Messages out:
  *   { job: 'sunrise', slot, gen, date, ms }
  *   { job: 'moon', id, result: MonthResult | undefined, error?: string, superseded?: true }
+ *   { job: 'netz', id, points: NetzPoints | undefined, error?: string }
  *
  * Order: lowest priority first; among equals the most recent request. Sunrise: 0 = the day on screen, k = k days
- * away (prefetch). Moon: 0.5, i.e. after the day on screen and before the prefetch. A running job is never
+ * away (prefetch). Netz's points: 0, as the forecast for the day on screen waits for them. Moon: 0.5, i.e. after the day on screen and before the prefetch. A running job is never
  * interrupted. Idle shutdown is the client's job (it knows what it is waiting for).
  */
 
@@ -37,8 +39,11 @@ import { loadWorkerPolyfills } from "../misc/worker-polyfills.js";
 /** @typedef {import("../print/weekly/worker.js").RefractionInit} RefractionInit */
 /** @typedef {{ job: 'moon', type: 'compute', id: number, key: string, init: RefractionInit | null, params: BirkatParam }} MoonMessage */
 /** @typedef {{ job: 'moon', id: number, result?: MonthResult, error?: string, superseded?: true }} MoonAnswer */
-/** @typedef {SunriseMessage | MoonMessage} HorizonMessage */
-/** @typedef {import("./visible-sunrise-worker.js").SunriseAnswer | MoonAnswer} HorizonAnswer */
+/** @typedef {import("./netz-points.js").NetzPoints} NetzPoints */
+/** @typedef {{ job: 'netz', id: number, horizon: import("../core/refraction-snapshot.js").Horizon, lat: number, lon: number, dates: string[] }} NetzMessage */
+/** @typedef {{ job: 'netz', id: number, points?: NetzPoints, error?: string }} NetzAnswer */
+/** @typedef {SunriseMessage | MoonMessage | NetzMessage} HorizonMessage */
+/** @typedef {import("./visible-sunrise-worker.js").SunriseAnswer | MoonAnswer | NetzAnswer} HorizonAnswer */
 
 /** Priority of a moon month: after the sunrise on screen (0), before the prefetched days (1+) */
 export const MOON_PRIORITY = 0.5;
@@ -122,8 +127,9 @@ export function createHorizonQueue(defer = (fn) => setTimeout(fn, 0), ready = as
  * @param {(answer: HorizonAnswer) => void} post
  * @param {() => Promise<typeof import("./visible-sunrise-worker.js")>} loadSunrise the sunrise job's module
  * @param {() => Promise<{ runBirkatMessage: (data: any) => Promise<any> }>} loadMoon the moon job's module
+ * @param {() => Promise<typeof import("./netz-points.js")>} [loadNetz] the netz points' module
  */
-export function createHorizonHost(queue, post, loadSunrise, loadMoon) {
+export function createHorizonHost(queue, post, loadSunrise, loadMoon, loadNetz = () => import("./netz-points.js")) {
 	/** @type {Promise<ReturnType<typeof import("./visible-sunrise-worker.js").createSunriseJob>> | null} */
 	let sunrise = null;
 	/** @type {Promise<{ runBirkatMessage: (data: any) => Promise<any> }> | null} */
@@ -151,6 +157,16 @@ export function createHorizonHost(queue, post, loadSunrise, loadMoon) {
 						post({ job: "moon", id, error: String(e) });
 					}
 				}, () => post({ job: "moon", id, superseded: true }));
+			} else if (msg.job === "netz") {
+				const { id, horizon, lat, lon, dates } = msg;
+				queue.add(`netz:${id}`, 0, async () => {
+					try {
+						const { netzPoints } = await loadNetz();
+						post({ job: "netz", id, points: await netzPoints(horizon, lat, lon, dates) });
+					} catch (e) {
+						post({ job: "netz", id, error: String(e) });
+					}
+				});
 			}
 		}
 	};
@@ -162,6 +178,7 @@ if ("WorkerGlobalScope" in globalThis && !("document" in globalThis)) {
 	/** @type {any} */ (globalThis).visibleHorizonHost = true;
 	const host = createHorizonHost(createHorizonQueue(undefined, loadWorkerPolyfills), (a) => postMessage(a),
 		() => import("./visible-sunrise-worker.js"),
-		() => import("../print/weekly/moon-birkat-worker.js"));
+		() => import("../print/weekly/moon-birkat-worker.js"),
+		() => import("./netz-points.js"));
 	addEventListener("message", (/** @type {MessageEvent<HorizonMessage>} */ event) => host.receive(event.data));
 }

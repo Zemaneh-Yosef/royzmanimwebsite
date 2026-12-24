@@ -4,6 +4,7 @@
  * it exists and the protocol), shared by every job:
  *   - sunrise: VisibleSunriseClient (visible-sunrise-client.js) registers a slot and sends its messages through here
  *   - moon: requestMoon() (used by the Birkat Halevana card, features/levanaWeb.js)
+ *   - netz: requestNetzPoints() (where each day's netz is seen from, for its forecast: netz-air.js)
  * One worker runs both; a vantage set traced whole (every point's whole horizon: fullHorizons) is shared out among
  * more, up to a core each but the page's own, as the apps share each sunrise's rays out among the cores (workers share
  * no memory, so here whole vantage points): each worker holds only every k-th point (so the set is held about once in
@@ -61,6 +62,10 @@ const slots = new Map();
 /** @type {Map<number, { resolve: (result: MonthResult) => void, reject: (error: Error) => void }>} */
 const moonPending = new Map();
 
+let nextNetzId = 1;
+/** @type {Map<number, { resolve: (points: import("./netz-points.js").NetzPoints) => void, reject: (error: Error) => void }>} */
+const netzPending = new Map();
+
 /** @type {() => Worker} replaceable for tests */
 let createWorker = () => spawnWorker(new URL("./visible-horizon-worker.js", import.meta.url));
 
@@ -84,7 +89,7 @@ export function workerCount() {
 }
 
 function outstanding() {
-	let n = moonPending.size;
+	let n = moonPending.size + netzPending.size;
 	for (const slot of slots.values()) n += slot.pendingCount();
 	return n;
 }
@@ -115,6 +120,8 @@ function workerLost(reason) {
 	const error = reason instanceof Error ? reason : new Error("The visible horizon worker failed");
 	for (const { reject } of [...moonPending.values()]) reject(error);
 	moonPending.clear();
+	for (const { reject } of [...netzPending.values()]) reject(error);
+	netzPending.clear();
 	for (const slot of slots.values()) slot.onWorkerLost();
 }
 
@@ -147,6 +154,13 @@ function startWorker() {
 				if (answer.result) pending.resolve(answer.result);
 				else pending.reject(Object.assign(new Error(answer.superseded ? "Replaced by a newer request" : answer.error ?? "No result"),
 					{ superseded: answer.superseded === true }));
+			}
+		} else if (answer.job === "netz") {
+			const pending = netzPending.get(answer.id);
+			if (pending) {
+				netzPending.delete(answer.id);
+				if (answer.points) pending.resolve(answer.points);
+				else pending.reject(new Error(answer.error ?? "No result"));
 			}
 		}
 		checkIdle();
@@ -289,6 +303,26 @@ export function registerSunriseSlot(handlers) {
 			checkIdle();
 		}
 	};
+}
+
+/**
+ * Asks where each date's netz is seen from (netz-points.js netzPoints).
+ * @param {import("../core/refraction-snapshot.js").Horizon} horizon @param {number} lat @param {number} lon
+ * @param {string[]} dates ISO
+ * @returns {Promise<import("./netz-points.js").NetzPoints>}
+ */
+export function requestNetzPoints(horizon, lat, lon, dates) {
+	return new Promise((resolve, reject) => {
+		const id = nextNetzId++;
+		try {
+			const w = ensureWorker();
+			netzPending.set(id, { resolve, reject });
+			w.postMessage({ job: "netz", id, horizon, lat, lon, dates });
+		} catch (e) {
+			netzPending.delete(id);
+			reject(e);
+		}
+	});
 }
 
 /**

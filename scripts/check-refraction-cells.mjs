@@ -1,6 +1,6 @@
 // Node check of refraction-data.js's grid-cell cache: a location is served by a stored place's data of each kind only
-// where that kind's own source would answer the same (horizon: the area's outline, else its box; forecast: half the
-// weather model's cell; normals: the reanalysis cell; haze: the CAMS cell; sky: the atlas pixel; no reported cell:
+// where that kind's own source would answer the same (horizon: the area's outline, else its box; forecast: a short
+// way from its place; normals: the reanalysis cell; haze: the CAMS cell; sky: the atlas pixel; no reported cell:
 // GPS noise). Runs loadRefraction against an in-memory IndexedDB and a mocked network, and counts the downloads.
 //
 //   node scripts/check-refraction-cells.mjs        (needs node_modules: temporal-polyfill)
@@ -75,11 +75,12 @@ globalThis.fetch = async (input) => {
 	if (url.pathname.endsWith("/static/meta.json"))
 		return json({ last_run_availability_time: Math.floor(Date.now() / 1000) - 3600, update_interval_seconds: 6 * 3600 });
 	if (url.host === "api.open-meteo.com") {
+		if (url.pathname.endsWith("/elevation")) return json({ elevation: lats.map(() => 100) });
 		if (q.get("hourly").includes("hPa")) {                     // path profiles (several points)
 			if (q.get("models") !== "gfs_seamless") count("forecast");   // the model's request (not the fallback alongside)
 			if (forecastPathFails) return json({ error: true, reason: "test" }, 400);
 			const lv = [1000, 975, 950, 925, 900, 850, 800, 700];
-			const t = hours(now0 - DAY, 17 * 24);
+			const t = hours(Date.parse(q.get("start_date")) / 1000, (Date.parse(q.get("end_date")) - Date.parse(q.get("start_date"))) / 3600000 + 24);
 			return json(lats.map((la, i) => {
 				const hourly = { time: t, temperature_2m: t.map(() => 20), surface_pressure: t.map(() => 1005) };
 				for (const p of lv) {                               // the standard atmosphere
@@ -135,7 +136,7 @@ function areaPolygonsContain(polygons, lat, lon) {
 	});
 }
 
-const { loadRefraction, readCachedRefraction, forecastCellRadiusM, skyPixel } = await import("../assets/js/astro/refraction-data.js");
+const { loadRefraction, readCachedRefraction, skyPixel } = await import("../assets/js/astro/refraction-data.js");
 
 const settle = () => new Promise(r => setTimeout(r, 120));
 /** Load at a spot (as a GPS fix or a picked place would) and return what was downloaded. */
@@ -174,19 +175,10 @@ checks++;
 r = await load(...at(...P0, 7, 7));
 for (const k of ["horizon", "forecast", "normals", "haze-normals", "haze-forecast", "sky", "calibration"]) got(r, k, 0, "GPS fix 10 m away");
 
-// ── 3. forecast: within half the model's cell of the reported centre, not past it ──
-const rf = forecastCellRadiusM(P0[0], P0[1]);                     // ICON-EU: 0.03125 degrees of longitude
-assert.ok(Math.abs(rf - 0.03125 * 111320 * Math.cos(32 * Math.PI / 180)) < 1);
+// ── 3. forecast: 250 m around the place it was asked for (its path moves with the place), not past it ──
 reset(); await load(...P0);
-got(await load(...at(...P0, rf - 100, 0)), "forecast", 0, "inside the forecast cell");
-got(await load(...at(...P0, 0, rf + 100)), "forecast", 1, "outside the forecast cell");
-// the other regions' radii
-assert.ok(Math.abs(forecastCellRadiusM(48.85, 2.35) - 0.01 * 111320 * Math.cos(48.85 * Math.PI / 180)) < 1); // central Europe (icon_seamless, ICON-D2)
-assert.ok(Math.abs(forecastCellRadiusM(64.1, -21.9) - 0.03125 * 111320 * Math.cos(64.1 * Math.PI / 180)) < 1); // Reykjavik (icon_seamless, ICON-EU)
-assert.equal(forecastCellRadiusM(45.5, -73.6), 1250);               // Canada (gem_seamless)
-assert.equal(forecastCellRadiusM(40.7, -74.0), 1500);               // contiguous US (gfs_seamless, HRRR)
-assert.ok(Math.abs(forecastCellRadiusM(-33.9, 151.2) - 0.055 * 111320 * Math.cos(-33.9 * Math.PI / 180)) < 1); // elsewhere
-checks += 6;
+got(await load(...at(...P0, 240, 0)), "forecast", 0, "240 m from the forecast's place");
+got(await load(...at(...P0, 0, 260)), "forecast", 1, "260 m from the forecast's place");
 
 // ── 4. normals: within 0.05 degrees of the reanalysis cell's centre ──
 reset(); await load(...P0);
