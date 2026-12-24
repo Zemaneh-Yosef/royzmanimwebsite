@@ -35,8 +35,8 @@ const STATUS_REUSE_MS = 5 * 60 * 1000;
 const STATUS_TIMEOUT_MS = 5000;
 /** It looks for new runs every 5 minutes, and downloading them all from nothing took 32 (December 2026): past this, something is wrong. */
 const MAX_COPY_AGE_MS = 60 * 60 * 1000;
-/** Its synced forecasts came in 0.1-9 s when tried from the US (December 2026), so past this it isn't coming. */
-const ANSWER_TIMEOUT_MS = 15000;
+/** Requests of one address wait their turn there, 20 s at most (deploy/open-meteo in its repository), so past this it isn't coming. */
+const ANSWER_TIMEOUT_MS = 30000;
 
 /** @typedef {{ refreshedAt: number, runs: Record<string, { availableAt: number, intervalMs: number }> }} ServerStatus */
 
