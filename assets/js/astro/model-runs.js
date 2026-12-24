@@ -13,9 +13,12 @@
  * data itself kept coming) can't say when a run is out; for such a model the stored forecast counts as old once
  * the model's update interval has passed since it was fetched. Where no record can be read at all (offline),
  * `fallbackTtlMs` is the age limit.
+ *
+ * While our own server answers the forecasts (open-meteo-server.js), a run is out when it has reached that copy.
  */
 
 import { chooseOpenMeteoModel } from './open-meteo-path.js';
+import { openMeteoServerStatus } from './open-meteo-server.js';
 
 const FORECAST_DATA = 'https://api.open-meteo.com/data/';
 const AIR_QUALITY_DATA = 'https://air-quality-api.open-meteo.com/data/';
@@ -84,6 +87,8 @@ function lastRun(d) {
 	if (hit && now - hit.at < RECORD_REUSE_MS) return hit.p;
 	const p = (async () => {
 		try {
+			const own = d.host === FORECAST_DATA ? (await openMeteoServerStatus())?.runs[d.domain] : null;
+			if (own) return own;
 			const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(5000) : undefined;
 			// no-cache: revalidated (its ETag), never an old copy from the browser's cache
 			const r = await fetch(url, { cache: 'no-cache', signal });

@@ -40,6 +40,7 @@
 
 import { approximateEventTime, temperatureAt } from './nws-atmosphere.js';
 import { cleanSeries } from './atmosphere-guard.js';
+import { fromServerOrHosted, openMeteoServerUp } from './open-meteo-server.js';
 
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 const ARCHIVE_URL = 'https://archive-api.open-meteo.com/v1/archive';
@@ -116,14 +117,19 @@ export function clearOpenMeteoBlock() {
  */
 export function openMeteoCallsLeft() {
 	const now = Date.now();
-	if (openMeteoBlockedUntil()) return 0;
+	if (hostedBlockedUntil()) return 0;
 	return Number.isFinite(quota.remaining) && quota.resetAt > now ? quota.remaining : Infinity;
 }
 
-/** When Open-Meteo's last 429 (in this page, or stored by another tab or load) said to ask again (epoch ms), or 0 once that has passed. */
-export function openMeteoBlockedUntil() {
+/** When the hosted service's last 429 (in this page, or stored by another tab or load) said to ask again (epoch ms), or 0 once that has passed. */
+function hostedBlockedUntil() {
 	const until = Math.max(quota.blockedUntil, storedBlock());
 	return until > Date.now() ? until : 0;
+}
+
+/** The same for forecasts: 0 too while our own server can answer them (open-meteo-server.js). */
+export function openMeteoBlockedUntil() {
+	return openMeteoServerUp() ? 0 : hostedBlockedUntil();
 }
 
 /** Retry-After at most this long is waited out within the request; a longer one fails it (see OpenMeteoRateLimitError). */
@@ -160,13 +166,20 @@ function noteQuota(r) {
  * model) is not. HTTP 429 (a limit reached) is retried after its Retry-After when that is short
  * (MAX_INLINE_WAIT_S); a longer one throws OpenMeteoRateLimitError, and until it has passed every request
  * fails at once with the same error instead of spending more of the quota.
+ *
+ * Our own server answers what it can first, and what the hosted service can't (open-meteo-server.js).
  * @param {typeof fetch} doFetch @param {string} url
  * @param {{ retries?: number, retryDelayMs?: number }} [options] retries default 1, delay default 2000 ms
  */
-export async function getOpenMeteoJson(doFetch, url, options = {}) {
+export function getOpenMeteoJson(doFetch, url, options = {}) {
+	return fromServerOrHosted(doFetch, url, u => getHostedJson(doFetch, u, options));
+}
+
+/** @param {typeof fetch} doFetch @param {string} url @param {{ retries?: number, retryDelayMs?: number }} options */
+async function getHostedJson(doFetch, url, options) {
 	const retries = options.retries ?? 1, delay = options.retryDelayMs ?? 2000;
 	for (let attempt = 0; ; attempt++) {
-		const blocked = openMeteoBlockedUntil();
+		const blocked = hostedBlockedUntil();
 		if (blocked) throw new OpenMeteoRateLimitError('Open-Meteo limit reached (waiting for its Retry-After)',
 			Math.ceil((blocked - Date.now()) / 1000));
 		/** @type {boolean} */ let retryable = true;
