@@ -1,7 +1,7 @@
 # Forecast air for netz: handoff (24 December 2026)
 
-Built on the website, in the branch `forecast-by-vantage-point` (`fdc7cdb`). Not in main, and nothing was done in the Android
-or iOS app. The prototype it grew from is still in this folder; the site does not use it.
+Built on the website (`fdc7cdb`), and in main since 25 December 2026 with the forecasts from our own server. Nothing was done in
+the Android or iOS app. The prototype it grew from is still in this folder; the site does not use it.
 
 ## The problem
 
@@ -70,13 +70,10 @@ By hand, in a browser with real weather (24 December, Jerusalem): netz's own air
 asked for no forecast, and two parts of the city 6 km apart got netz within 1 ms of each other on all nine days compared.
 Outside a browser, Jerusalem's and Tzfat's netz stayed within 0.01 s over a 500 m move.
 
-## Before main
+## The notification server
 
-**Check the notification server.** Its code is not in this repository. If it uses these modules, the extra calls could reach the
-daily limit.
-
-**Update the terrain server first** (its `/v1/horizon?packed=1`: a place's first horizon is 0.08 MB in Brooklyn, not 3.2, and the
-whole 0.9 MB). The site works without it, but Cloudflare then keeps the large answers under the new addresses for days.
+It runs a copy of the site's code from 1 December (`1329b59`), so nothing changes there until that copy is updated. It loads every
+place's forecast anew each time, so with the calls below it should move to our own server's forecasts in the same step.
 
 ## Known consequences
 
