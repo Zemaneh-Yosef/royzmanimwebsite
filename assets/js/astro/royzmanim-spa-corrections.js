@@ -626,16 +626,11 @@ export function terrestrialRefraction(atm, h1, h2, pathM) {
  * @param {Atmosphere | Medium} atm @param {number} ho observer height @param {number} targetM
  * @param {number} distM @param {number} R @param {number} [floorM]
  * @param {'auto'|'scan'|'off'} [images] @param {NearFloor | null} [near] the surface near the eye (see NearFloor)
- * @param {{corr: number | null} | null} [hint] the previous ridge's correction to the one-curvature estimate
- *   (traced minus estimate, degrees). Where it is within 0.05 deg (a choice: neighbouring azimuths see much the
- *   same air, and a bigger one may be another image) the search starts there, which often lands within the
- *   1 cm the secant stops at on the first ray; this ridge's correction is written back.
  */
-export function terrainElevation(atm, ho, targetM, distM, R, floorM = 0, images = 'off', near = null, hint = null) {
+export function terrainElevation(atm, ho, targetM, distM, R, floorM = 0, images = 'off', near = null) {
 	const geo = geometricElevation(ho, targetM, distM, R);
 	const chord = Math.hypot(distM, (R + targetM) * Math.cos(distM / R) - (R + ho));
-	const est0 = geo + terrestrialRefraction(atm, ho, targetM, chord);
-	const est = hint && hint.corr !== null && Math.abs(hint.corr) <= 0.05 ? est0 + hint.corr : est0;
+	const est = geo + terrestrialRefraction(atm, ho, targetM, chord);
 	const heightAt = 'heightAt' in atm ? atm.heightAt : undefined;
 	if (!heightAt) return est;
 	const f = (/** @type {number} */ a) => heightAt(ho, a, R, distM, floorM, near) - targetM;
@@ -654,7 +649,6 @@ export function terrainElevation(atm, ho, targetM, distM, R, floorM = 0, images 
 		}
 	}
 	const first = firstSolution(f, est, slope);
-	if (hint) hint.corr = first - est0;
 	if (images !== 'auto' || !('trapLimit' in atm) || !atm.trapLimit) return first;
 	const top = atm.trapLimit(ho, first, R);
 	if (top === null) return first;
@@ -834,8 +828,6 @@ const PATH_TOP_M = 60000;
 /** how far below the surface the sea horizon's probes follow a ray that reaches it (run, clear): enough for its
  * clearance to say how far it missed, near the edge where that matters (a choice) */
 const CLEAR_DEPTH_M = 50;
-/** How many consecutive points of a profile one ridge hint runs over (see _computeThresholds; a choice) */
-export const RIDGE_RUN = 16;
 const WAVE_CLEARANCE_M = 0.5;
 
 /**
@@ -3060,60 +3052,50 @@ export default class ROYSPACalculator extends SPACalculator {
 		const order = [...profile.keys()].sort((x, y) => azOf(x) - azOf(y));
 		/** each point's apparent elevation (the sea horizon over its floor where that is higher), NaN until traced */
 		const apps = new Float64Array(n).fill(NaN);
-		// Ridges are traced a run of RIDGE_RUN points (in the profile's order) at a time: each ridge's search starts
-		// from its neighbour's correction (terrainElevation), reset at the start of every run, so a point's value is
-		// the same whichever of its run's points was asked for first. A run is traced as far as the point asked for, and
-		// goes on from there.
-		/** each run's hint and the next of its points to trace */
-		const runs = Array.from({ length: Math.ceil(n / RIDGE_RUN) }, (_, r) => ({ corr: /** @type {number | null} */ (null), next: r * RIDGE_RUN }));
-		/** @param {number} to */
-		const traceRunTo = to => {
-			const hint = runs[Math.floor(to / RIDGE_RUN)];
-			for (let i = hint.next; i <= to; i++) {
-				const p = profile[i];
-				/** over: the horizon over the point's floor, where that counts @type {number | null} */
-				let app, over = null;
-				if ('elevationDeg' in p && p.elevationDeg != null) {
-					app = p.elevationDeg;
-					if (!aboveSea(app)) over = seaAlt();
-				} else {
-					const q = /** @type {DemHorizonPoint} */ (p);
-					// this direction's own floor (the server's floorM), else the one for the whole horizon
-					const fl = Number.isFinite(q.floorM) ? /** @type {number} */ (q.floorM) : floorM;
-					// the ray to the terrain traced through the same air as the Sun's (terrainElevation). The server
-					// picks each azimuth's highest point under standard refraction; where other air could make a
-					// farther (or nearer) point the higher one it sends those too (alternates), and the highest wins
-					const elevation = (/** @type {number} */ hm, /** @type {number} */ dm, main = false) => this._terrainRays
-						? terrainElevation(atm, ho, hm, dm, R, fl, this._terrainImages, nearFor(fl), main ? hint : null)
-						: geometricElevation(ho, hm, dm, R) + terrestrialRefraction(atm, ho, hm,
-							Math.hypot(dm, (R + hm) * Math.cos(dm / R) - (R + ho)));
-					app = elevation(q.heightM, q.distanceKm * 1000, true);
-					let farM = q.distanceKm * 1000;
-					for (const [dk, hm] of q.alternates ?? []) {
-						app = Math.max(app, elevation(hm, dk * 1000));
-						farM = Math.max(farM, dk * 1000);
-					}
-					// The floor is the lowest surface out to the farthest point only: it says nothing of the land
-					// beyond, so the level horizon over it (a plain at that height out to wherever its horizon
-					// lies) holds only where that surface is known to be there:
-					//  - the point itself is on the floor: the horizon is that surface (the sea, a lake, a plain);
-					//  - the floor's horizon lies nearer than the farthest point: a ray to the point would pass
-					//    beneath it (the far shore across Lake Michigan). A traced ray finds that itself: it
-					//    stops at the surface, and the point's elevation is the surface's edge (firstSolution).
-					// A ridge nearer than the floor's horizon (a hill's valley below a nearer ridge) stands
-					// as it is seen.
-					const onFloor = !(q.heightM > fl);
-					const traced = this._terrainRays && 'heightAt' in atm;
-					if (onFloor || !(traced || floorTangentM(atm, ho, fl, R) > farM)) over = seaAltOver(fl);
+		/** traces the i-th point @param {number} i */
+		const trace = i => {
+			const p = profile[i];
+			/** over: the horizon over the point's floor, where that counts @type {number | null} */
+			let app, over = null;
+			if ('elevationDeg' in p && p.elevationDeg != null) {
+				app = p.elevationDeg;
+				if (!aboveSea(app)) over = seaAlt();
+			} else {
+				const q = /** @type {DemHorizonPoint} */ (p);
+				// this direction's own floor (the server's floorM), else the one for the whole horizon
+				const fl = Number.isFinite(q.floorM) ? /** @type {number} */ (q.floorM) : floorM;
+				// the ray to the terrain traced through the same air as the Sun's (terrainElevation). The server
+				// picks each azimuth's highest point under standard refraction; where other air could make a
+				// farther (or nearer) point the higher one it sends those too (alternates), and the highest wins
+				const elevation = (/** @type {number} */ hm, /** @type {number} */ dm) => this._terrainRays
+					? terrainElevation(atm, ho, hm, dm, R, fl, this._terrainImages, nearFor(fl))
+					: geometricElevation(ho, hm, dm, R) + terrestrialRefraction(atm, ho, hm,
+						Math.hypot(dm, (R + hm) * Math.cos(dm / R) - (R + ho)));
+				app = elevation(q.heightM, q.distanceKm * 1000);
+				let farM = q.distanceKm * 1000;
+				for (const [dk, hm] of q.alternates ?? []) {
+					app = Math.max(app, elevation(hm, dk * 1000));
+					farM = Math.max(farM, dk * 1000);
 				}
-				apps[i] = over === null && aboveSea(app) ? app : Math.max(app, over ?? -Infinity, lowSea());
-				hint.next = i + 1;
+				// The floor is the lowest surface out to the farthest point only: it says nothing of the land
+				// beyond, so the level horizon over it (a plain at that height out to wherever its horizon
+				// lies) holds only where that surface is known to be there:
+				//  - the point itself is on the floor: the horizon is that surface (the sea, a lake, a plain);
+				//  - the floor's horizon lies nearer than the farthest point: a ray to the point would pass
+				//    beneath it (the far shore across Lake Michigan). A traced ray finds that itself: it
+				//    stops at the surface, and the point's elevation is the surface's edge (firstSolution).
+				// A ridge nearer than the floor's horizon (a hill's valley below a nearer ridge) stands
+				// as it is seen.
+				const onFloor = !(q.heightM > fl);
+				const traced = this._terrainRays && 'heightAt' in atm;
+				if (onFloor || !(traced || floorTangentM(atm, ho, fl, R) > farM)) over = seaAltOver(fl);
 			}
+			apps[i] = over === null && aboveSea(app) ? app : Math.max(app, over ?? -Infinity, lowSea());
 		};
 		/** the k-th point by azimuth's apparent elevation @param {number} k */
 		const appAt = k => {
 			const i = order[k];
-			if (Number.isNaN(apps[i])) traceRunTo(i);
+			if (Number.isNaN(apps[i])) trace(i);
 			return apps[i];
 		};
 

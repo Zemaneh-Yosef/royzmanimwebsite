@@ -4,7 +4,7 @@
 const REPO = process.argv[2] ?? new URL('../../', import.meta.url).href.replace(/\/$/, '');
 await import(`${REPO}/assets/libraries/temporal-polyfill/global.min.js`);
 const { unpackHorizonSet, fetchHorizonForArea } = await import(`${REPO}/assets/js/astro/horizon-client.js`);
-const { default: ROYSPACalculator, RIDGE_RUN, inHorizonWindow } = await import(`${REPO}/assets/js/astro/royzmanim-spa-corrections.js`);
+const { default: ROYSPACalculator, inHorizonWindow } = await import(`${REPO}/assets/js/astro/royzmanim-spa-corrections.js`);
 const { horizonHasBase } = await import(`${REPO}/assets/js/core/zmanimSettings.js`);
 const { GeoLocation } = await import(`${REPO}/assets/libraries/kosherZmanim/kosher-zmanim.js`);
 
@@ -42,7 +42,7 @@ check(threw, 'a later form: refused');
 const fake = /** @type {any} */ (async (/** @type {string} */ u) => { asked.push(u); return new Response(JSON.stringify(old)); });
 await fetchHorizonForArea('https://s.test', 40, -74, { fetch: fake });
 await fetchHorizonForArea('https://s.test', 40, -74, { fetch: fake, base: false, days: { from: '2026-12-24', to: '2027-01-02' } });
-check(asked[0].endsWith('area=auto&packed=1') && asked[1].endsWith(`&packed=1&base=0&from=2026-12-24&to=2027-01-02&block=${RIDGE_RUN}`), 'asked for as the server reads it');
+check(asked[0].endsWith('area=auto&packed=1') && asked[1].endsWith('&packed=1&base=0&from=2026-12-24&to=2027-01-02'), 'asked for as the server reads it');
 
 // a made-up coast: hills, a far shore, and to the north a valley far below sea level, whose floor counts for every direction
 const profile = (/** @type {number} */ from, /** @type {number} */ seed) => Array.from({ length: 693 }, (_, i) => {
@@ -53,10 +53,7 @@ const profile = (/** @type {number} */ from, /** @type {number} */ seed) => Arra
 const whole = { mode: 'vantage', fullHorizons: true, params: { minKm: 1 }, points: [0, 1, 2, 3].map(k => ({ lat: 40.6 + k / 200, lon: -73.97,
 	ground: 20 + 9 * k, height: 21.8 + 9 * k, sunrise: profile(55.5, k), sunset: profile(235.5, k + 0.5) })) };
 const window = { from: '2026-12-24', to: '2027-01-04' };
-const cut = (/** @type {any[]} */ l, /** @type {number} */ lo, /** @type {number} */ hi) => {
-	const at = l.flatMap((e, i) => e.azimuthDeg >= lo && e.azimuthDeg <= hi ? [i] : []);
-	return l.slice(Math.floor(at[0] / RIDGE_RUN) * RIDGE_RUN, (Math.floor(/** @type {number} */ (at.at(-1)) / RIDGE_RUN) + 1) * RIDGE_RUN);
-};
+const cut = (/** @type {any[]} */ l, /** @type {number} */ lo, /** @type {number} */ hi) => l.filter(e => e.azimuthDeg >= lo && e.azimuthDeg <= hi);
 const lowest = (/** @type {any[]} */ l) => [Math.min(...l.map(e => e.floorM)), Math.min(...l.map(e => e.heightM))];
 const part = { ...whole, window, points: whole.points.map(p => ({ ...p, sunrise: cut(p.sunrise, 113, 125), sunset: cut(p.sunset, 235, 247),
 	lowest: { sunrise: lowest(p.sunrise), sunset: lowest(p.sunset) } })) };

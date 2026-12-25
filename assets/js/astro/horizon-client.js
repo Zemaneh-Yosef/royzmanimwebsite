@@ -62,8 +62,6 @@
  *             when the server's terrain data changes (fetchTerrainVersion tells when it has, per place).
  */
 
-import { RIDGE_RUN } from './royzmanim-spa-corrections.js';
-
 const cache = new Map();
 
 /**
@@ -79,8 +77,6 @@ export async function fetchHorizon(baseUrl, lat, lon, options = {}) {
 	if (options.days) {
 		q.set('from', options.days.from);
 		q.set('to', options.days.to);
-		// cut where the calculator starts a new run of ridges, so the times are the whole horizon's to the last digit
-		q.set('block', String(RIDGE_RUN));
 	}
 	const url = `${baseUrl.replace(/\/+$/, '')}/v1/horizon?${q}`;
 	if (cache.has(url)) return cache.get(url);
