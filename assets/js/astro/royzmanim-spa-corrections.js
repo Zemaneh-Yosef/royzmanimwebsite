@@ -161,6 +161,7 @@
  */
 
 import { SPACalculator, GeoLocation } from '../../libraries/kosherZmanim/kosher-zmanim.js';
+import { unpackSunrise } from './sunrise-candidates.js';
 import { nutation } from './nutation.js';
 import { EARTH_L, EARTH_B, EARTH_R } from './vsop87-earth.js';
 import { deltaT, ut1MinusUtc } from './delta-t.js';
@@ -2000,8 +2001,8 @@ class RefractionLadder {
  *     'bottom'        - the bottom of the disk (the lower limb)
  *     'full'          - the whole disk (on a sloping horizon, later than 'bottom' at sunrise)
  * @typedef {{ lat: number, lon: number, ground: number, height: number,
- *             sunrise?: HorizonPoint[], sunset?: HorizonPoint[], wins?: Record<string, [number, number][]> }} HorizonSetPoint
- * @typedef {{ mode: 'point' | 'vantage', points: HorizonSetPoint[], params?: any, own?: OwnBase | null, fullHorizons?: boolean }} HorizonSet
+ *             rays?: number[], sunrise?: HorizonPoint[], sunset?: HorizonPoint[], wins?: Record<string, [number, number][]> }} HorizonSetPoint
+ * @typedef {{ mode: 'point' | 'vantage', points: HorizonSetPoint[], sunriseCandidates?: HorizonSetPoint[], params?: any, own?: OwnBase | null, fullHorizons?: boolean }} HorizonSet
  * own: the base level's candidates for the person's own place and eye (the server's /v1/base, loadRefraction's
  * heightM), used by getBaseLevelFromSet in place of the nearest vantage point's when `asked` is the place given.
  * @typedef {{ asked: { lat: number, lon: number, heightM: number }, lat: number, lon: number, height: number,
@@ -2367,8 +2368,17 @@ export default class ROYSPACalculator extends SPACalculator {
 	 * @returns {number} epoch milliseconds (UTC), or NaN if the Sun is not seen to rise that day
 	 */
 	getVisibleSunrise(date, geoLocation, profile, options = {}) {
-		if (!Array.isArray(profile)) return this._fromSet(date, geoLocation, profile, 'sunrise', options, true)[0]?.epochMs ?? NaN;
+		if (!Array.isArray(profile)) return this.getBestVisibleSunrise(date, geoLocation, profile, options)?.epochMs ?? NaN;
 		return this._visibleEvent(date, geoLocation, profile, 'sunrise', options);
+	}
+
+	/**
+	 * Earliest visible sunrise with its observer, for the elevation profile and calendar.
+	 * @param {Temporal.PlainDate} date @param {GeoLocation} geoLocation
+	 * @param {HorizonSet} set @param {VisibleOptions} [options]
+	 */
+	getBestVisibleSunrise(date, geoLocation, set, options = {}) {
+		return this._fromSet(date, geoLocation, set, 'sunrise', options, true)[0];
 	}
 
 	/**
@@ -2523,6 +2533,8 @@ export default class ROYSPACalculator extends SPACalculator {
 		}
 		/** @param {HorizonSetPoint} p */
 		const observerOf = p => ({ heightM: p.height, groundM: p.ground, nearM: (set.params?.minKm ?? 1) * 1000 });
+		if (event === 'sunrise' && set.sunriseCandidates?.length)
+			pts = pts.concat(set.sunriseCandidates);
 		// Only the best wanted: the point that was best last time (usually yesterday) first, and then the others, the most
 		// promising first (_horizonAboveSun): those that could still beat the best so far (_cannotBeat), each searched only up to
 		// it (_visibleEvent's bestMs). The best is the one tracing every point finds.
@@ -2547,6 +2559,8 @@ export default class ROYSPACalculator extends SPACalculator {
 				/** @type {Map<HorizonSetPoint, number>} */
 				const rank = new Map();
 				for (const p of pts.slice(i)) {
+					// Keep the two-sided shortlist first. Decode each extra profile only for the time test.
+					if (p.rays) { rank.set(p, Infinity); continue; }
 					let v = -Infinity;                             // one that fails here is tried (and reported) next
 					try { v = this._horizonAboveSun(date, pointGeo(p), /** @type {HorizonPoint[]} */ (p[event]), event, observerOf(p), jd); } catch { /* as above */ }
 					rank.set(p, Number.isNaN(v) ? -Infinity : v);
@@ -2554,7 +2568,8 @@ export default class ROYSPACalculator extends SPACalculator {
 				const of = (/** @type {HorizonSetPoint} */ p) => /** @type {number} */ (rank.get(p));
 				pts = [...pts.slice(0, i), ...pts.slice(i).sort((p, q) => of(p) < of(q) ? -1 : of(p) > of(q) ? 1 : 0)];
 			}
-			const p = pts[i], g = pointGeo(p), profile = /** @type {HorizonPoint[]} */ (p[event]);
+			const p = pts[i], g = pointGeo(p);
+			const profile = p.rays ? unpackSunrise(p.rays) : /** @type {HorizonPoint[]} */ (p[event]);
 			let ms = NaN;
 			try {
 				if (bestPoint && this._cannotBeat(date, g, profile, event, opts, observerOf(p), out[0].epochMs)) continue;

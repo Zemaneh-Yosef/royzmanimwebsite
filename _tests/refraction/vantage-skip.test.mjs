@@ -20,6 +20,14 @@ const points = Array.from({ length: 14 }, () => {
 	});
 	return { lat: 40.79 + 0.02 * random(), lon: -73.71 + 0.02 * random(), ground, height: ground + 1.8, sunrise: horizon(55), sunset: horizon(235) };
 });
+const compact = {
+	mode: 'vantage', fullHorizons: true, points: points.slice(0, 1),
+	sunriseCandidates: points.slice(1).map(({ lat, lon, height, ground, sunrise }) => ({
+		lat, lon, height, ground,
+		rays: sunrise.flatMap(r => [r.azimuthDeg, r.distanceKm, r.heightM, r.floorM,
+			r.alternates?.length ?? 0, ...(r.alternates ?? []).flat()])
+	}))
+};
 const column = (distanceKm, temps) => ({ distanceKm, levels: [2, 25, 50, 100, 200, 500, 1000, 3000, 9000].map((h, i) => ({ h, t: temps[i], p: 1016 * Math.exp(-h / 8200) })) });
 const airs = {
 	standard: null,
@@ -37,7 +45,7 @@ for (const [name, path] of Object.entries(airs))
 		};
 		const geo = new GeoLocation('test', 40.8, -73.7, 0, 'America/New_York');
 		const set = { mode: 'vantage', fullHorizons: true, points }, turned = { ...set, points: [...points].reverse() };
-		const [skipping, reversed, every] = [calculator(), calculator(), calculator()];
+		const [skipping, reversed, every, packed] = [calculator(), calculator(), calculator(), calculator()];
 		let traced = 0;
 		const visible = skipping._visibleEvent.bind(skipping);
 		skipping._visibleEvent = (...args) => { traced++; return visible(...args); };
@@ -45,6 +53,8 @@ for (const [name, path] of Object.entries(airs))
 			const date = Temporal.PlainDate.from(day);
 			for (const [event, get] of [['sunrise', 'getVisibleSunrise'], ['sunset', 'getVisibleSunset']]) {
 				const best = every.getVisibleEvents(date, geo, set, event, { inversionCorrection: true })[0].epochMs;
+				if (event === 'sunrise')
+					assert.equal(packed[get](date, geo, compact, { inversionCorrection: true }), best, `${day} packed observers`);
 				assert.equal(skipping[get](date, geo, set, { inversionCorrection: true }), best, `${day} ${event}`);
 				assert.equal(reversed[get](date, geo, turned, { inversionCorrection: true }), best, `${day} ${event}, points reversed`);
 			}

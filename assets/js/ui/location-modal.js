@@ -671,7 +671,7 @@ export default class LocationModal {
 		let terrain;
 		if (horizon) {
 			terrain = val(tri({ he: "זריחה נראית מחושבת לפי פני השטח", "he-Latn": "Visible sunrise from the terrain" }));
-			const spots = horizon.points?.length ?? 0;
+			const spots = (horizon.points?.length ?? 0) + (horizon.sunriseCandidates?.length ?? 0);
 			if (horizon.area?.radiusKm > 0)
 				terrain.append(note({
 					he: `${spots} נקודות ברדיוס ${fmt(horizon.area.radiusKm, 1)} ק"מ`,

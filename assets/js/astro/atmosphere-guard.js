@@ -70,6 +70,7 @@ export const LIMITS = Object.freeze({
 	horizonPlaceKm: 5,
 });
 
+import { unpackSunrise } from './sunrise-candidates.js';
 import { envelopeAt } from './climate-envelope.js';
 
 const RD = 287.05, G = 9.80665;
@@ -289,8 +290,11 @@ export function horizonProblem(set, lat, lon) {
 
 /** @param {any} set @param {number} lat @param {number} lon @returns {string | null} */
 function checkHorizon(set, lat, lon) {
-	const points = set.points;
+	const { points, sunriseCandidates = [] } = set;
 	if (!Array.isArray(points) || !points.length) return 'no points';
+	if (!Array.isArray(sunriseCandidates)) return 'invalid sunrise candidates';
+	if (set.sunriseCandidates && set.candidates != null && points.length + sunriseCandidates.length !== set.candidates)
+		return 'incomplete sunrise candidates';
 	const placeDeg = LIMITS.horizonPlaceKm / KM_PER_DEG;
 	const b = set.area?.bbox;
 	// in an area: the location inside its box, the points too (the vantage grid, 100 m, may reach a little past
@@ -301,7 +305,7 @@ function checkHorizon(set, lat, lon) {
 		if (!(lat >= box[0] - m && lat <= box[2] + m && lon >= box[1] - m / cos && lon <= box[3] + m / cos))
 			return `area ${set.area.name ?? set.area.id ?? ''} [${box}] does not contain ${lat}, ${lon}`;
 	}
-	for (const p of points) {
+	for (const [index, p] of points.concat(sunriseCandidates).entries()) {
 		if (!within(p?.lat, [-90, 90]) || !within(p?.lon, [-180, 180])) return `observer at ${p?.lat}, ${p?.lon}`;
 		if (box) {
 			const m = 1 / KM_PER_DEG, cos = Math.max(0.01, Math.cos(p.lat * Math.PI / 180));
@@ -316,7 +320,11 @@ function checkHorizon(set, lat, lon) {
 		if (!within(p.height, [LIMITS.groundM[0], LIMITS.groundM[1] + LIMITS.observerAboveGroundM]))
 			return `observer ${p.height} m at ${p.lat}, ${p.lon}`;
 		for (const event of ['sunrise', 'sunset']) {
-			const entries = p[event];
+			let entries = p[event];
+			if (index >= points.length && event === 'sunrise') {
+				try { entries = unpackSunrise(p.rays); }
+				catch { return 'invalid sunrise rays'; }
+			}
 			if (entries == null) continue;
 			if (!Array.isArray(entries)) return `${event} horizon at ${p.lat}, ${p.lon}`;
 			for (const e of entries) {

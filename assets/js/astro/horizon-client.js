@@ -18,8 +18,11 @@
  *   // moon: true adds set.moon, the composite moonrise / moonset horizon (see MoonHorizon below):
  *   const withMoon = await fetchHorizonForArea('https://example.org/refraction', 31.778, 35.235, { moon: true });
  *
- * The server computes the set once per place and caches it, so this is one small download per place
- * (a few KB for a point, ~50 KB gzip for a vantage set). A place's very first set can take the server minutes:
+ * On official areas, points plus sunriseCandidates cover every sampled sunrise observer. The
+ * extra points carry flat numeric rays for sunrise only. Split both lists across workers and
+ * compare times across the union. Sunset and base calculations still use points alone.
+ * The server caches each set. An official area can require several MB compressed, depending
+ * on the number of observers and alternate ridges. The first computation can take minutes:
  * the request then fails with HorizonPendingError, whose retryAfterS says when to ask again. Keep the set
  * with the location: it changes only when the server's terrain there does, which fetchTerrainVersion()
  * (a few bytes) tells:

@@ -92,7 +92,7 @@ const CACHE_VERSION = 3;
  * sent with horizon requests (so browsers don't serve a 30-day-old cached copy) and is part of the stored
  * horizon's key. Forecasts are unaffected.
  */
-export const TERRAIN_VERSION = "bare-earth-3"; // 3: observers restricted to the official polygon
+export const TERRAIN_VERSION = "bare-earth-4"; // 4: every sampled official-area sunrise observer
 /** How often a stored horizon is checked against the server's terrain for its place. */
 const TERRAIN_CHECK_MS = 24 * 60 * 60 * 1000;
 const INDEX_KEY = `refraction:v${CACHE_VERSION}:index`;

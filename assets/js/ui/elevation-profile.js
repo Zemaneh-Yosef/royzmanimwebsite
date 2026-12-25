@@ -24,6 +24,7 @@
  */
 
 import { GeoLocation } from "../../libraries/kosherZmanim/kosher-zmanim.js";
+import { unpackSunrise } from "../astro/sunrise-candidates.js";
 import { terrainSource } from "../horizon-3d/terrain.js";
 import { REFRACTION_SERVER } from "../astro/refraction-data.js";
 
@@ -175,8 +176,8 @@ export function planElevationProfile(zc, horizon) {
 	// the netz: from the vantage point the calendar sees it from, over the ridge it clears in the day's air
 	const rise = sides[0];
 	try {
-		const best = calc.getVisibleEvents(date, geo, horizon, 'sunrise', { inversionCorrection: true, ...config.visibleOptions })[0];
-		const point = best && horizon.points.find((/** @type {any} */ p) => p.lat === best.lat && p.lon === best.lon);
+		const best = calc.getBestVisibleSunrise(date, geo, horizon, { inversionCorrection: true, ...config.visibleOptions });
+		const point = best && horizon.points.concat(horizon.sunriseCandidates ?? []).find((/** @type {any} */ p) => p.lat === best.lat && p.lon === best.lon);
 		if (point) {
 			const tz = geo.getTimeZone();
 			const spotGeo = new GeoLocation("netz", point.lat, point.lon, Math.max(0, point.height), tz);
@@ -189,7 +190,7 @@ export function planElevationProfile(zc, horizon) {
 				km: Math.hypot((point.lat - geo.getLatitude()) * 111.19, (point.lon - geo.getLongitude()) * 111.19 * kx),
 				heightM: point.height
 			};
-			const entry = (point.sunrise ?? []).filter((/** @type {any} */ e) => "distanceKm" in e)
+			const entry = (point.rays ? unpackSunrise(point.rays) : point.sunrise ?? []).filter((/** @type {any} */ e) => "distanceKm" in e)
 				.reduce((/** @type {any} */ a, /** @type {any} */ e) => !a
 					|| Math.abs(((e.azimuthDeg - az) % 360 + 540) % 360 - 180) < Math.abs(((a.azimuthDeg - az) % 360 + 540) % 360 - 180) ? e : a, null);
 			if (entry) {

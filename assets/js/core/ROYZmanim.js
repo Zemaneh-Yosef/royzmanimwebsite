@@ -116,13 +116,18 @@ function horizonHash(horizon) {
 	let h = horizonHashes.get(horizon);
 	if (h === undefined) {
 		// FNV-1a over the set without its display-only parts (area, notes, the moon's horizon)
-		const text = JSON.stringify({ mode: horizon.mode, points: horizon.points, params: horizon.params ?? null });
 		let a = 0x811c9dc5, b = 0x01000193;
-		for (let i = 0; i < text.length; i++) {
-			const c = text.charCodeAt(i);
-			a = Math.imul(a ^ c, 0x01000193);
-			b = Math.imul(b ^ c, 0x5bd1e995) ^ (b >>> 15);
-		}
+		/** @param {unknown} value */
+		const include = value => {
+			const text = JSON.stringify(value);
+			for (let i = 0; i < text.length; i++) {
+				const c = text.charCodeAt(i);
+				a = Math.imul(a ^ c, 0x01000193);
+				b = Math.imul(b ^ c, 0x5bd1e995) ^ (b >>> 15);
+			}
+		};
+		include({ mode: horizon.mode, points: horizon.points, params: horizon.params ?? null });
+		for (const candidate of horizon.sunriseCandidates ?? []) include(candidate);
 		h = (a >>> 0).toString(16).padStart(8, "0") + (b >>> 0).toString(16).padStart(8, "0");
 		horizonHashes.set(horizon, h);
 	}

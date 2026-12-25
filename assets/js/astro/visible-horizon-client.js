@@ -18,6 +18,7 @@
  * No settings or storage in here: pages that must never follow visitor settings (the Hazon Yosef calendar) use it.
  */
 
+import { workerHorizon } from "./sunrise-candidates.js";
 import { spawnWorker } from "../misc/worker.js";
 
 /** @typedef {import("./visible-horizon-worker.js").HorizonAnswer} HorizonAnswer */
@@ -204,7 +205,7 @@ function sendInit(id, slot) {
 	const k = workers.length;
 	slot.to = workers.map(e => e.w);
 	workers.forEach((e, i) => e.w.postMessage({ ...init, job: "sunrise", slot: id,
-		horizon: { ...init.horizon, points: points.filter((/** @type {unknown} */ _, /** @type {number} */ j) => j % k === i) } }));
+		horizon: workerHorizon(init.horizon, i, k) }));
 }
 
 /**
