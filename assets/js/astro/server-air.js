@@ -9,7 +9,7 @@
  */
 
 import { AIR_VERSION } from "./open-meteo-path.js";
-import { ask, noteOpenMeteoServerStatus, openMeteoServerUp, openMeteoServerUrl } from "./open-meteo-server.js";
+import { ask, noteOpenMeteoServerStatus, openMeteoServerStatus, openMeteoServerUp, openMeteoServerUrl } from "./open-meteo-server.js";
 
 /** @typedef {import("../core/refraction-snapshot.js").ProviderSnapshot} ProviderSnapshot */
 /**
@@ -42,7 +42,8 @@ export async function requestServerAir(lat, lon, options) {
 		return a;
 	};
 	try {
-		let answer = await load();
+		// a server that hangs: its status, given up on much sooner than an answer, says so
+		let answer = await Promise.race([load(), openMeteoServerStatus().then(s => s ? new Promise(() => {}) : Promise.reject(new Error("out of reach")))]);
 		return {
 			place: {
 				provider: (date, event) => answer.place.table[`${date.withCalendar("iso8601").toString({ calendarName: "never" })}|${event}`] ?? null,

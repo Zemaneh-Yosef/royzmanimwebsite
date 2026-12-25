@@ -17,6 +17,7 @@ if (process.argv[3] === 'child') {
 	let sent = 0;
 	globalThis.fetch = async () => { sent++; return new Response('{}'); };
 	const om = await import(`${REPO}/assets/js/astro/open-meteo-atmosphere.js`);
+	(await import(`${REPO}/assets/js/astro/open-meteo-server.js`)).setOpenMeteoServer('');   // the hosted service's limit
 	const until = om.openMeteoBlockedUntil();
 	let threw = '';
 	try { await om.getOpenMeteoJson(globalThis.fetch, 'https://api.open-meteo.com/v1/forecast?latitude=1&longitude=1'); }

@@ -15,11 +15,11 @@
  * service is asked as if ours did not exist. model-runs.js reads the runs from it, since a run reaches our copy some
  * minutes after open-meteo.com.
  *
- * Off (url '') until the server has a public address.
+ * It answers royzmanim.com and the apps only: on any other address (a local copy of the site) the hosted service is asked.
  */
 
 /** The server's address, and its terrain's ground heights (/v1/elevation; '' = Open-Meteo's own heights). */
-const SERVER = { url: '', heights: '' };
+const SERVER = { url: 'https://hanetz.royzmanim.com/open-meteo', heights: '' };
 
 /** Use another server ('' = the hosted service only). @param {string} url @param {string} [heights] */
 export function setOpenMeteoServer(url, heights = '') {

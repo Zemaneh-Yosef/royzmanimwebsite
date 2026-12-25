@@ -13,7 +13,11 @@ const good = () => ({ version: AIR_VERSION, through: '2027-01-02', status: { ref
 	place: { model: 'gfs_seamless', fallbackModel: null, cell: [1, 2], table: { '2026-12-27|sunrise': spec } }, netz: { horizon: 'h', through: '2027-01-02', points: {}, table: {}, fetchedAt: 1 } });
 /** @type {string[]} */ let asked = [];
 /** @type {() => Response | Promise<Response>} */ let answer = () => new Response(JSON.stringify(good()));
-globalThis.fetch = /** @type {any} */ (async (/** @type {string} */ u) => { asked.push(String(u)); return answer(); });
+/** @type {() => Response | Promise<Response>} */ let runs = () => new Response(JSON.stringify(good().status));
+globalThis.fetch = /** @type {any} */ (async (/** @type {string} */ u) => {
+	if (String(u).endsWith('/runs.json')) return runs();   // whether it is up, asked beside it
+	asked.push(String(u)); return answer();
+});
 const get = (o = {}) => requestServerAir(40.6782, -73.9442, { through: '2027-01-02', seaSurface: true, ...o });
 const set = () => { asked = []; sv.setOpenMeteoServer('https://own.test/open-meteo'); };
 
@@ -26,7 +30,7 @@ check(asked.join() === 'https://own.test/open-meteo/v1/air?latitude=40.67820&lon
 const day = globalThis.Temporal.PlainDate.from('2026-12-27');
 check(a.place.provider(day, 'sunrise').key === spec.key && a.place.provider(day.withCalendar('hebrew'), 'sunrise')?.key === spec.key, 'its air, by date in any calendar');
 check(a.place.provider(day, 'sunset') === null && a.netz.horizon === 'h', "none where it has none; netz's own beside it");
-check((await sv.openMeteoServerStatus())?.runs.a && asked.length === 1, 'the status came with it: not asked for apart');
+check((await sv.openMeteoServerStatus())?.runs.a && asked.length === 1, 'the status came with it');
 
 for (const [what, change] of /** @type {[string, (g: any) => any][]} */ ([
 	['another version of the method', g => { g.version++; }], ['days missing', g => { g.through = '2026-12-26'; }], ['no table', g => { g.place = null; }],
@@ -43,6 +47,9 @@ set(); answer = () => Promise.reject(new TypeError('offline'));
 check(await get() === null, 'out of reach: null, no error');
 set(); answer = () => new Response('<html>');
 check(await get() === null, 'not JSON: null, no error');
+
+set(); answer = () => new Promise(() => {}); runs = () => new Response('x', { status: 504 });
+check(await Promise.race([get(), new Promise(r => setTimeout(r, 1000, 'waiting'))]) === null, 'no answer, and its status fails: given up on');
 
 console.log(failures ? `${failures} FAILED` : 'all ok');
 process.exit(failures ? 1 : 0);
