@@ -247,7 +247,7 @@ export default class LevanaCard {
 		const sig = [
 			placeKey, geo.getElevation(), geo.getTimeZone(), JSON.stringify(zemanim), ctx.year, ctx.month,
 			forecastAt, provider ? 'p' : '-', normals ? 'n' : '-',
-			horizon ? (horizon.moon ? 'moon' : 'sun') : 'none', haze?.forecastFetchedAt ?? (haze ? 'h' : '-')
+			horizon ? (horizon.moon ? 'moon' : horizon.window ? 'part' : 'sun') : 'none', haze?.forecastFetchedAt ?? (haze ? 'h' : '-')
 		].join('|');
 
 		const run = () => {
@@ -330,6 +330,7 @@ export default class LevanaCard {
 		loadRefraction(geo.getLatitude(), geo.getLongitude(), {
 			moon: true,
 			haze: false,
+			heightM: geo.getElevation(),
 			humidity: settings.refraction.humidity(),
 			seaSurface: settings.refraction.seaSurfaceLayer()
 		}).then(data => {

@@ -140,6 +140,8 @@ export function zemanimSettings(source, options = {}) {
  * @param {any} horizon
  */
 export function horizonHasBase(horizon) {
+	// the server says it where the candidates themselves were left out (horizon-client.js)
+	if (typeof horizon?.hasBase === "boolean") return horizon.hasBase;
 	for (const p of horizon?.points ?? [])
 		for (const event of ["sunrise", "sunset"])
 			if ((p[event] ?? []).some((/** @type {any} */ q) => q?.baseCandidates?.length)) return true;

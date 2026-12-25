@@ -324,6 +324,7 @@ async function refractionFor(geo, moon) {
 	const loaded = await loadRefraction(geo.getLatitude(), geo.getLongitude(), {
 		prefetch: { from: snapshotStart, days: snapshotDays },
 		heightM: geo.getElevation(),
+		baseCandidates: true,                          // the horizon chart's (horizon-profile.js)
 		moon,
 		typical: printNeedsTypicalAir(endDateForLoop, geo.getLongitude())
 	});

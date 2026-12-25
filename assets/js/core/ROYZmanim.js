@@ -114,6 +114,8 @@ const horizonHashes = new WeakMap();
  */
 function horizonHash(horizon) {
 	let h = horizonHashes.get(horizon);
+	// the server's name for its contents, where it gives one: a place's first part (window) and the whole give the same times
+	if (h === undefined && horizon.id) horizonHashes.set(horizon, h = horizon.id);
 	if (h === undefined) {
 		// FNV-1a over the set without its display-only parts (area, notes, the moon's horizon)
 		const text = JSON.stringify({ mode: horizon.mode, points: horizon.points, params: horizon.params ?? null });

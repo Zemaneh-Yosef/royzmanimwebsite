@@ -15,7 +15,7 @@
 import * as KosherZmanim from "../../libraries/kosherZmanim/kosher-zmanim.js";
 import { ZemanFunctions, methodNamesOf, seedVisiblePlaceholders, hasCachedVisibleSunrise } from "../core/ROYZmanim.js";
 import WebsiteLimudCalendar from "../core/WebsiteLimudCalendar.js";
-import { refractionRecheckMs } from "../astro/refraction-data.js";
+import { refractionRecheckMs, MIN_REFRACTION_RECHECK_MS } from "../astro/refraction-data.js";
 import { readStoredRefraction, refractionFromStored, refractionFromData, loadFreshRefraction } from "../astro/place-refraction.js";
 import { readRows, siteTitles, fillRow } from "./zmanim-rows.js";
 import { notBeforeEarliest, atNextDay } from "../misc/util.js";
@@ -78,6 +78,10 @@ export default class ZmanimList {
 		this._stopListLoading = () => {};
 		/** Next check for a newer forecast. @type {ReturnType<typeof setTimeout> | null} */
 		this._refractionRefresh = null;
+		/** The whole horizon on its way, after a first part (_loadRest) @type {Promise<void> | null} */
+		this._wholeHorizon = null;
+		/** Called when the worker has no day left that is needed now (_loadRest) @type {(() => void) | null} */
+		this._netzIdle = null;
 		/** @type {null|ReturnType<typeof setTimeout>} */
 		this.timeoutToChangeDate = null;
 		/** Cancels the idle-time precomputation of the days around the shown one. */
@@ -107,7 +111,7 @@ export default class ZmanimList {
 		 */
 		this.netzWorker = null;
 		try {
-			this.netzWorker = new VisibleSunriseClient((date) => this._onVisibleSunrise(date));
+			this.netzWorker = new VisibleSunriseClient((date) => this._onVisibleSunrise(date), () => this._netzIdle?.());
 		} catch (e) {
 			console.warn("Visible sunrise worker unavailable; computing on the main thread", e);
 		}
@@ -246,6 +250,8 @@ export default class ZmanimList {
 				this._refractionRefresh = null;
 			}
 			this.refraction = null;
+			this._wholeHorizon = null;
+			this._netzIdle?.();
 			announceHorizon(null);
 			// a calculator for the new place right away (no refraction yet), so nothing that runs while the
 			// stored data is read computes for the old place
@@ -303,7 +309,9 @@ export default class ZmanimList {
 			...this.refractionOptions(),
 			// the base level's candidates for this place and eye (the calculator's elevation)
 			heightM: this.geoLocation.getElevation(),
-			force: options.force === true
+			force: options.force === true,
+			// a new place's first times need only the next days' horizon; the rest follows (_loadRest)
+			quick: true
 		}, () => token === this._refractionToken);
 		if (token !== this._refractionToken)
 			return false;
@@ -326,9 +334,44 @@ export default class ZmanimList {
 		if (changed)
 			this._applyRefraction();
 		this.refractionLoaded(changed);
+		if (data.loadRest)
+			this._loadRest(data, data.loadRest, token);
 
 		this._refractionRefresh = setTimeout(() => this._loadRefraction(), refractionRecheckMs(data));
 		return !data.fromCache && data.forecastFetchedAt !== null;
+	}
+
+	/**
+	 * The whole horizon of a place whose first part is shown (loadRefraction's quick): put in once no time on screen is
+	 * being computed. The times stay what they are: the part gives the same ones, for its days.
+	 * @param {import("../astro/refraction-data.js").RefractionData} data @param {() => Promise<any>} loadRest @param {number} token
+	 * @private
+	 */
+	_loadRest(data, loadRest, token) {
+		const whole = this._wholeHorizon = loadRest().then(async (horizon) => {
+			if (horizon)
+				while (token === this._refractionToken && this.netzWorker?.busy)
+					await /** @type {Promise<void>} */ (new Promise((resolve) => { this._netzIdle = resolve; }));
+			if (token !== this._refractionToken)
+				return;
+			if (this._wholeHorizon === whole)
+				this._wholeHorizon = null;
+			if (!horizon) {
+				// asked again as a horizon still being computed is
+				if (this._refractionRefresh !== null)
+					clearTimeout(this._refractionRefresh);
+				this._refractionRefresh = setTimeout(() => this._loadRefraction(), MIN_REFRACTION_RECHECK_MS);
+				return;
+			}
+			this.refraction = { ...data, horizon, loadRest: null };
+			this._applyRefraction();
+			this.refractionLoaded(true);
+		});
+	}
+
+	/** Once the horizon is the whole one, or none is on its way: for what covers more than the days shown (an export). */
+	async horizonComplete() {
+		await this._wholeHorizon;
 	}
 
 	/**
@@ -384,6 +427,9 @@ export default class ZmanimList {
 
 		if (date.equals(this.jCal.getDate().withCalendar("iso8601")))
 			this.updateZmanimList();
+
+		if (!this.netzWorker?.busy)
+			this._netzIdle?.();
 	}
 
 	// ─── Date ─────────────────────────────────────────────────────────────────

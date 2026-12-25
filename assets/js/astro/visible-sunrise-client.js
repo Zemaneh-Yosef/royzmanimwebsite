@@ -17,6 +17,7 @@
 import { setCachedVisibleSunrise, persistVisibleSunrises, takeStoredVisibleSunrise } from "../core/ROYZmanim.js";
 import { loadVisibleSunriseStore, visibleSunriseStoreLoaded } from "../core/visible-sunrise-store.js";
 import { snapshotProvider } from "../core/refraction-snapshot.js";
+import { inHorizonWindow } from "./royzmanim-spa-corrections.js";
 import { registerSunriseSlot } from "./visible-horizon-client.js";
 
 /** @typedef {import("../core/ROYZmanim.js").ZemanimConfig} ZemanimConfig */
@@ -94,7 +95,8 @@ export default class VisibleSunriseClient {
 	 */
 	request(date, priority = 0) {
 		const config = this.config;
-		if (!config?.horizon)
+		// (a day the first part of a horizon doesn't hold waits for the whole: the page then asks again)
+		if (!config?.horizon || !inHorizonWindow(config.horizon, date))
 			return;
 		const key = isoKey(date);
 		const asked = this.pending.get(key);
@@ -151,6 +153,11 @@ export default class VisibleSunriseClient {
 			for (const d of [date.add({ days: k }), date.subtract({ days: k })])
 				if (!isCached(d))
 					this.request(d, k);
+	}
+
+	/** Whether a day needed now (not prefetched) is still being computed. */
+	get busy() {
+		return [...this.pending.values()].some(priority => priority === 0);
 	}
 
 	/** Gives up this client's place in the shared worker (which keeps running for others until it is idle). */

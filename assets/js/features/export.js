@@ -170,6 +170,7 @@ function exportAirPlan(zmanLister, range) {
  * @returns {Promise<{ config: import("../core/ROYZmanim.js").ZemanimConfig, refraction: import("./excelPrepare.js").ExportRefraction }>}
  */
 async function workerCalcInputs(zmanLister, range) {
+	await zmanLister.horizonComplete();
 	const { atmosphereProvider: _provider, deferVisibleSunrise: _deferred, ...config } = zmanLister.zmanCalc.config;
 	// the range plus a little on each side (some zmanim look at neighbouring days)
 	const from = range.start.subtract({ days: RANGE_MARGIN_DAYS });

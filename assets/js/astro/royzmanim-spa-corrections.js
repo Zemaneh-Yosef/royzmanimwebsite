@@ -835,7 +835,7 @@ const PATH_TOP_M = 60000;
  * clearance to say how far it missed, near the edge where that matters (a choice) */
 const CLEAR_DEPTH_M = 50;
 /** How many consecutive points of a profile one ridge hint runs over (see _computeThresholds; a choice) */
-const RIDGE_RUN = 16;
+export const RIDGE_RUN = 16;
 const WAVE_CLEARANCE_M = 0.5;
 
 /**
@@ -2007,8 +2007,15 @@ class RefractionLadder {
  *     'bottom'        - the bottom of the disk (the lower limb)
  *     'full'          - the whole disk (on a sloping horizon, later than 'bottom' at sunrise)
  * @typedef {{ lat: number, lon: number, ground: number, height: number,
- *             sunrise?: HorizonPoint[], sunset?: HorizonPoint[], wins?: Record<string, [number, number][]> }} HorizonSetPoint
- * @typedef {{ mode: 'point' | 'vantage', points: HorizonSetPoint[], params?: any, own?: OwnBase | null, fullHorizons?: boolean }} HorizonSet
+ *             sunrise?: HorizonPoint[], sunset?: HorizonPoint[], wins?: Record<string, [number, number][]>,
+ *             lowest?: { sunrise?: [number | null, number], sunset?: [number | null, number] } }} HorizonSetPoint
+ * lowest: where a profile holds only some directions (window), the lowest floor (null: an entry without one) and land of
+ * the whole of it: the surface its rays may come down to is then the whole horizon's, and so are the times.
+ * @typedef {{ mode: 'point' | 'vantage', points: HorizonSetPoint[], params?: any, own?: OwnBase | null, fullHorizons?: boolean,
+ *             id?: string, hasBase?: boolean, baseLeftOut?: boolean, window?: { from: string, to: string } }} HorizonSet
+ * id: names the whole horizon's contents, a part's too; hasBase: whether the server's horizon carries base candidates, and
+ * baseLeftOut: they were not asked for. window: the profiles hold only the directions the Sun passes on these dates
+ * (inclusive, ISO); on another the set gives no visible time.
  * own: the base level's candidates for the person's own place and eye (the server's /v1/base, loadRefraction's
  * heightM), used by getBaseLevelFromSet in place of the nearest vantage point's when `asked` is the place given.
  * @typedef {{ asked: { lat: number, lon: number, heightM: number }, lat: number, lon: number, height: number,
@@ -2031,6 +2038,16 @@ class RefractionLadder {
  *   A measured (theodolite / photo) apparent elevation angle; used as-is (refraction already included).
  * @typedef {DemHorizonPoint | ObservedHorizonPoint} HorizonPoint
  */
+
+/**
+ * Whether a horizon set holds the directions the Sun passes on a date: a place's first download may not (window).
+ * @param {{ window?: { from: string, to: string } } | null | undefined} set @param {Temporal.PlainDate} date
+ */
+export function inHorizonWindow(set, date) {
+	if (!set?.window) return true;
+	const day = date.withCalendar('iso8601').toString({ calendarName: 'never' });
+	return day >= set.window.from && day <= set.window.to;
+}
 
 export default class ROYSPACalculator extends SPACalculator {
 	/**
@@ -2524,6 +2541,7 @@ export default class ROYSPACalculator extends SPACalculator {
 	 */
 	_setEvents(date, geo, set, event, options, bestOnly) {
 		if (!set?.points?.length) throw new Error('Not a horizon profile or HorizonSet');
+		if (!inHorizonWindow(set, date)) return [];
 		// A GeoLocation cannot be below sea level; the real height goes to the horizon model separately
 		/** @param {HorizonSetPoint} p */
 		const pointGeo = p => new GeoLocation(geo.getLocationName(), p.lat, p.lon, Math.max(0, p.height), geo.getTimeZone());
@@ -2578,7 +2596,7 @@ export default class ROYSPACalculator extends SPACalculator {
 			}
 		}
 		/** @param {HorizonSetPoint} p */
-		const observerOf = p => ({ heightM: p.height, groundM: p.ground, nearM: (set.params?.minKm ?? 1) * 1000 });
+		const observerOf = p => ({ heightM: p.height, groundM: p.ground, nearM: (set.params?.minKm ?? 1) * 1000, lowest: p.lowest?.[event] });
 		// Only the best wanted: the point that was best last time (usually yesterday) first, and then the others, the most
 		// promising first (_horizonAboveSun): those that could still beat the best so far (_cannotBeat), each searched only up to
 		// it (_visibleEvent's bestMs). The best is the one tracing every point finds.
@@ -2898,7 +2916,8 @@ export default class ROYSPACalculator extends SPACalculator {
 		/** @type {any} */ let entry = null;
 		/** @type {any} */ let point = null;
 		let nearest = Infinity;
-		for (const p of set?.points ?? []) {
+		// (own candidates for another height or a place nearby are the nearest spot's until this one's are here)
+		for (const p of own ? [own, ...(set?.points ?? [])] : set?.points ?? []) {
 			/** @type {any} */ let e = null;
 			let gap = 1;
 			for (const q of /** @type {any[]} */ (p[event] ?? [])) {
@@ -2927,7 +2946,8 @@ export default class ROYSPACalculator extends SPACalculator {
 	 * The result depends only on the profile, the medium (its key covers the date's air), the observer's
 	 * height and floor, the Earth radius and, without a provider, the refraction constant. Read-only.
 	 * @param {Temporal.PlainDate} date @param {GeoLocation} geoLocation @param {HorizonPoint[]} profile @param {'sunrise'|'sunset'} event
-	 * @param {{ heightM?: number, groundM?: number, nearM?: number }} [observer] nearM: the distance (m) from which the profile's floors hold (the server's min_km)
+	 * @param {{ heightM?: number, groundM?: number, nearM?: number, lowest?: [number | null, number] }} [observer] nearM: the distance (m)
+	 *   from which the profile's floors hold (the server's min_km); lowest: of a profile cut to some directions (HorizonSetPoint)
 	 * @returns {HorizonThresholds}
 	 */
 	_horizonThresholds(date, geoLocation, profile, event, observer = {}) {
@@ -2939,6 +2959,7 @@ export default class ROYSPACalculator extends SPACalculator {
 		if (ho < 0) {
 			floorM = Math.min(Number.isFinite(observer.groundM) ? /** @type {number} */ (observer.groundM) : ho, ho);
 			for (const p of profile) if ('heightM' in p && Number.isFinite(p.heightM)) floorM = Math.min(floorM, p.heightM);
+			if (observer.lowest) floorM = Math.min(floorM, observer.lowest[1]);
 		}
 		// with each direction's own floor from the server (DemHorizonPoint.floorM), the lowest of them: the
 		// refraction table and the measured points' sea horizon start there
@@ -2947,7 +2968,8 @@ export default class ROYSPACalculator extends SPACalculator {
 		// (sea level, or the basin floor)
 		const floors = profile.map(p => 'floorM' in p ? p.floorM : undefined).filter(Number.isFinite);
 		const base = floorM;
-		if (floors.length === profile.length) floorM = Math.min(ho < 0 ? floorM : Infinity, .../** @type {number[]} */ (floors));
+		if (floors.length === profile.length && observer.lowest?.[0] !== null)
+			floorM = Math.min(ho < 0 ? floorM : Infinity, observer.lowest?.[0] ?? Infinity, .../** @type {number[]} */ (floors));
 		const nearM = floors.length ? (Number.isFinite(observer.nearM) ? /** @type {number} */ (observer.nearM) : 1000) : 0;
 		const R = this.getEarthRadius() * 1000;
 		const provided = this._mediumFrom(this._terrainAir(date, event, geoLocation), date, event, geoLocation, ho);

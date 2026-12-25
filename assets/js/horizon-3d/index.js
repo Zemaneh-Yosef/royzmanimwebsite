@@ -428,7 +428,7 @@ async function main() {
 	/** A place's first horizon, still being computed on the server: asked for again until it is ready. */
 	/** @type {HorizonPendingError | null} */
 	let pending = null;
-	const fetchSet = () => fetchHorizonForArea(REFRACTION_SERVER, lat, lon, { version: TERRAIN_VERSION });
+	const fetchSet = () => fetchHorizonForArea(REFRACTION_SERVER, lat, lon, { version: TERRAIN_VERSION, base: false });
 	const horizonFailed = (/** @type {any} */ e) =>
 		show($("err"), "errHorizon", { detail: String(e?.message ?? e) });
 	if (!set) {

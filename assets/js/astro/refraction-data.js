@@ -212,6 +212,8 @@ export function providerWithStoredPath({ stored, fresh, freshPath = null, server
  *   again in this many seconds (the data is otherwise complete, with the stored horizon or none)
  * @property {number | null} [nextCheckAt] when the next model run (forecast or haze) is due (epoch ms); null =
  *   unknown (refractionRecheckMs then uses FORECAST_TTL_MS)
+ * @property {(() => Promise<Horizon | null>) | null} [loadRest] the horizon is only what the next days need (its window;
+ *   loadRefraction's quick): this downloads and stores the whole, null when it could not be had
  * @property {number | null} [retryAt] Open-Meteo answered "too many requests": ask again after this (epoch ms)
  */
 
@@ -735,8 +737,12 @@ const ownKey = (lat, lon) => `${lat},${lon}`;
  * bare-earth terrain): only then are the person's own asked for.
  * @param {Horizon | null} horizon
  */
-const carriesBase = (horizon) => (horizon?.points ?? []).some(p =>
+const carriesBase = (horizon) => horizon?.hasBase ?? (horizon?.points ?? []).some(p =>
 	[...(p.sunrise ?? []), ...(p.sunset ?? [])].some((/** @type {any} */ q) => q?.baseCandidates?.length));
+
+/** @param {Record<string, OwnBase>} owns @param {number} lat @param {number} lon @returns {OwnBase | null} */
+const nearestOwn = (owns, lat, lon) => Object.values(owns).filter(o => o?.asked)
+	.sort((a, b) => metres(a.lat, a.lon, lat, lon) - metres(b.lat, b.lon, lat, lon))[0] ?? null;
 
 /**
  * What is stored for a location, and the places each kind came from.
@@ -763,7 +769,8 @@ async function readStored(lat, lon) {
 	// a damaged stored horizon, or another place's (atmosphere-guard.js), is not used: downloaded again
 	const horizon = guardHorizon(await unpackHorizon(stat), lat, lon, "stored horizon");
 	return { places, sky, owns, cached: { horizon, normals, forecast, haze, netz,
-		terrainCheckedAt: stat?.terrainCheckedAt ?? null, own: stat?.owns?.[ownKey(lat, lon)] ?? null } };
+		// (another of the area's locations' stands in until this one's are here: getBaseLevelFromSet)
+		terrainCheckedAt: stat?.terrainCheckedAt ?? null, own: owns[ownKey(lat, lon)] ?? nearestOwn(owns, lat, lon) } };
 }
 
 /**
@@ -1007,7 +1014,8 @@ const whenIdle = (fn) => (typeof requestIdleCallback === "function" ? requestIdl
  *
  * @param {number} lat @param {number} lon
  * @param {{ serverUrl?: string, prefetch?: { from: Temporal.PlainDate, days: number }, force?: boolean, moon?: boolean,
- *           signal?: AbortSignal, humidity?: boolean, haze?: boolean, typical?: boolean, seaSurface?: boolean, heightM?: number }} [options]
+ *           signal?: AbortSignal, humidity?: boolean, haze?: boolean, typical?: boolean, seaSurface?: boolean, heightM?: number,
+ *           quick?: boolean, baseCandidates?: boolean }} [options]
  *   prefetch: also load the server's climatology for this range (e.g. a yearly print). Only the server
  *     is asked for it: a fresh stored forecast still saves the Open-Meteo download.
  *   force: ignore the stored forecast and fetch.
@@ -1025,12 +1033,16 @@ const whenIdle = (fn) => (typeof requestIdleCallback === "function" ? requestIdl
  *     candidates, the server's for this exact place and eye (/v1/base) are added to it as `horizon.own` and kept
  *     beside it, so the base level is the person's own and not the nearest vantage point's. Asked again when the
  *     height or the server's base settings change; while they can't be had, `own` is left out and the calculator
- *     takes the nearest vantage point's, as before.
+ *     takes the nearest vantage point's, as before. The horizon is then downloaded without its own candidates, which
+ *     nothing reads (HorizonSet.baseLeftOut), unless these can't be had.
+ *   baseCandidates: the horizon with its own base candidates in any case (the weekly print's horizon chart).
+ *   quick: a horizon not stored yet comes with the forecast days' directions only (HorizonSet.window), a tenth of the
+ *     download; the page gets the whole after its first times, from the result's loadRest.
  * @returns {Promise<RefractionData>}
  */
 export async function loadRefraction(lat, lon, options = {}) {
 	/** @type {Schedule} */
-	const schedule = { at: Infinity, netz: Promise.resolve([]) };
+	const schedule = { at: Infinity, netz: Promise.resolve([]), loadRest: null };
 	// alongside the rest; in place before the provider is used (the guardrails read it then)
 	const envelopeP = loadClimateEnvelope(options.serverUrl ?? REFRACTION_SERVER, lat, lon, options.signal);
 	const data = await loadRefractionNow(lat, lon, options, schedule);
@@ -1044,7 +1056,7 @@ export async function loadRefraction(lat, lon, options = {}) {
 		const runs = await runState(forecastDomains(lat, lon), at, FORECAST_TTL_MS);
 		schedule.at = Math.min(schedule.at, runs.nextCheckAt);
 	}
-	return { ...data, provider: withNetzAir(data.provider, ...netz), netzFetchedAt, nextCheckAt: Number.isFinite(schedule.at) ? schedule.at : null, retryAt: openMeteoBlockedUntil() || null };
+	return { ...data, loadRest: schedule.loadRest, provider: withNetzAir(data.provider, ...netz), netzFetchedAt, nextCheckAt: Number.isFinite(schedule.at) ? schedule.at : null, retryAt: openMeteoBlockedUntil() || null };
 }
 
 /**
@@ -1100,7 +1112,10 @@ async function loadNetzAir(horizon, place, stored, options, shared, notes, serve
  */
 let forecastSaving = null;
 
-/** @typedef {{ at: number, netz: Promise<NetzAir[]> }} Schedule at: when newer data are due; netz: loadNetzAir's */
+/**
+ * @typedef {{ at: number, netz: Promise<NetzAir[]>, loadRest: (() => Promise<Horizon | null>) | null }} Schedule
+ *   at: when newer data are due; netz: loadNetzAir's; loadRest: RefractionData's
+ */
 
 /**
  * loadRefraction without the schedule, and without netz's own air.
@@ -1144,7 +1159,8 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 	 * @param {Horizon | null} _horizon what horizonP gave (areaHorizon with `own`)
 	 */
 	const storeHorizon = (_horizon) => {
-		if (!areaHorizon || (areaHorizon === cached?.horizon && terrainCheckedAt === (cached?.terrainCheckedAt ?? null)
+		// (a first part is not kept: loadRest stores the whole)
+		if (!areaHorizon || areaHorizon.window || (areaHorizon === cached?.horizon && terrainCheckedAt === (cached?.terrainCheckedAt ?? null)
 			&& own === (cached?.own ?? null))) return;
 		const base = terrainOf(areaHorizon).base;
 		const owns = Object.fromEntries(Object.entries(storedOwns).filter(([, o]) => o?.base === base));
@@ -1154,13 +1170,17 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 
 	// The stored horizon, checked about once a day against the server's terrain for this place and
 	// downloaded again only where that changed
-	const stored = cached?.horizon && (!options.moon || cached.horizon.moon) ? cached.horizon : null;
+	const wantBase = options.heightM === undefined || !!options.baseCandidates;
+	const stored = cached?.horizon && (!options.moon || cached.horizon.moon) && !(wantBase && cached.horizon.baseLeftOut) ? cached.horizon : null;
+	/** what a place's first times need: the days netz's own air is looked up for */
+	const days = options.quick && !options.moon && !cached?.horizon
+		? { from: yesterdayAt(p.horizon.lon).toString(), to: lastForecastDay(p.horizon.lon).toString() } : undefined;
 	let terrainCheckedAt = cached?.terrainCheckedAt ?? null;
 	/** @type {number | null} */
 	let horizonRetryS = null;
-	/** @param {string} version @returns {Promise<Horizon>} */
-	const fetchHorizon = (version) => fetchHorizonForArea(serverUrl, p.horizon.lat, p.horizon.lon,
-		{ signal: options.signal, version, moon: options.moon, outline: true })
+	/** @param {string} version @param {{ base?: boolean, days?: { from: string, to: string } }} [part] @returns {Promise<Horizon>} */
+	const fetchHorizon = (version, part = {}) => fetchHorizonForArea(serverUrl, p.horizon.lat, p.horizon.lon,
+		{ signal: options.signal, version, moon: options.moon, outline: true, base: wantBase, ...part })
 		.then(h => {
 			// a horizon that can't be this place's terrain (atmosphere-guard.js): the stored one, else none
 			if (!guardHorizon(h, lat, lon, "server horizon")) throw new Error("refused (not this place's terrain)");
@@ -1169,7 +1189,7 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 		});
 	/** @type {Promise<Horizon | null>} */
 	const areaP = (!stored
-		? fetchHorizon(TERRAIN_VERSION)
+		? fetchHorizon(TERRAIN_VERSION, { days })
 		: !options.force && terrainCheckedAt !== null && Date.now() - terrainCheckedAt < TERRAIN_CHECK_MS
 			? Promise.resolve(stored)
 			: /** @type {Promise<Horizon>} */ (fetchTerrainVersion(serverUrl, p.horizon.lat, p.horizon.lon, { area: true, signal: options.signal, moon: options.moon })
@@ -1206,6 +1226,17 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 	const horizonP = areaP.then(async h => {
 		areaHorizon = h;
 		const heightM = options.heightM;
+		if (h?.window)
+			schedule.loadRest = async () => {
+				try {
+					areaHorizon = await fetchHorizon(TERRAIN_VERSION);
+					storeHorizon(areaHorizon);
+					return own ? { ...areaHorizon, own } : areaHorizon;
+				} catch (e) {
+					console.warn("The rest of the horizon could not be loaded", e);
+					return null;
+				}
+			};
 		if (!h || heightM === undefined || !Number.isFinite(heightM) || !carriesBase(h)) return h;
 		const base = terrainOf(h).base;
 		const kept = cached?.own;
@@ -1226,7 +1257,18 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 			notes.push(`base level: ${/** @type {Error} */ (e).message}`);
 			// the base surface near a place still being built on the server: the caller asks again then
 			if (e instanceof HorizonPendingError) horizonRetryS = Math.min(horizonRetryS ?? Infinity, e.retryAfterS);
-			return h;
+			// what stands in for them (getBaseLevelFromSet): those kept for the nearest place, else the nearest vantage
+			// point's, so the horizon that has those
+			if (!h.baseLeftOut) return h;
+			if (kept?.base === base) return { ...h, own: kept };
+			try {
+				areaHorizon = await fetchHorizon(TERRAIN_VERSION, { base: true });
+				schedule.loadRest = null;
+				return areaHorizon;
+			} catch (e) {
+				notes.push(`horizon with base levels: ${/** @type {Error} */ (e).message}`);
+				return h;
+			}
 		}
 	});
 

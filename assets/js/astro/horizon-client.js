@@ -31,7 +31,8 @@
 /**
  * @typedef {{ south: number, west: number, north: number, east: number }} BoundingBox
  * @typedef {{ radiusKm?: number, bbox?: BoundingBox | [number, number, number, number], area?: boolean, gridM?: number, eyeM?: number,
- *             heightM?: number, minKm?: number, moon?: boolean, outline?: boolean, version?: string, fetch?: typeof fetch,
+ *             heightM?: number, minKm?: number, moon?: boolean, outline?: boolean, base?: boolean,
+ *             days?: { from: string, to: string }, version?: string, fetch?: typeof fetch,
  *             signal?: AbortSignal }} HorizonOptions
  *   radiusKm: 0 (default) = the exact coordinates; > 0 = search a grid of spots and the peaks within that
  *             radius (one peak per 1 km square at most, as ChaiTables' Mosaic Search; the server caps the
@@ -52,10 +53,16 @@
  *             moonrise nearly all of the area can see). The sun's part of the answer is unchanged.
  *   outline:  with area, also return the area's outline (`area.polygons`, see AreaInfo) - from servers that
  *             have it; others leave it out.
+ *   base:     false: without the baseCandidates (nearly half of the download), for a caller that has the person's own
+ *             (fetchBase): the set then says baseLeftOut. A server without this sends them all the same.
+ *   days:     only the directions the Sun passes on these dates (ISO, inclusive), a tenth of the download or less, for
+ *             a place's first visit; the set's `window` repeats them (none: it is whole, from a server without this).
  *   version:  any string, sent as &v=; the server ignores it, but a new value is a new URL, so browsers
  *             re-fetch instead of using a cached copy (horizons are cached for up to 30 days). Change it
  *             when the server's terrain data changes (fetchTerrainVersion tells when it has, per place).
  */
+
+import { RIDGE_RUN } from './royzmanim-spa-corrections.js';
 
 const cache = new Map();
 
@@ -66,12 +73,63 @@ const cache = new Map();
  * @returns {Promise<import('./royzmanim-spa-corrections.js').HorizonSet>}
  */
 export async function fetchHorizon(baseUrl, lat, lon, options = {}) {
-	const url = `${baseUrl.replace(/\/+$/, '')}/v1/horizon?${horizonQuery(lat, lon, options)}`;
+	const q = horizonQuery(lat, lon, options);
+	q.set('packed', '1');
+	if (options.base === false) q.set('base', '0');
+	if (options.days) {
+		q.set('from', options.days.from);
+		q.set('to', options.days.to);
+		// cut where the calculator starts a new run of ridges, so the times are the whole horizon's to the last digit
+		q.set('block', String(RIDGE_RUN));
+	}
+	const url = `${baseUrl.replace(/\/+$/, '')}/v1/horizon?${q}`;
 	if (cache.has(url)) return cache.get(url);
-	const p = getJson(url, options, 'horizon');
+	const p = getJson(url, options, 'horizon').then(unpackHorizonSet);
 	cache.set(url, p);
 	p.catch(() => cache.delete(url));
 	return p;
+}
+
+/**
+ * A horizon as the server's packed=1 sends it (its horizon_pack.py says how), as the set it was made from: each column
+ * holds one field as whole numbers, each the difference from the one before in its profile. A set from a server
+ * without that form is returned as it is.
+ * @param {any} j @returns {any}
+ */
+export function unpackHorizonSet(j) {
+	if (j?.packed === undefined) return j;
+	if (j.packed !== 1) throw new Error(`a horizon in an unknown form (${j.packed})`);
+	const { packed: _form, columns, points: heads, ...set } = j;
+	const points = heads.map((/** @type {any} */ p) => ({ ...p }));
+	let profile = 0;
+	for (const event of ['sunrise', 'sunset']) {
+		/** @param {string} name @returns {number[]} */
+		const column = name => columns[`${event}.${name}`];
+		const az = column('azimuth'), km = column('distance'), m = column('height'), has = column('hasFloor'), floors = column('floor');
+		let i = 0, f = 0;
+		const pairs = ['alternates', 'baseCandidates'].filter(key => column(`${key}.count`))
+			.map(key => ({ key, count: column(`${key}.count`), km: column(`${key}.distance`), m: column(`${key}.height`), at: 0 }));
+		for (const p of points) {
+			const n = columns.count[profile++], entries = new Array(n);
+			let a = 0, d = 0, h = 0, fl = 0;
+			for (let k = 0; k < n; k++, i++) {
+				/** @type {any} */
+				const e = { azimuthDeg: (a += az[i]) / 100, distanceKm: (d += km[i]) / 1000, heightM: (h += m[i]) / 10 };
+				if (has[i]) e.floorM = (fl += floors[f++]) / 10;
+				for (const c of pairs) {
+					if (!c.count[i]) continue;                 // 0: no such field; else the number of pairs + 1
+					const list = new Array(c.count[i] - 1);
+					let x = 0, y = 0;
+					for (let g = 0; g < list.length; g++, c.at++) list[g] = [(x += c.km[c.at]) / 1000, (y += c.m[c.at]) / 10];
+					e[c.key] = list;
+				}
+				entries[k] = e;
+			}
+			p[event] = entries;
+		}
+	}
+	if (set.hasBase && !columns['sunrise.baseCandidates.count']) set.baseLeftOut = true;
+	return { ...set, points };
 }
 
 /**

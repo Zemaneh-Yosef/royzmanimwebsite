@@ -46,7 +46,8 @@ export async function findNetzPoints(horizon, lat, lon, dates, known) {
 	if (missing.length) {
 		// only what a sunrise is traced with: the set is copied to the worker
 		const set = /** @type {Horizon} */ ({ mode: horizon.mode, params: horizon.params, fullHorizons: horizon.fullHorizons,
-			points: horizon.points.map(({ lat, lon, height, ground, sunrise, wins }) => ({ lat, lon, height, ground, sunrise, wins })) });
+			window: horizon.window,
+			points: horizon.points.map(({ lat, lon, height, ground, sunrise, wins, lowest }) => ({ lat, lon, height, ground, sunrise, wins, lowest })) });
 		const here = async () => (await import("./netz-points.js")).netzPoints(set, lat, lon, missing);
 		found = typeof Worker === "undefined" ? await here() : await requestNetzPoints(set, lat, lon, missing).catch(here);
 	}
