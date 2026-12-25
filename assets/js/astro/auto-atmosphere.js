@@ -69,6 +69,7 @@ import { createServerPathAtmosphere } from './path-atmosphere.js';
  *           normalsSource?: 'open-meteo' | 'ncei', userAgent?: string, fetch?: typeof fetch,
  *           timeoutMs?: number, pathTimeoutMs?: number, wait?: boolean, interim?: boolean,
  *           onUpdate?: (atm: any, what: UpdateKind) => void,
+ *           serverAir?: Promise<import('./server-air.js').ServerAir | null> | null,
  *           openMeteo?: { forecastUrl?: string, archiveUrl?: string, marineUrl?: string, extraParams?: string,
  *                         models?: string, fallbackModel?: string | null, humidity?: boolean,
  *                         seaSurfaceTemperature?: boolean, shared?: import('./open-meteo-path.js').PathOptions['shared'] } }} [options]
@@ -87,6 +88,8 @@ import { createServerPathAtmosphere } from './path-atmosphere.js';
  *     already render from stored data while this loads (as refraction-data.js does).
  *   interim: also fetch the single-temperature forecast right away, to stand in while the path
  *     profiles load (default: true, or false with wait - then it is fetched only if the paths fail).
+ *   serverAir: the path profiles as our own server puts them together (server-air.js), used instead of downloading
+ *     what they are made of; null when it can't.
  *   openMeteo.models: 'auto' (default, by place), or a model name ('best_match' mixes models: not recommended); see open-meteo-path.js.
  *   openMeteo.humidity: also fetch dew points / relative humidity from Open-Meteo (forecasts and normals),
  *     for a calculator with setHumidity(true). Default false. The server's profiles and NOAA's carry none,
@@ -146,7 +149,7 @@ export async function createAutoAtmosphere(latitude, longitude, options = {}) {
 	const loadPath = async () => {
 		if (want !== 'path') return;
 		try {
-			state.path = await createOpenMeteoPathAtmosphere(latitude, longitude, { fetch: pathFetch, ...om });
+			state.path = (await options.serverAir)?.place ?? await createOpenMeteoPathAtmosphere(latitude, longitude, { fetch: pathFetch, ...om });
 			if (state.path.lastError) note('Open-Meteo path profiles (partly)', state.path.lastError);
 			state.pathDone = true;
 			update('forecast');

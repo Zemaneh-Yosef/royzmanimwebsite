@@ -77,6 +77,12 @@ const MARINE_URL = 'https://marine-api.open-meteo.com/v1/marine';
 const DEG = Math.PI / 180;
 const R_EARTH = 6371008.8;
 
+/**
+ * How the air is put together. Change it when that changes: forecasts stored before are then left alone, and so are the
+ * answers of a server still putting it together the old way (server-air.js). 2: blended between the model's cells
+ */
+export const AIR_VERSION = 2;
+
 export const DEFAULT_DISTANCES_KM = [0, 10, 25, 50, 100, 150, 200, 300, 400];
 // Pressure levels used. Above 700 mb (~3 km) the calculator uses the standard atmosphere; rays at the
 // horizon spend almost all of their bending below that.

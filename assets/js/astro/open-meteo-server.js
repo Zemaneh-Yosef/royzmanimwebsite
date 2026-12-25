@@ -62,6 +62,15 @@ export function openMeteoServerStatus() {
 	return entry.p;
 }
 
+/** The server's address ('': none). */
+export const openMeteoServerUrl = () => SERVER.url;
+
+/** The status, come with another answer of the server's (server-air.js). @param {ServerStatus} s */
+export function noteOpenMeteoServerStatus(s) {
+	const ok = Date.now() - s.refreshedAt < MAX_COPY_AGE_MS;
+	status = { at: Date.now(), p: Promise.resolve(ok ? s : null), bad: !ok };
+}
+
 /** Whether the server may answer: one is set and it isn't known to be in trouble. */
 export function openMeteoServerUp() {
 	return !!SERVER.url && !(status?.bad && Date.now() - status.at < STATUS_REUSE_MS);
@@ -85,7 +94,7 @@ function counterpart(hosted) {
 }
 
 /** @param {typeof fetch} doFetch @param {string} url @returns {Promise<any>} the answer; throws what makes it unusable */
-async function ask(doFetch, url) {
+export async function ask(doFetch, url) {
 	/** @type {ReturnType<typeof setTimeout> | undefined} */ let timer;
 	try {
 		return await Promise.race([
@@ -103,7 +112,7 @@ async function ask(doFetch, url) {
 }
 
 /** A place outside what the server's copy covers is answered with nothing but nulls. @param {any} j */
-const hasHoles = j => (Array.isArray(j) ? j : [j]).some(one => one?.hourly?.temperature_2m?.every?.((/** @type {unknown} */ v) => v == null));
+export const hasHoles = j => (Array.isArray(j) ? j : [j]).some(one => one?.hourly?.temperature_2m?.every?.((/** @type {unknown} */ v) => v == null));
 
 /**
  * Heights from our terrain, the points it doesn't have filled in from `rest`.

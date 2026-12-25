@@ -47,7 +47,8 @@ import { fetchOpenMeteoNormals, openMeteoBlockedUntil, clearOpenMeteoBlock } fro
 import { fetchNearestNormals } from "./nws-atmosphere.js";
 import { forecastDomains, hazeDomains, runState } from "./model-runs.js";
 import { fetchHorizonForArea, fetchBase, fetchTerrainVersion, sameTerrain, terrainOf, areaContains, HorizonPendingError } from "./horizon-client.js";
-import { forecastDays } from "./open-meteo-path.js";
+import { AIR_VERSION, forecastDays } from "./open-meteo-path.js";
+import { requestServerAir } from "./server-air.js";
 import { findNetzPoints, fetchNetzAir, withNetzAir, horizonStamp } from "./netz-air.js";
 import { horizonProblem, report } from "./atmosphere-guard.js";
 import { envelopeCellId, isClimateEnvelope, setClimateEnvelope } from "./climate-envelope.js";
@@ -218,8 +219,8 @@ export function providerWithStoredPath({ stored, fresh, freshPath = null, server
 
 /** @param {number} lat @param {number} lon */
 const placeId = (lat, lon) => `${lat.toFixed(5)},${lon.toFixed(5)}`;
-/** How forecasts' keys end. Change it when their air is put together otherwise. 2: blended between the model's cells */
-const FORECAST_KIND = ":forecast2";
+/** How forecasts' keys end. */
+const FORECAST_KIND = `:forecast${AIR_VERSION}`;
 /** @param {string} id */
 const horizonKey = (id) => `refraction:v${CACHE_VERSION}:${id}:horizon:${TERRAIN_VERSION}`;
 /** @param {string} id */
@@ -1054,9 +1055,10 @@ export async function loadRefraction(lat, lon, options = {}) {
  * @param {{ force?: boolean, humidity?: boolean, seaSurface?: boolean }} options
  * @param {import("./open-meteo-path.js").PathOptions['shared']} shared the cells the place's own forecast asks for
  * @param {string[]} notes
+ * @param {Promise<import("./server-air.js").ServerAir | null> | null} serverAir our server's, which may have it ready
  * @returns {Promise<NetzAir[]>}
  */
-async function loadNetzAir(horizon, place, stored, options, shared, notes) {
+async function loadNetzAir(horizon, place, stored, options, shared, notes, serverAir) {
 	if (!horizon?.points?.length) return stored ? [stored] : [];
 	const known = stored?.horizon === horizonStamp(horizon) ? stored : null;
 	try {
@@ -1065,6 +1067,12 @@ async function loadNetzAir(horizon, place, stored, options, shared, notes) {
 			&& (!options.humidity || snapshotHasHumidity(known.table)) && (!options.seaSurface || !snapshotLacksSeaTemperature(known.table))
 			&& (await runState(forecastDomains(place.lat, place.lon), known.fetchedAt, FORECAST_TTL_MS)).current)
 			return [known];
+		// from the same points: the server's horizon of this area is the one here
+		const sent = (await serverAir)?.netz;
+		if (sent?.horizon === horizonStamp(horizon) && sent.through >= last.toString()) {
+			writeForPlace(place, "netz", sent, undefined);
+			return [sent];
+		}
 		// Open-Meteo said to wait: no use finding the points
 		if (openMeteoBlockedUntil()) return known ? [known] : [];
 		/** @type {string[]} */
@@ -1224,7 +1232,10 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 
 	/** weather cells asked for: by the place's own forecast and netz's, whichever asks first */
 	const shared = new Map();
-	if (!options.typical) schedule.netz = horizonP.then(h => loadNetzAir(h, p.horizon, cached?.netz ?? null, options, shared, notes));
+	/** both, put together by our own server: one request, no need to wait for the horizon */
+	const serverAir = options.typical || freshForecast ? null
+		: requestServerAir(p.forecast.lat, p.forecast.lon, { humidity: options.humidity, seaSurface: options.seaSurface, through: lastForecastDay(p.forecast.lon).toString() });
+	if (!options.typical) schedule.netz = horizonP.then(h => loadNetzAir(h, p.horizon, cached?.netz ?? null, options, shared, notes, serverAir));
 
 	// ── Typical air only (a print that runs past the forecast): the server's climatology, then the normals ──
 	if (options.typical) {
@@ -1303,7 +1314,7 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 	// wait: this page already shows the stored forecast / normals while this runs (resetCalendar), and
 	// what follows needs the complete result (snapshot, normals, gotForecast)
 	// for the place whose forecast serves this location (the same place again), normals for the normals' place
-	const atm = await createAutoAtmosphere(p.forecast.lat, p.forecast.lon, { serverUrl, normals: usableNormals, wait: true,
+	const atm = await createAutoAtmosphere(p.forecast.lat, p.forecast.lon, { serverUrl, normals: usableNormals, wait: true, serverAir,
 		normalsAt: [p.normals.lat, p.normals.lon],
 		openMeteo: { humidity: !!options.humidity, seaSurfaceTemperature: !!options.seaSurface, shared } })
 		.catch((/** @type {Error} */ e) => { notes.push(`atmosphere: ${e.message}`); return null; });
