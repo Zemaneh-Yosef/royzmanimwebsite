@@ -92,7 +92,7 @@ const CACHE_VERSION = 3;
  * sent with horizon requests (so browsers don't serve a 30-day-old cached copy) and is part of the stored
  * horizon's key. Forecasts are unaffected.
  */
-export const TERRAIN_VERSION = "bare-earth-2"; // 2: + Jerusalem 10 m DTM
+export const TERRAIN_VERSION = "bare-earth-3"; // 3: observers restricted to the official polygon
 /** How often a stored horizon is checked against the server's terrain for its place. */
 const TERRAIN_CHECK_MS = 24 * 60 * 60 * 1000;
 const INDEX_KEY = `refraction:v${CACHE_VERSION}:index`;
@@ -1085,7 +1085,8 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 		const base = terrainOf(areaHorizon).base;
 		const owns = Object.fromEntries(Object.entries(storedOwns).filter(([, o]) => o?.base === base));
 		if (own) owns[ownKey(lat, lon)] = own;
-		writeForPlace(p.horizon, "horizon", { horizon: areaHorizon, terrainCheckedAt, owns }, horizonCell(areaHorizon));
+		const place = areaHorizon === cached?.horizon ? p.horizon : spot(lat, lon);
+		writeForPlace(place, "horizon", { horizon: areaHorizon, terrainCheckedAt, owns }, horizonCell(areaHorizon));
 	};
 
 	// The stored horizon, checked about once a day against the server's terrain for this place and
@@ -1095,7 +1096,7 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 	/** @type {number | null} */
 	let horizonRetryS = null;
 	/** @param {string} version @returns {Promise<Horizon>} */
-	const fetchHorizon = (version) => fetchHorizonForArea(serverUrl, p.horizon.lat, p.horizon.lon,
+	const fetchHorizon = (version) => fetchHorizonForArea(serverUrl, lat, lon,
 		{ signal: options.signal, version, moon: options.moon, outline: true })
 		.then(h => {
 			// a horizon that can't be this place's terrain (atmosphere-guard.js): the stored one, else none
@@ -1108,7 +1109,7 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 		? fetchHorizon(TERRAIN_VERSION)
 		: !options.force && terrainCheckedAt !== null && Date.now() - terrainCheckedAt < TERRAIN_CHECK_MS
 			? Promise.resolve(stored)
-			: /** @type {Promise<Horizon>} */ (fetchTerrainVersion(serverUrl, p.horizon.lat, p.horizon.lon, { area: true, signal: options.signal, moon: options.moon })
+			: /** @type {Promise<Horizon>} */ (fetchTerrainVersion(serverUrl, lat, lon, { area: true, signal: options.signal, moon: options.moon })
 				.then(/** @returns {Horizon | Promise<Horizon>} */ now => {
 					if (sameTerrain(now, terrainOf(stored))) {
 						terrainCheckedAt = Date.now();
@@ -1116,7 +1117,7 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 					}
 					notes.push("terrain changed here: horizon downloaded again");
 					// a new URL, so the browser's cached copy of the old one isn't used
-					return fetchHorizon(`${TERRAIN_VERSION}.${now.layers ?? "-"}.${now.fine ?? "-"}.${now.algo ?? 1}.${now.base ?? "-"}`);
+					return fetchHorizon(`${TERRAIN_VERSION}.${now.layers ?? "-"}.${now.fine ?? "-"}.${now.algo ?? 1}.${now.base ?? "-"}.${now.boundary ?? "-"}`);
 				})))
 		// a stored (or sun-only) horizon beats none when a new one can't be had; checked again next time
 		.catch((/** @type {Error} */ e) => {

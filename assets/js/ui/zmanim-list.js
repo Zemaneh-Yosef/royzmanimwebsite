@@ -12,6 +12,7 @@
  * beside it from the same calculator (Hazon Yosef's Shabbat and holiday cards, /handasi-hazeman's notices).
  */
 
+import { terrainOf } from "../astro/horizon-client.js";
 import * as KosherZmanim from "../../libraries/kosherZmanim/kosher-zmanim.js";
 import { ZemanFunctions, methodNamesOf, seedVisiblePlaceholders, hasCachedVisibleSunrise } from "../core/ROYZmanim.js";
 import WebsiteLimudCalendar from "../core/WebsiteLimudCalendar.js";
@@ -316,6 +317,7 @@ export default class ZmanimList {
 		const shownHaze = this.zmanCalc.config.haze ?? null;
 		const changed = data.forecastFetchedAt !== this._shownForecastAt
 			|| !!data.horizon !== !!this.zmanCalc.config.horizon
+			|| terrainOf(data.horizon).boundary !== terrainOf(this.zmanCalc.config.horizon).boundary
 			|| !!data.haze !== !!shownHaze
 			|| (data.haze?.forecastFetchedAt ?? null) !== (shownHaze?.forecastFetchedAt ?? null);
 		if (changed)
