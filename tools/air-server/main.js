@@ -9,15 +9,15 @@
  *
  *     deno run --v8-flags=--max-old-space-size=500 --allow-net=127.0.0.1 --allow-read --allow-env tools/air-server/main.js
  *
- * It asks only this machine: Open-Meteo's API on the copy (forecasts, ground heights, sea temperatures) and the terrain
- * server (the area's horizon: where netz is seen from). What it can't answer in full it
+ * It asks only this machine: Open-Meteo's API on the copy (forecasts, sea temperatures, heights our terrain lacks) and the
+ * terrain server (ground heights, and the area's horizon: where netz is seen from). What it can't answer in full it
  * refuses (503, or 404 for a place the copy doesn't cover), and the website does without it.
  */
 
 import { createOpenMeteoPathAtmosphere, AIR_VERSION } from "../../assets/js/astro/open-meteo-path.js";
 import { fetchNetzAir } from "../../assets/js/astro/netz-air.js";
 import { forecastDomains } from "../../assets/js/astro/model-runs.js";
-import { hasHoles } from "../../assets/js/astro/open-meteo-server.js";
+import { hasHoles, OUR_HEIGHTS_URL } from "../../assets/js/astro/open-meteo-server.js";
 import { areaContains } from "../../assets/js/astro/horizon-client.js";
 import { lastForecastDay, yesterdayAt } from "../../assets/js/astro/refraction-data.js";
 import { snapshotProvider } from "../../assets/js/core/refraction-snapshot.js";
@@ -88,9 +88,10 @@ function cellsOf(state) {
 	};
 }
 
-/** The website's requests to Open-Meteo, answered here. */
+/** The website's requests to Open-Meteo and for our ground heights, answered here. */
 async function local(url) {
 	const u = new URL(url);
+	if (u.origin + u.pathname === OUR_HEIGHTS_URL) return fetch(`${TERRAIN}/v1/elevation${u.search}`, { signal: AbortSignal.timeout(30000) });
 	const root = { "api.open-meteo.com": FORECASTS, "marine-api.open-meteo.com": SEA }[u.hostname];
 	if (!root) throw new Error(`not asked from here: ${u.hostname}`);
 	const r = await fetch(root + u.pathname + u.search, { signal: AbortSignal.timeout(30000) });

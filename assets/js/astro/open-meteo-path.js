@@ -40,6 +40,20 @@
  * Sunset air has its lowest 200 m corrected with the coefficients for the model it came from (sunset-air.js;
  * sunsetAirModel says which).
  *
+ * Land and water. That correction mends the model's error over its own land, so what counts is what the model took each cell
+ * for: Open-Meteo gives a cell the model has as less than half land (sea, or a lake) the height 0. A point's share of water
+ * is the weight of such cells among those it is blended from, for each model by its own cells. The point's own height
+ * decided it before (exactly 0: sea), all or nothing: one point on the tidal Delaware moved Five Towns' sunset by 1.8 s.
+ * Heights come in whole metres, so land at 0 m passes for water too: 9 clearly dry cells of 700 at 0 on seven low coasts
+ * (December 2026, against ESA WorldCover). The observer's own column counts as land.
+ *
+ * Lakes. Open-Meteo gives them the same height 0, whatever theirs is (Lake Michigan 176 m, the Dead Sea -430), with a
+ * surface pressure worked out for 0, while the levels above are at their real heights: the air over the water would stand
+ * that far too low or too high. So a water cell goes to the height of the ground there: 0 at its middle, or anywhere in it
+ * (LAKE_SAMPLES), is the sea, and it stays; else the lowest of them is the lake's surface, as a middle can lie on the shore.
+ * Its pressure is the one its own levels have there. In December 2026 this moved Milwaukee's visible sunrise by up to 20 s
+ * in a week, and Ein Gedi's elevated one by 7; not yet checked against observed times.
+ *
  * This is the same information the refraction-server builds from GFS, from better models, and needs
  * nothing of yours. It covers the forecast range only; for later dates chain a climatology after it.
  *
@@ -79,9 +93,10 @@ const R_EARTH = 6371008.8;
 
 /**
  * How the air is put together. Change it when that changes: forecasts stored before are then left alone, and so are the
- * answers of a server still putting it together the old way (server-air.js). 2: blended between the model's cells
+ * answers of a server still putting it together the old way (server-air.js). 2: blended between the model's cells;
+ * 3: sunset corrected by the share of land among them, ground heights from our own terrain, lakes at their own height
  */
-export const AIR_VERSION = 2;
+export const AIR_VERSION = 3;
 
 export const DEFAULT_DISTANCES_KM = [0, 10, 25, 50, 100, 150, 200, 300, 400];
 // Pressure levels used. Above 700 mb (~3 km) the calculator uses the standard atmosphere; rays at the
@@ -238,9 +253,10 @@ export function sunsetAirModel(name, event, lat, lon, t, fetchedAt) {
 /**
  * @typedef {import('./royzmanim-spa-corrections.js').PathProfile} PathProfile
  * @typedef {{ times: number[], cols: Record<string, (number | null)[]>, elevation: number, levels: number[],
- *             cell: [number, number] | null }} Series
+ *             cell: [number, number] | null, waterShare?: number }} Series
  *   levels: the pressure levels this series actually has (any value at all)
  *   cell: the centre of the grid cell the model answered from (Open-Meteo's latitude / longitude), not the point asked
+ *   waterShare: of a path's point, how much of it the model has as water, 0 to 1 (isWater)
  */
 
 /**
@@ -462,18 +478,45 @@ async function pathAtmosphere(observers, events, options) {
 			}
 		});
 
-		// the ground's height at each point: which are open water, and an observer's own where it isn't given
-		/** @type {(number | undefined)[]} */
-		let ground = [];
-		try {
-			const unknown = [...new Map(pts.map(p => [coord(p), p])).entries()].filter(([k]) => !groundHeights.has(k)).map(([, p]) => p);
+		/** The ground's height at each place, undefined where it isn't known. @param {number[][]} places @returns {Promise<(number | undefined)[]>} */
+		const heightsAt = async (places) => {
+			const unknown = [...new Map(places.map(p => [coord(p), p])).entries()].filter(([k]) => !groundHeights.has(k)).map(([, p]) => p);
 			await Promise.all(parts(unknown).map(async list => {
 				const j = await getOpenMeteoJson(doFetch, `${options.elevationUrl ?? ELEVATION_URL}?latitude=${list.map(p => p[0].toFixed(4)).join(',')}`
 					+ `&longitude=${list.map(p => p[1].toFixed(4)).join(',')}` + (options.extraParams ?? ''), json);
 				if (j?.elevation?.length !== list.length) throw new Error('Open-Meteo returned no ground heights');
 				list.forEach((p, i) => { if (Number.isFinite(j.elevation[i])) groundHeights.set(coord(p), j.elevation[i]); });
 			}));
-			ground = pts.map(p => groundHeights.get(coord(p)));
+			return places.map(p => groundHeights.get(coord(p)));
+		};
+		/**
+		 * The water cells that are lakes, at their own height (see the header). Those whose height can't be had stay at 0.
+		 * @param {Map<string, Series>} got the cells' series @param {number} step the cells' size, degrees @returns {Promise<Map<string, Series>>} the lakes'
+		 */
+		const lakesOf = async (got, step) => {
+			/** @type {Map<string, Series>} */
+			const lakes = new Map();
+			const water = [...got].filter(([, s]) => isWater(s) && s.cell);
+			try {
+				const middles = await heightsAt(water.map(([, s]) => /** @type {[number, number]} */ (s.cell)));
+				const inland = water.filter((_, i) => middles[i]);
+				const around = inland.map(([, s]) => LAKE_SAMPLES.map(([y, x]) => [/** @type {[number, number]} */ (s.cell)[0] + y * step, /** @type {[number, number]} */ (s.cell)[1] + x * step]));
+				const heights = await heightsAt(around.flat());
+				inland.forEach(([k, s], i) => {
+					const here = heights.slice(i * LAKE_SAMPLES.length, (i + 1) * LAKE_SAMPLES.length).filter(h => h !== undefined);
+					if (here.length && !here.includes(0)) lakes.set(k, atHeight(s, Math.min(.../** @type {number[]} */ (here))));
+				});
+			} catch (e) {
+				problem = /** @type {Error} */ (e);
+			}
+			return lakes;
+		};
+
+		// the ground's height at each point: which are open water, and an observer's own where it isn't given
+		/** @type {(number | undefined)[]} */
+		let ground = [];
+		try {
+			ground = await heightsAt(pts);
 		} catch (e) {
 			problem = /** @type {Error} */ (e);                // the cells' own heights stand in (below)
 		}
@@ -528,7 +571,14 @@ async function pathAtmosphere(observers, events, options) {
 			}
 			/** @type {Map<string, Series>} */
 			const got = new Map(await Promise.all([...cells.keys()].map(async k => /** @type {[string, Series]} */ ([k, await /** @type {Promise<Series>} */ (mine.get(k))]))));
-			return mixes.map(mix => blend(mix.map(({ k, w }) => ({ s: /** @type {Series} */ (got.get(k)), w }))));
+			const lakes = await lakesOf(new Map([...got].filter(([k]) => cells.get(k)?.[2] === 'nan')), step);
+			return mixes.map((mix, i) => {
+				const from = mix.map(({ k, w }) => ({ s: /** @type {Series} */ (got.get(k)), w }));
+				// the observer stands on land (and was asked for at the ground's height, which says nothing of the cell)
+				const waterShare = distOf[i] === 0 ? 0 : from.every(({ s }) => isWater(s)) ? 1
+					: from.reduce((sum, { s, w }) => sum + (isWater(s) ? w : 0), 0);
+				return { ...blend(mix.map(({ k, w }, n) => ({ s: lakes.get(k) ?? from[n].s, w }))), waterShare };
+			});
 		};
 		/** @param {number[]} idx points @returns {Promise<Map<number, Series>>} sea-surface temperature by point index */
 		const fetchMarine = async (idx) => {
@@ -686,7 +736,7 @@ async function pathAtmosphere(observers, events, options) {
 				const path = fan.idx.map((i, n) => profileFrom(series[i], i, t, dists[n]));
 				if (path.every(Boolean)) {
 					const air = (options.sunsetAirCorrection ?? true) ? sunsetAirModel(name, event, lat, lon, t, fetchedAt) : null;
-					const final = air ? correctSunsetPath(/** @type {PathProfile[]} */ (path), air) : /** @type {PathProfile[]} */ (path);
+					const final = air ? correctSunsetPath(/** @type {PathProfile[]} */ (path), air, fan.idx.map(i => series[i].waterShare ?? 0)) : /** @type {PathProfile[]} */ (path);
 					if (pathProblem(final)) continue;                // as the calculator would refuse it: the next model's
 					res = {
 						path: final,
@@ -744,6 +794,38 @@ function nearestTo(azimuths, az) {
 	let best = 0;
 	for (let i = 1; i < azimuths.length; i++) if (Math.abs(azimuths[i] - az) < Math.abs(azimuths[best] - az)) best = i;
 	return best;
+}
+
+/** Whether the model has a cell (asked for at its own height) as water: see the header. @param {Series} s */
+const isWater = (s) => s.elevation === 0;
+
+/** Where a water cell's ground is looked at, in cells from its middle: the middle, and the middles of the eight ninths around it */
+const LAKE_SAMPLES = [-1 / 3, 0, 1 / 3].flatMap(y => [-1 / 3, 0, 1 / 3].map(x => [y, x]));
+/** Standard gravity (m/s2), and the gas constant of dry air (J/kg/K) */
+const G0 = 9.80665, R_DRY = 287.05;
+
+/**
+ * A cell given at sea level, its lowest air moved to `height`: the temperature kept, the pressure that of its own column there
+ * (its logarithm straight between the levels; below the sea, by the weight of air as warm as the lowest).
+ * @param {Series} s @param {number} height m @returns {Series}
+ */
+function atHeight(s, height) {
+	const { surface_pressure: ps = [], temperature_2m: t2 = [] } = s.cols;
+	const pressure = ps.map((p0, hour) => {
+		const t = t2[hour];
+		if (p0 == null || t == null) return null;
+		if (height < 0) return p0 * Math.exp(-G0 * height / (R_DRY * (t + 273.15)));
+		let below = { h: 0, p: p0 }, before = below;
+		for (const p of [...s.levels].sort((a, b) => b - a)) {
+			const h = s.cols[`geopotential_height_${p}hPa`]?.[hour];
+			if (h == null || p >= below.p || h <= below.h) continue;
+			before = below; below = { h, p };
+			if (h >= height) break;
+		}
+		if (below === before) return null;                       // no level to go by
+		return before.p * (below.p / before.p) ** ((height - before.h) / (below.h - before.h));
+	});
+	return { ...s, elevation: height, cols: { ...s.cols, surface_pressure: pressure } };
 }
 
 /**

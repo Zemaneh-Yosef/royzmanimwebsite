@@ -20,7 +20,8 @@
  * boundary-layer height and surface heat flux were tried as further predictors and added nothing.
  *
  * Which air: each model has its own errors, so each has its own coefficients (air from a model with
- * none is left as it is). Columns over water are never changed (the fit is for land).
+ * none is left as it is). Water is never corrected (the fit is for land): a column blended from the model's land and water
+ * cells is corrected by its share of land (correctSunsetColumn's waterShare).
  * Out of sample, rms error of the rise at 25 / 50 / 100 / 200 m, raw -> corrected, and the raw rise's bias:
  *   gfs     NOAA GFS 0.25 deg, the 00 UTC run's 11 and 23 h forecasts (NOAA's archive), 2022-2025:
  *           19,409 sunset soundings, 166 stations worldwide.
@@ -68,28 +69,44 @@ function interp(zs, ts, z) {
 
 /**
  * One column corrected (a new profile; the input is not changed). Returned unchanged when the model has no
- * coefficients, the column is over water, or its levels do not reach 200 m above the ground.
+ * coefficients, the column is all over water, or its levels do not reach 200 m above the ground. Partly over water, its
+ * temperatures lie between its own and the corrected ones by the share of water, at the heights of both, and the
+ * pressures follow from them.
  * The lowest level must be the 2 m air (as both the refraction server and the Open-Meteo provider give it).
  * @param {PathProfile} prof @param {string} model a key of SUNSET_AIR_COEFFICIENTS
+ * @param {number} [waterShare] 0 (all land) to 1; by default the column's `water` mark, all or nothing
  * @returns {PathProfile}
  */
-export function correctSunsetColumn(prof, model) {
+export function correctSunsetColumn(prof, model, waterShare = prof.water ? 1 : 0) {
 	const coef = SUNSET_AIR_COEFFICIENTS[/** @type {keyof typeof SUNSET_AIR_COEFFICIENTS} */ (model)];
-	if (!coef || prof.water) return prof;
+	if (!coef || waterShare >= 1) return prof;
 	const levels = [...(prof.levels ?? [])].sort((a, b) => a.h - b.h);
 	if (levels.length < 2) return prof;
 	const l0 = levels[0], ground = l0.h - 2;
 	const zs = levels.map(l => l.h - ground), ts = levels.map(l => l.t);
 	const top = SUNSET_AIR_HEIGHTS_M[SUNSET_AIR_HEIGHTS_M.length - 1];
 	if (zs[zs.length - 1] < top + 2) return prof;
-	const out = [l0];
+	// the corrected air: heights above the ground, and temperatures
+	const landZ = [2], landT = [l0.t];
 	SUNSET_AIR_HEIGHTS_M.forEach((h, k) => {
 		const rise = interp(zs, ts, h + 2) - l0.t;
-		const t = l0.t + coef[k][0] + coef[k][1] * rise;
-		const z = ground + 2 + h, prev = out[out.length - 1];
+		landZ.push(2 + h);
+		landT.push(l0.t + coef[k][0] + coef[k][1] * rise);
+	});
+	const heights = landZ.slice(1);
+	if (waterShare > 0) {
+		// the model's own levels in between bend its share of the column
+		for (const z of zs) if (z > 2 && z < top + 2 && !heights.includes(z)) heights.push(z);
+		heights.sort((a, b) => a - b);
+	}
+	const out = [l0];
+	for (const above of heights) {
+		const land = interp(landZ, landT, above);
+		const t = waterShare > 0 ? land + waterShare * (interp(zs, ts, above) - land) : landT[landZ.indexOf(above)];
+		const z = ground + above, prev = out[out.length - 1];
 		const p = prev.p * Math.exp(-G0 * (z - prev.h) / (R_DRY * ((t + prev.t) / 2 + 273.15)));
 		out.push({ h: z, t, p });
-	});
+	}
 	// the model's levels above: not one within NEAR_LEVEL_GAP_M of the 200 m level just set, whose pressure is worked out
 	// from the 2 m air and could otherwise come out lower than that of a level a few metres above it (seen: 899.98 hPa at
 	// 1006 m under 900 hPa at 1008 m, and the calculator refused the sunset)
@@ -99,9 +116,9 @@ export function correctSunsetColumn(prof, model) {
 
 /**
  * A sunset path corrected column by column (see correctSunsetColumn).
- * @param {PathProfile[]} path @param {string} model
+ * @param {PathProfile[]} path @param {string} model @param {number[]} [waterShares] each column's
  * @returns {PathProfile[]}
  */
-export function correctSunsetPath(path, model) {
-	return path.map(p => correctSunsetColumn(p, model));
+export function correctSunsetPath(path, model, waterShares) {
+	return path.map((p, i) => correctSunsetColumn(p, model, waterShares?.[i]));
 }

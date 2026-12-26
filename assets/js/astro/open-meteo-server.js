@@ -4,7 +4,8 @@
  * the hosted service, whose limits are per connection: a public Wi-Fi's visitors share one allowance. The hosted
  * service stays the backup: a request ours can't answer goes there, as every request did before.
  *
- *   ours first     what it keeps on disk: the path forecasts (a named model: SYNCED_MODELS) and ground heights
+ *   ours first     what it keeps on disk: the path forecasts (a named model: SYNCED_MODELS) and ground heights (these from our
+ *                  terrain server before that: OUR_HEIGHTS_URL)
  *   hosted first   the rest (years of past weather, haze, single-temperature forecasts): ours reads those from
  *                  Open-Meteo's public storage as they are asked for, in seconds to half a minute, so it is asked
  *                  only when the hosted service can't answer (its limit reached, or down)
@@ -18,8 +19,10 @@
  * It answers royzmanim.com and the apps only: on any other address (a local copy of the site) the hosted service is asked.
  */
 
-/** The server's address, and its terrain's ground heights (/v1/elevation; '' = Open-Meteo's own heights). */
-const SERVER = { url: 'https://hanetz.royzmanim.com/open-meteo', heights: '' };
+/** Our terrain server's ground heights: the terrain the horizons are made from, bare earth where Open-Meteo's are a 90 m surface model. */
+export const OUR_HEIGHTS_URL = 'https://hanetz.royzmanim.com/selfhost/v1/elevation';
+/** The server's address, and the ground heights' ('' = Open-Meteo's own). */
+const SERVER = { url: 'https://hanetz.royzmanim.com/open-meteo', heights: OUR_HEIGHTS_URL };
 
 /** Use another server ('' = the hosted service only). @param {string} url @param {string} [heights] */
 export function setOpenMeteoServer(url, heights = '') {

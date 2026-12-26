@@ -14,7 +14,7 @@ let now = Date.UTC(2026, 11, 24, 12), runs = () => json({ refreshedAt: now - 300
 /** @type {(u: URL) => Response} */ let land = () => json({ error: 'not found' }, 404);
 Date.now = () => now;
 globalThis.fetch = /** @type {any} */ (async (/** @type {string} */ url) => {
-	const u = new URL(url), who = url.startsWith(LAND) ? 'land' : u.hostname === 'own.test' ? 'own' : 'hosted';
+	const u = new URL(url), who = url.startsWith(LAND) || url.startsWith('https://hanetz.royzmanim.com/selfhost/v1/elevation?') ? 'land' : u.hostname === 'own.test' ? 'own' : 'hosted';
 	if (u.pathname.endsWith('/runs.json')) { asked.push('status'); return runs(); }
 	asked.push(who);
 	return who === 'land' ? land(u) : who === 'own' ? own(u) : hosted(u);
@@ -36,6 +36,12 @@ const fresh = () => {
 	own = () => json(series('own'));
 	hosted = () => json(series('hosted'));
 };
+
+own = hosted = () => json({ elevation: [1, 2, 3] });
+land = () => json({ elevation: [11, 0, 33] });
+check((await get(HEIGHTS)).elevation.join() === '11,0,33' && asked.join() === 'status,land', "as the site starts: heights from our terrain server");
+land = () => { throw new TypeError('Failed to fetch'); };
+check((await get(HEIGHTS)).elevation.join() === '1,2,3', 'our terrain server out of reach: heights all the same');
 
 fresh();
 sv.setOpenMeteoServer('');
