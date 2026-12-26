@@ -31,7 +31,7 @@
 /**
  * @typedef {{ south: number, west: number, north: number, east: number }} BoundingBox
  * @typedef {{ radiusKm?: number, bbox?: BoundingBox | [number, number, number, number], area?: boolean, gridM?: number, eyeM?: number,
- *             heightM?: number, minKm?: number, moon?: boolean, outline?: boolean, base?: boolean,
+ *             heightM?: number, minKm?: number, moon?: boolean, outline?: boolean, base?: boolean, needed?: boolean,
  *             days?: { from: string, to: string }, version?: string, fetch?: typeof fetch,
  *             signal?: AbortSignal }} HorizonOptions
  *   radiusKm: 0 (default) = the exact coordinates; > 0 = search a grid of spots and the peaks within that
@@ -55,6 +55,8 @@
  *             have it; others leave it out.
  *   base:     false: without the baseCandidates (nearly half of the download), for a caller that has the person's own
  *             (fetchBase): the set then says baseLeftOut. A server without this sends them all the same.
+ *   needed:   with base: false, a spot's profile only for the event it is kept for (event-spots.js), the other empty.
+ *             A server without this, or with an older shortlist, sends both.
  *   days:     only the directions the Sun passes on these dates (ISO, inclusive), a tenth of the download or less, for
  *             a place's first visit; the set's `window` repeats them (none: it is whole, from a server without this).
  *   version:  any string, sent as &v=; the server ignores it, but a new value is a new URL, so browsers
@@ -74,6 +76,7 @@ export async function fetchHorizon(baseUrl, lat, lon, options = {}) {
 	const q = horizonQuery(lat, lon, options);
 	q.set('packed', '1');
 	if (options.base === false) q.set('base', '0');
+	if (options.needed) q.set('needed', '1');
 	if (options.days) {
 		q.set('from', options.days.from);
 		q.set('to', options.days.to);

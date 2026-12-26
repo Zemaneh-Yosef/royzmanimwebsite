@@ -1180,7 +1180,7 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 	let horizonRetryS = null;
 	/** @param {string} version @param {{ base?: boolean, days?: { from: string, to: string } }} [part] @returns {Promise<Horizon>} */
 	const fetchHorizon = (version, part = {}) => fetchHorizonForArea(serverUrl, p.horizon.lat, p.horizon.lon,
-		{ signal: options.signal, version, moon: options.moon, outline: true, base: wantBase, ...part })
+		{ signal: options.signal, version, moon: options.moon, outline: true, base: wantBase, needed: true, ...part })
 		.then(h => {
 			// a horizon that can't be this place's terrain (atmosphere-guard.js): the stored one, else none
 			if (!guardHorizon(h, lat, lon, "server horizon")) throw new Error("refused (not this place's terrain)");

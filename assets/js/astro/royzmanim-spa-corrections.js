@@ -165,6 +165,7 @@ import { nutation } from './nutation.js';
 import { EARTH_L, EARTH_B, EARTH_R } from './vsop87-earth.js';
 import { deltaT, ut1MinusUtc } from './delta-t.js';
 import { specProblem, groundTemperature, anomalyProblem, report } from './atmosphere-guard.js';
+import { eventSpots } from './event-spots.js';
 
 /** Seconds by which the inversion correction advances the sunrise (Keller & Hall 2022). */
 const INVERSION_SECONDS = 15;
@@ -2004,7 +2005,9 @@ class RefractionLadder {
  * lowest: where a profile holds only some directions (window), the lowest floor (null: an entry without one) and land of
  * the whole of it: the surface its rays may come down to is then the whole horizon's, and so are the times.
  * @typedef {{ mode: 'point' | 'vantage', points: HorizonSetPoint[], params?: any, own?: OwnBase | null, fullHorizons?: boolean,
- *             id?: string, hasBase?: boolean, baseLeftOut?: boolean, window?: { from: string, to: string } }} HorizonSet
+ *             id?: string, hasBase?: boolean, baseLeftOut?: boolean, window?: { from: string, to: string },
+ *             needed?: boolean, terrain?: any }} HorizonSet
+ * needed: a point has a profile only for the event it is kept for (event-spots.js), an empty one for the other.
  * id: names the whole horizon's contents, a part's too; hasBase: whether the server's horizon carries base candidates, and
  * baseLeftOut: they were not asked for. window: the profiles hold only the directions the Sun passes on these dates
  * (inclusive, ISO); on another the set gives no visible time.
@@ -2540,10 +2543,9 @@ export default class ROYSPACalculator extends SPACalculator {
 		// Horizons come at 0.1 deg steps; one from an older server (no fullHorizons) only around the directions
 		// its point wins (+/- 3 deg): never interpolate across what it left out
 		const opts = { ...options, maxGapDeg: options.maxGapDeg ?? 0.5 };
-		let pts = set.points.filter(p => p[event]?.length);
-		// With fullHorizons every point is traced: its whole horizon is there, and the directions where the
-		// server found it lowest (by one standard refraction) need not be where, from its own height, it sees
-		// the Sun first. An older server's cut horizons are traced only near the directions they win.
+		let pts = eventSpots(set, event);
+		// With fullHorizons every one of the event's points is traced: its whole horizon is there, and the directions
+		// where the server found it lowest need not be where, from its own height, it sees the Sun first. An older server's cut horizons are traced only near the directions they win.
 		if (set.mode === 'vantage' && pts.length > 1 && !set.fullHorizons) {
 			// only points that win near today's rise / set direction need tracing. The direction comes from the
 			// default horizon model rather than the day's air: the windows have 3 degrees to spare and the two

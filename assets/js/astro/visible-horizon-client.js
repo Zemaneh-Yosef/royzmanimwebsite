@@ -20,6 +20,7 @@
  */
 
 import { spawnWorker } from "../misc/worker.js";
+import { eventSpots } from "./event-spots.js";
 
 /** @typedef {import("./visible-horizon-worker.js").HorizonAnswer} HorizonAnswer */
 /** @typedef {import("./visible-horizon-worker.js").MoonMessage} MoonMessage */
@@ -195,6 +196,7 @@ function splittable(init) {
  * Gives a slot's config to the workers. A vantage set traced whole is split: the workers started up to maxWorkers() (one
  * that fails to start is not missed: the set is shared among the others) and each given the points i, i + k, ... (every
  * k-th, so each share has points from all over the set's order, best-placed first, alike); the rest whole to every worker.
+ * Only the points kept for sunrise are shared out: the workers compute no other event.
  * @param {number} id @param {Slot} slot
  */
 function sendInit(id, slot) {
@@ -206,7 +208,7 @@ function sendInit(id, slot) {
 		for (const e of workers) e.w.postMessage({ ...init, job: "sunrise", slot: id });
 		return;
 	}
-	const points = init.horizon.points;
+	const points = eventSpots(init.horizon, "sunrise");
 	while (workers.length < Math.min(maxWorkers(), points.length)) {
 		try {
 			startWorker();
@@ -215,9 +217,11 @@ function sendInit(id, slot) {
 			break;
 		}
 	}
-	const k = workers.length;
-	slot.to = workers.map(e => e.w);
-	workers.forEach((e, i) => e.w.postMessage({ ...init, job: "sunrise", slot: id,
+	// a worker started for a set with more points than this one gets none, and lets go of what it held
+	const k = Math.min(workers.length, Math.max(1, points.length)), used = workers.slice(0, k);
+	for (const e of workers.slice(k)) e.w.postMessage({ job: "sunrise", slot: id, type: "drop" });
+	slot.to = used.map(e => e.w);
+	used.forEach((e, i) => e.w.postMessage({ ...init, job: "sunrise", slot: id,
 		horizon: { ...init.horizon, points: points.filter((/** @type {unknown} */ _, /** @type {number} */ j) => j % k === i) } }));
 }
 

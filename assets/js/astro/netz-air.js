@@ -8,6 +8,7 @@
 import { createOpenMeteoNetzAtmosphere } from "./open-meteo-path.js";
 import { requestNetzPoints } from "./visible-horizon-client.js";
 import { terrainOf } from "./horizon-client.js";
+import { eventSpots } from "./event-spots.js";
 
 /** @typedef {import("../core/refraction-snapshot.js").Horizon} Horizon */
 /** @typedef {import("../core/refraction-snapshot.js").ProviderSnapshot} ProviderSnapshot */
@@ -46,8 +47,8 @@ export async function findNetzPoints(horizon, lat, lon, dates, known) {
 	if (missing.length) {
 		// only what a sunrise is traced with: the set is copied to the worker
 		const set = /** @type {Horizon} */ ({ mode: horizon.mode, params: horizon.params, fullHorizons: horizon.fullHorizons,
-			window: horizon.window,
-			points: horizon.points.map(({ lat, lon, height, ground, sunrise, wins, lowest }) => ({ lat, lon, height, ground, sunrise, wins, lowest })) });
+			window: horizon.window, terrain: horizon.terrain,
+			points: eventSpots(horizon, "sunrise").map(({ lat, lon, height, ground, sunrise, wins, lowest }) => ({ lat, lon, height, ground, sunrise, wins, lowest })) });
 		const here = async () => (await import("./netz-points.js")).netzPoints(set, lat, lon, missing);
 		found = typeof Worker === "undefined" ? await here() : await requestNetzPoints(set, lat, lon, missing).catch(here);
 	}
