@@ -44,3 +44,14 @@ test('decode, dimensions, alpha and invalid elevation each trigger AWS', async (
 	await assert.rejects(sample('broken', 'broken'));
 	assert.equal((await sample('broken', below)).h, 0);
 });
+
+test('keep the primary deadline and allow a cold 3G download on AWS', async t => {
+	const waits = [];
+	t.mock.method(AbortSignal, 'timeout', ms => {
+		waits.push(ms);
+		return new AbortController().signal;
+	});
+	assert.equal((await sample('broken', land)).h, 42.5);
+	// See load-invariants.md for the transfer and connection budgets.
+	assert.deepEqual(waits, [2500, 4000]);
+});

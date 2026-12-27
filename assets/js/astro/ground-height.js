@@ -16,8 +16,15 @@ import { LIMITS } from './atmosphere-guard.js';
 const AWS_TERRARIUM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium";
 const ZOOM = 14;
 const SERVER_WAIT_MS = 2500;
-// Give the fallback the same transfer budget as the primary, bounding total network wait to two attempts.
-const AWS_WAIT_MS = SERVER_WAIT_MS;
+// Reported zoom-14 tile size, treating KB as KiB for headroom.
+const LARGE_TILE_BYTES = 107 * 1024;
+// Chromium Slow3GConditions, target latency and effective download rate:
+// https://chromium.googlesource.com/devtools/devtools-frontend/+/HEAD/front_end/core/sdk/NetworkManager.ts
+const MOBILE_RTT_MS = 400, MOBILE_BYTES_PER_SECOND = 500_000 / 8 * 0.8;
+const COLD_REQUEST_RTT = 4; // allow one each for DNS, TCP, TLS and first byte
+const MS_PER_SECOND = 1000;
+const AWS_WAIT_MS = MS_PER_SECOND * Math.ceil(LARGE_TILE_BYTES / MOBILE_BYTES_PER_SECOND
+	+ COLD_REQUEST_RTT * MOBILE_RTT_MS / MS_PER_SECOND);
 // Terrarium RGB encodes metres in base 256 with a signed offset (terrain_tiles.py).
 const TILE_SIZE = 256, BYTE_BASE = 256, HEIGHT_OFFSET = BYTE_BASE ** 2 / 2;
 const CHANNELS = 4, OPAQUE = BYTE_BASE - 1;

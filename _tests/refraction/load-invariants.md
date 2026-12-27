@@ -6,7 +6,11 @@ The IndexedDB tests run against fake-indexeddb in memory.
 * An incomplete path is usable offline. Retry on the next ordinary load, respecting any provider backoff.
   Preserve good paths even if a partial write finishes later. Missing partial flags keep their old meaning.
 * A valid ground pixel is opaque, in a full Terrarium tile and physically plausible.
-  Preserve signed land heights. On bad input try AWS once with the same wait budget and retain its seabed clamp.
+  Preserve signed land heights. On bad input try AWS once and retain its seabed clamp.
+  Allow 2.5 s for the server and 4 s for AWS. A reported 107 KiB zoom-14 tile takes
+  2.19 s at 50,000 bytes/s. Budget four 400 ms round trips for DNS, TCP, TLS and
+  first byte, then round up to whole seconds. These are planning assumptions.
+  See [Chromium Slow3GConditions](https://chromium.googlesource.com/devtools/devtools-frontend/+/HEAD/front_end/core/sdk/NetworkManager.ts).
 * The elevation diagram compares ridges with the same validated Netz air as the visible event.
   Ordinary refraction queries still use the observer's air. Neither changes the time calculation.
 
