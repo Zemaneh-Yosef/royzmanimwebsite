@@ -154,6 +154,8 @@
  *     is a forecast or ERA5 path profile ({ path: [...] }, item 8), which already contains any inversion its model
  *     forecasts; a path whose source starts with "climatology" (the server's climatology) gets the rule;
  *     temperature-only air (monthlyClimate, NWS, a plain spec) and standard air (no provider) keep it.
+ *     A sunrise the forecast's air gives no time for, as it holds the ray from the horizon, is worked out in the place's
+ *     average air (getAverageSunrise), and so with this rule.
  *
  * NOT ported from ChaiTables: its low-precision solar ephemeris (SPA is far better), the 6356.766 km
  * radius, the fixed 16' semidiameter, and the +/-15 s winter "inversion" cushion (a safety margin, not a
@@ -2056,12 +2058,15 @@ class RefractionLadder {
  * altitudes from `from` up; false where it can't be told.
  * @typedef {{ azimuthDeg: number[], appAt: (k: number) => number, leastApp: (k: number) => number, thrAt: (k: number) => number, lowerBound: number,
  *   traced: (k: number) => boolean, sureFrom: (from: number, top: number, until: number, most: number) => number, thrFloor: ((app: number) => number) | null, dipDeg: number, climbDeg: number, clearFrom: (t: number, from: number) => (app: number) => boolean,
- *   readonly apparentDeg: number[], readonly thresholdDeg: number[] }} HorizonThresholds
+ *   readonly held: boolean, readonly apparentDeg: number[], readonly thresholdDeg: number[] }} HorizonThresholds
+ *   held: a forecast's air was found to hold the ray from one of the ridges looked at: it never leaves the air
  */
 
 /**
  * @typedef {{ stepSeconds?: number, maxGapDeg?: number, inversionCorrection?: boolean,
- *             limb?: 'any' | 'top' | 'bottom' | 'full', observerHeightM?: number }} VisibleOptions
+ *             limb?: 'any' | 'top' | 'bottom' | 'full', observerHeightM?: number, averageIfHeld?: boolean }} VisibleOptions
+ *   averageIfHeld (default true): a sunrise not seen because a forecast's air holds the ray from the horizon is worked out in the
+ *   place's average air (getAverageSunrise); false: NaN, and sunriseHeld tells.
  *   observerHeightM: the eye's height above sea level when it differs from the GeoLocation's elevation -
  *   in practice below sea level, which a GeoLocation cannot hold (HorizonSet points carry it themselves).
  *   limb: which part of the Sun's disk decides the moment (sunrise: first moment it clears the terrain;
@@ -2142,6 +2147,8 @@ export default class ROYSPACalculator extends SPACalculator {
 		this._setWinners = new WeakMap();
 		/** while a horizon set's sunrises or sunsets are found: they have air of their own (_terrainAir) */
 		this._ofSet = false;
+		/** the last getVisibleSunrise found no time in the forecast's air, which held a ray from the horizon */
+		this.sunriseHeld = false;
 		this._seaSurfaceLayer = false;
 		this._humidity = false;
 		this._terrainRays = true;
@@ -2492,11 +2499,30 @@ export default class ROYSPACalculator extends SPACalculator {
 	 *   spec) and with standard air; ignored whenever the air for the event is a forecast or ERA5 path profile
 	 *   ({ path }), which already contains any inversion it forecasts; a server climatology path (source
 	 *   "climatology...") gets the rule.
+	 *   averageIfHeld: see VisibleOptions
 	 * @returns {number} epoch milliseconds (UTC), or NaN if the Sun is not seen to rise that day
 	 */
 	getVisibleSunrise(date, geoLocation, profile, options = {}) {
-		if (!Array.isArray(profile)) return this._fromSet(date, geoLocation, profile, 'sunrise', options, true)[0]?.epochMs ?? NaN;
-		return this._visibleEvent(date, geoLocation, profile, 'sunrise', options);
+		this.sunriseHeld = false;
+		const ms = Array.isArray(profile) ? this._visibleEvent(date, geoLocation, profile, 'sunrise', options)
+			: this._fromSet(date, geoLocation, profile, 'sunrise', options, true)[0]?.epochMs ?? NaN;
+		if (Number.isFinite(ms)) this.sunriseHeld = false;          // (held from one vantage point, seen from another)
+		return this.sunriseHeld && options.averageIfHeld !== false ? this.getAverageSunrise(date, geoLocation, profile, options) : ms;
+	}
+
+	/**
+	 * The visible sunrise in the place's average air: its monthly averages (chainProviders' monthly), or standard air without them.
+	 * @param {Temporal.PlainDate} date @param {GeoLocation} geoLocation @param {HorizonPoint[] | HorizonSet} profile
+	 * @param {VisibleOptions} [options] @returns {number} as getVisibleSunrise
+	 */
+	getAverageSunrise(date, geoLocation, profile, options = {}) {
+		const provider = this._atmosphereProvider;
+		this._atmosphereProvider = provider?.monthly ?? null;
+		try {
+			return this.getVisibleSunrise(date, geoLocation, profile, { ...options, averageIfHeld: false });
+		} finally {
+			this._atmosphereProvider = provider;
+		}
 	}
 
 	/**
@@ -3261,6 +3287,13 @@ export default class ROYSPACalculator extends SPACalculator {
 			return app => app >= (app < sea ? overLow : over);
 		};
 		const azimuthDeg = order.map(azOf);
+		let held = false;
+		/** the true altitude the ray at an apparent one leads to; NaN: to none @param {number} app */
+		const trueAt = app => {
+			const t = app - refrAt(app);
+			if (isPath && Number.isNaN(t)) held = true;
+			return t;
+		};
 		/** @type {(k: number) => number} */
 		let thrAt;
 		/** @type {number} */
@@ -3278,7 +3311,7 @@ export default class ROYSPACalculator extends SPACalculator {
 			for (let k = N - 1; k >= 0; k--)
 				lowestAbove[k] = Math.min(lowestAbove[k + 1], Number.isFinite(tab[k]) ? A[k] - scale * tab[k] : Infinity);
 			const thr = azimuthDeg.map((_, k) => {
-				const app = appAt(k), t = app - refrAt(app);
+				const app = appAt(k), t = trueAt(app);
 				let j = 0;
 				while (j < N && A[j] <= app) j++;
 				return Math.min(t, lowestAbove[j]);
@@ -3289,7 +3322,7 @@ export default class ROYSPACalculator extends SPACalculator {
 			// (NaN is an answer too: a ray that leads nowhere. It is not traced again)
 			const thr = new Float64Array(n).fill(NaN), done = new Uint8Array(n);
 			thrAt = k => {
-				if (!done[k]) { const app = appAt(k); thr[k] = app - refrAt(app); done[k] = 1; }
+				if (!done[k]) { thr[k] = trueAt(appAt(k)); done[k] = 1; }
 				return thr[k];
 			};
 			// every point is at or above the sea horizon over lowFloor (lowSea), so its threshold is at or above
@@ -3374,6 +3407,7 @@ export default class ROYSPACalculator extends SPACalculator {
 			// (air that changes only with height is the standard lapse rate's: it bends light less the higher it is)
 			get dipDeg() { return dipDeg(); },
 			get climbDeg() { return climbDeg(); },
+			get held() { return held; },
 			// read by every sunrise traced with these thresholds; built on first read, since its refraction traces
 			// the table's lowest (and costliest) gaps, which a point ruled out by thrFloor never needs
 			get lowerBound() { if (lazyLower && Number.isNaN(lowerBound)) lowerBound = lowest(); return lowerBound; },
@@ -3587,9 +3621,11 @@ export default class ROYSPACalculator extends SPACalculator {
 			}
 			if (seen) break;
 		}
-		if (!seen) return NaN;
+		if (!seen || (outside && Number.isNaN(thresholdAt(this._sunTrue(seen[1], geo)[1])))) {
+			if (event === 'sunrise' && th.held) this.sunriseHeld = true;
+			return NaN;
+		}
 		jd = seen[1];
-		if (outside && Number.isNaN(thresholdAt(this._sunTrue(jd, geo)[1]))) return NaN;
 		// bisect between prev (not visible) and jd (visible)
 		let [a, b] = seen;
 		for (let i = 0; i < 30 && Math.abs(b - a) * 86400 > SEARCH_TOLERANCE_S; i++) {

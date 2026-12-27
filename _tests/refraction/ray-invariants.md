@@ -15,6 +15,16 @@ Run node --test "_tests/refraction/*.test.mjs". Tests use made-up air only (duct
   vantage point left out could be the first; the site shows its fallback and stores nothing. The listed sunrise uses the
   standard horizon, as for any weather it can't use.
 
-Which image of the Sun counts when the horizon's own ray is held is a separate decision, not settled here.
+## A sunrise whose horizon ray is held
 
-Rollback by reverting the corresponding commit. Finite times are unchanged, so no version or stored time changes.
+When a forecast's air holds the ray from the horizon and so gives no visible sunrise from anywhere in the place, the visible sunrise
+is worked out over the same horizon in the place's average air: its monthly averages, or standard air without them, with the gradual
+15 s rule (header of royzmanim-spa-corrections.js, item 15). That is how a day without a forecast is worked out.
+
+* Any visible time in the forecast's air stands, from any vantage point. The two airs are never mixed in one place's sunrise,
+  though its points are shared out among workers: they are asked in average air only once all have answered.
+* A Sun not seen for another reason (it does not rise, or rises outside the horizon's data) stays not seen.
+* Which image of the Sun is seen through such air is not decided here. Sunsets are left as they were.
+
+Rollback by reverting the corresponding commit. Finite times are unchanged, so AIR_VERSION stays. Stored visible sunrises are worked out
+again once (VISIBLE_METHOD), as a stored "not seen" may now have a time.

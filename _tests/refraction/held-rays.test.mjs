@@ -41,9 +41,9 @@ test('a duct that ends along the way lets its rays out', () => {
 	for (const eye of [1.8, 2]) assert.ok(Number.isFinite(within(HAIR, () => path.refraction(eye, 0.03, EARTH_M))), `${eye} m`);
 });
 
-test('a flat horizon has no visible time in such air, a higher one does', () => {
+test('a flat horizon has no visible time of its own in such air, a higher one does', () => {
 	for (const eye of [1.8, 2]) for (const [el, seen] of [[0, false], [0.2, true]]) {
-		const get = (/** @type {string} */ f, /** @type {number} */ from) => within(100 * FEW, () => calculator(3)[f](date, place(eye), flat(el, from), { observerHeightM: eye }));
+		const get = (/** @type {string} */ f, /** @type {number} */ from) => within(100 * FEW, () => calculator(3)[f](date, place(eye), flat(el, from), { observerHeightM: eye, averageIfHeld: false }));
 		assert.equal(Number.isFinite(get('getVisibleSunrise', 105)), seen);
 		assert.equal(Number.isFinite(get('getVisibleSunset', 215)), seen);
 	}
