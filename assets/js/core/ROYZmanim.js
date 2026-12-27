@@ -1,6 +1,7 @@
 // @ts-check
 
 import * as KosherZmanim from "../../libraries/kosherZmanim/kosher-zmanim.js";
+import { AIR_VERSION } from "../astro/open-meteo-path.js";
 import ROYSPACalculator from "../astro/royzmanim-spa-corrections.js";
 import { MathUtils } from "../../libraries/kosherZmanim/kosher-zmanim.js";
 import TekufahCalculator from "./tekufot.js";
@@ -155,7 +156,8 @@ export function persistVisibleSunrises(config, geoLocation, refractionStamp) {
 	if (!visibleSunriseStoreAvailable() || !config.horizon || !refractionStamp)
 		return;
 	const g = geoLocation;
-	const prefix = [g.getLatitude(), g.getLongitude(), g.getElevation(), g.getTimeZone(),
+	// Separate the key itself: stale results may otherwise stand in during a new trace.
+	const prefix = ["air" + AIR_VERSION, g.getLatitude(), g.getLongitude(), g.getElevation(), g.getTimeZone(),
 		JSON.stringify({ inversionCorrection: true, ...config.visibleOptions })].join("|") + "|";
 	const fingerprint = [refractionStamp, horizonHash(config.horizon),
 		config.humidity === true ? "h" : "-", config.seaSurfaceLayer === true ? "s" : "-", VISIBLE_METHOD].join("|");

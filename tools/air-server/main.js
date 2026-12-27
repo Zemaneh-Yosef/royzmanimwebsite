@@ -157,7 +157,7 @@ async function copyStatus() {
 async function air(lat, lon, options) {
 	const status = await copyStatus(), last = lastForecastDay(lon).toString();
 	// what the air depends on beside the place: the runs behind it (ICON-D2-RUC, hourly, has no record there: the hour)
-	const state = [Math.floor(Date.now() / HOUR), ...forecastDomains(lat, lon).map(d => status.runs[d.domain]?.availableAt), last,
+	const state = [AIR_VERSION, Math.floor(Date.now() / HOUR), ...forecastDomains(lat, lon).map(d => status.runs[d.domain]?.availableAt), last,
 		+options.seaSurfaceTemperature].join() + "|";
 	const how = { ...options, fetch: local, shared: cellsOf(state), retries: 0 };
 	const place = places.once(`${state}${lat},${lon}`, async () => {

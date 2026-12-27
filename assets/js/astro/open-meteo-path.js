@@ -83,6 +83,7 @@
 
 import { getOpenMeteoJson } from './open-meteo-atmosphere.js';
 import { correctSunsetPath } from './sunset-air.js';
+import { GEOPOTENTIAL_R, gravityAtLatitude } from './geopotential.js';
 import { pathProblem } from './atmosphere-guard.js';
 
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
@@ -96,8 +97,9 @@ const R_EARTH = 6371008.8;
  * answers of a server still putting it together the old way (server-air.js). 2: blended between the model's cells;
  * 3: sunset corrected by the share of land among them, ground heights from our own terrain, lakes at their own height;
  * 4: the visible sunset's from its own vantage point, as the visible sunrise's
+ * 5: sensor pressure, event altitude for the weather directions and geometric pressure-level heights
  */
-export const AIR_VERSION = 4;
+export const AIR_VERSION = 5;
 
 export const DEFAULT_DISTANCES_KM = [0, 10, 25, 50, 100, 150, 200, 300, 400];
 // Pressure levels used. Above 700 mb (~3 km) the calculator uses the standard atmosphere; rays at the
@@ -273,6 +275,10 @@ function destination(lat, lon, azDeg, dM) {
 
 /** How often eventTime takes the Sun's place again at the time found: by the third it moves under 0.01 s, up to 65 deg of latitude */
 const EVENT_PASSES = 3;
+// Flat-horizon solar centre: 34 arcmin refraction plus 16 arcmin semidiameter, rounded as in eventTime.
+const EVENT_ALTITUDE_RAD = -0.833 * DEG;
+const SENSOR_M = 2; // Open-Meteo temperature_2m
+const CELSIUS_ZERO_K = 273.15; // SI Celsius offset
 
 /**
  * The Sun's declination and the equation of time (how far the sundial is ahead of the clock), both deg, low precision
@@ -292,7 +298,11 @@ function sunAt(ms) {
  * @param {number} lat @param {number} ms epoch ms near the event @param {'sunrise'|'sunset'} event
  */
 export function eventAzimuth(lat, ms, event) {
-	const c = Math.max(-1, Math.min(1, Math.sin(sunAt(ms).dec * DEG) / Math.cos(lat * DEG)));
+	const phi = lat * DEG;
+	// Polar-day sampling dates still need a finite fan direction. eventTime excludes absent events.
+	const cosA = (Math.sin(sunAt(ms).dec * DEG) - Math.sin(phi) * Math.sin(EVENT_ALTITUDE_RAD))
+		/ (Math.cos(phi) * Math.cos(EVENT_ALTITUDE_RAD));
+	const c = Math.max(-1, Math.min(1, cosA));
 	const a = Math.acos(c) / DEG;
 	return event === 'sunrise' ? a : 360 - a;
 }
@@ -308,7 +318,7 @@ export function eventTime(date, lat, lon, event) {
 	let t = noon;
 	for (let i = 0; i < EVENT_PASSES; i++) {
 		const { dec, ahead } = sunAt(t), d = dec * DEG;
-		const cosH = (Math.sin(-0.833 * DEG) - Math.sin(lat * DEG) * Math.sin(d)) / (Math.cos(lat * DEG) * Math.cos(d));
+		const cosH = (Math.sin(EVENT_ALTITUDE_RAD) - Math.sin(lat * DEG) * Math.sin(d)) / (Math.cos(lat * DEG) * Math.cos(d));
 		if (cosH < -1 || cosH > 1) return NaN;
 		const H = Math.acos(cosH) / DEG;
 		t = noon + ((event === 'sunrise' ? -H : H) - ahead) / 15 * 3600000;
@@ -328,11 +338,24 @@ function at(/** @type {Series} */ s, /** @type {string} */ name, /** @type {numb
 	return a + (b - a) * f;
 }
 
-/** @param {any} json @param {number[]} levels @returns {Series[]} */
-function toSeries(json, levels = []) {
+// Convert each cell once, before the lake pressure lookup or spatial interpolation.
+// Invert the same US76 potential used in createAtmosphere, scaled by local gravity.
+/** @param {any} json @param {number[]} levels @param {number[]} latitudes @returns {Series[]} */
+function toSeries(json, levels = [], latitudes = []) {
 	const arr = Array.isArray(json) ? json : [json];
-	return arr.map(j => {
-		const cols = j?.hourly ?? {};
+	return arr.map((j, i) => {
+		const cols = { ...j?.hourly };
+		const lat = Number.isFinite(j?.latitude) ? j.latitude : latitudes[i];
+		if (levels.length && !Number.isFinite(lat)) throw new Error('missing weather cell latitude');
+		const factor = levels.length ? G0 / gravityAtLatitude(lat) : 1;
+		for (const p of new Set(levels)) {
+			const name = 'geopotential_height_' + p + 'hPa';
+			if (cols[name]) cols[name] = cols[name].map((/** @type {number | null} */ h) => {
+				if (h == null) return h;
+				const x = h * factor;
+				return x / (1 - x / GEOPOTENTIAL_R);
+			});
+		}
 		const has = (/** @type {string} */ k) => (cols[k] ?? []).some((/** @type {any} */ v) => v != null);
 		return {
 			times: cols.time ?? [], cols, elevation: j?.elevation,
@@ -537,7 +560,7 @@ async function pathAtmosphere(observers, events, options) {
 			const ask = (/** @type {number} */ la, /** @type {number} */ lo, /** @type {string} */ height) => {
 				/** @type {[string, string, string]} */
 				const c = [Math.max(-90, Math.min(90, la)).toFixed(4), (((lo + 540) % 360 + 360) % 360 - 180).toFixed(4), height];
-				const k = query + c.join();
+				const k = AIR_VERSION + '|' + query + c.join();
 				cells.set(k, c);
 				return k;
 			};
@@ -559,7 +582,7 @@ async function pathAtmosphere(observers, events, options) {
 				const url = `${options.forecastUrl ?? FORECAST_URL}?latitude=${list.map(([, c]) => c[0]).join(',')}`
 					+ `&longitude=${list.map(([, c]) => c[1]).join(',')}&elevation=${list.map(([, c]) => c[2]).join(',')}${query}`;
 				const answer = getOpenMeteoJson(doFetch, url, json).then(j => {
-					const s = toSeries(j, lv);
+					const s = toSeries(j, lv, list.map(([, c]) => Number(c[0])));
 					if (s.length !== list.length) throw new Error(`Open-Meteo returned ${s.length} locations, expected ${list.length}`);
 					if (!s[0].times.length) throw new Error(`Open-Meteo returned no hourly data for ${m}`);
 					return s;
@@ -688,9 +711,11 @@ async function pathAtmosphere(observers, events, options) {
 		if (!s) return null;
 		const t2 = at(s, 'temperature_2m', t), ps = at(s, 'surface_pressure', t);
 		if (!Number.isFinite(t2) || !Number.isFinite(ps) || !Number.isFinite(s.elevation)) return null;
-		const h0 = s.elevation + 2;
+		const h0 = s.elevation + SENSOR_M;
+		// The ground filter below still compares against the original surface pressure.
+		const sensorP = ps * Math.exp(-G0 * SENSOR_M / (R_DRY * (t2 + CELSIUS_ZERO_K)));
 		/** @type {import('./royzmanim-spa-corrections.js').ProfileLevel[]} */
-		const lv = [{ h: h0, t: t2, p: ps }];
+		const lv = [{ h: h0, t: t2, p: sensorP }];
 		// humidity is optional: a missing value never rejects the profile (the calculator fills it in)
 		if (options.humidity) { const td = at(s, 'dew_point_2m', t); if (Number.isFinite(td)) lv[0].td = td; }
 		for (const p of s.levels) {
@@ -741,7 +766,7 @@ async function pathAtmosphere(observers, events, options) {
 					if (pathProblem(final)) continue;                // as the calculator would refuse it: the next model's
 					res = {
 						path: final,
-						key: `om|${name}|${stamp}|${id}${options.humidity ? '|h' : ''}${air ? `|air-${air}1` : ''}`,
+						key: `om|${name}|v${AIR_VERSION}|${stamp}|${id}${options.humidity ? '|h' : ''}${air ? `|air-${air}1` : ''}`,
 					};
 					usedModel.set(k, name);
 					break;
@@ -815,7 +840,7 @@ function atHeight(s, height) {
 	const pressure = ps.map((p0, hour) => {
 		const t = t2[hour];
 		if (p0 == null || t == null) return null;
-		if (height < 0) return p0 * Math.exp(-G0 * height / (R_DRY * (t + 273.15)));
+		if (height < 0) return p0 * Math.exp(-G0 * height / (R_DRY * (t + CELSIUS_ZERO_K)));
 		let below = { h: 0, p: p0 }, before = below;
 		for (const p of [...s.levels].sort((a, b) => b - a)) {
 			const h = s.cols[`geopotential_height_${p}hPa`]?.[hour];

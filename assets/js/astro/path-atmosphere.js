@@ -36,6 +36,7 @@
  * ("climatology-ncep") is left as it is.
  */
 
+import { AIR_VERSION } from './open-meteo-path.js';
 import { correctSunsetPath } from './sunset-air.js';
 import { pathProblem, report } from './atmosphere-guard.js';
 
@@ -74,7 +75,7 @@ function hashProfiles(profiles) {
  */
 export async function createServerPathAtmosphere(baseUrl, latitude, longitude, options = {}) {
 	const doFetch = options.fetch ?? globalThis.fetch;
-	const root = `${baseUrl.replace(/\/+$/, '')}/v1/path-profiles?lat=${latitude.toFixed(4)}&lon=${longitude.toFixed(4)}`
+	const root = `${baseUrl.replace(/\/+$/, '')}/v1/path-profiles?airVersion=${AIR_VERSION}&lat=${latitude.toFixed(4)}&lon=${longitude.toFixed(4)}`
 		+ (options.ensemble ? '&ensemble=1' : '') + (options.typical ? '&typical=1' : '');
 	/** @type {Map<string, { path: any[], key: string, source: string, ensemble?: EventEnsemble }>} */
 	const byKey = new Map();
@@ -94,6 +95,7 @@ export async function createServerPathAtmosphere(baseUrl, latitude, longitude, o
 			const r = await doFetch(`${root}&from=${from}&days=${days}`);
 			if (!r.ok) throw new Error(`refraction server: HTTP ${r.status}`);
 			const json = await r.json();
+			if (json.airVersion !== AIR_VERSION) throw new Error('incompatible terrain air version');
 			for (const e of /** @type {PathEvent[]} */ (json.events ?? [])) {
 				if (!e.profiles?.length) continue;
 				// a forecast is named by its run; the climatology grows under the same name, so its key carries its values
@@ -116,7 +118,7 @@ export async function createServerPathAtmosphere(baseUrl, latitude, longitude, o
 				}
 				byKey.set(`${e.date}|${e.event}`, {
 					path, source: e.source, ensemble,
-					key: `srv|${tag}|${latitude},${longitude}|${e.date}|${e.event}${m ? `|air-${m}1` : ''}`,
+					key: `srv|${tag}|v${AIR_VERSION}|${latitude},${longitude}|${e.date}|${e.event}${m ? `|air-${m}1` : ''}`,
 				});
 			}
 			if (json.cycle) cycle = json.cycle;

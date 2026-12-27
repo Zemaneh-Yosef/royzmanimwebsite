@@ -74,7 +74,7 @@ function server(url) {
 			events.push({ date: date.toString(), event, source, profiles });
 		}
 	}
-	return { cycle: serverCycle, events };
+	return { airVersion: 5, cycle: serverCycle, events };
 }
 
 globalThis.fetch = async (input) => {
@@ -83,6 +83,7 @@ globalThis.fetch = async (input) => {
 	if (h.endsWith('open-meteo.com') && url.pathname.startsWith('/v1/')) {
 		calls.om++;
 		if (mode === '429') { calls.om429++; return json({ error: true, reason: 'Daily API request limit exceeded' }, 429, { 'retry-after': '63851' }); }
+		if (url.pathname === '/v1/elevation') return json({ elevation: url.searchParams.get('latitude').split(',').map(() => 10) });
 		return json(openMeteo(url, 14));
 	}
 	if (h === 'hanetz.royzmanim.com' && url.pathname.endsWith('/v1/path-profiles')) return json(server(url));
