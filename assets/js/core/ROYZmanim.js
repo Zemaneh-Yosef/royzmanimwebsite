@@ -1,7 +1,7 @@
 // @ts-check
 
 import * as KosherZmanim from "../../libraries/kosherZmanim/kosher-zmanim.js";
-import { AIR_VERSION } from "../astro/open-meteo-path.js";
+import { AIR_VERSION } from "../astro/air-version.js";
 import ROYSPACalculator from "../astro/royzmanim-spa-corrections.js";
 import { MathUtils } from "../../libraries/kosherZmanim/kosher-zmanim.js";
 import TekufahCalculator from "./tekufot.js";

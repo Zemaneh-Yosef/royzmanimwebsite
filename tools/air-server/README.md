@@ -72,3 +72,8 @@ The interaction column is the combined change less the sum of the three individu
 Wire compares the service response to local v5. The log lists each difference above 0.1 seconds.
 Check that all 180 events completed before interpreting any differences. No inference about
 accuracy follows without independent observations.
+
+The calculator reads AIR_VERSION from the dependency-free assets/js/astro/air-version.js.
+open-meteo-path.js re-exports it for existing callers. The VPS installer reads the new
+file first and uses the old declaration in open-meteo-path.js only for older archives
+without the new file. A malformed new file must fail before installation.

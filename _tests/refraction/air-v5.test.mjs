@@ -33,3 +33,13 @@ test('terrain paths negotiate v5 and reject old or unmarked answers', async () =
 	}
 	assert.equal(AIR_VERSION, 5);
 });
+
+test('the core imports only the standalone version and the provider re-exports it', async () => {
+	const { readFileSync } = await import('node:fs');
+	const source = file => readFileSync(new URL('../../assets/js/' + file, import.meta.url), 'utf8');
+	const core = source('core/ROYZmanim.js');
+	assert.doesNotMatch(core, /['"][^'"]*\/open-meteo-path\.js['"]/);
+	assert.match(core, /import\s*{\s*AIR_VERSION\s*}\s*from\s*['"]\.\.\/astro\/air-version\.js['"]/);
+	assert.doesNotMatch(source('astro/air-version.js'), /^\s*(?:import\b|export .* from )/m);
+	assert.equal((await import('../../assets/js/astro/air-version.js')).AIR_VERSION, AIR_VERSION);
+});
