@@ -1019,6 +1019,25 @@ const RAY_TOLERANCE = 1e-12;
 const BOUND_RAY_TOLERANCE = 1e-9;
 /** How far (m) a ray held in a duct is followed: about 40 % of the way round the Earth (a choice) */
 const RAY_REACH_M = 1.6e7;
+/**
+ * How near level (rad) a ray that meets a forecast level counts as running along it, where the air on both sides turns it back to the level:
+ * a seventh of the 7e-7 rad that 0.01 s of sunrise is (RAY_TOLERANCE). Stepped across the level instead, it takes the more steps the nearer
+ * it is, without end at the level itself. With this the most any took was 600,000 (4,000 rays aimed within 0.1 mm of a level, in made-up air
+ * 3 to 20 C warmer 23 m up, 27 December 2026); real air of 2,828 mornings and evenings took 209.
+ */
+const ALONG_LEVEL_RAD = 1e-7;
+/** The least stretch (m) a ray is carried along a level at once; a shorter one is stepped (a choice: it only has to get on) */
+const ALONG_LEVEL_MIN_M = 1;
+/** The most steps tried for one ray: five times the most any took (see ALONG_LEVEL_RAD), a few seconds (a choice) */
+const RAY_MOST_STEPS = 3e6;
+
+/** A ray took more than RAY_MOST_STEPS. That says nothing about where it leads, unlike NaN: it leads nowhere */
+export class RayWorkError extends Error {
+	constructor() {
+		super(`A ray took more than ${RAY_MOST_STEPS} steps`);
+		this.name = 'RayWorkError';
+	}
+}
 
 /**
  * Traces rays through columns of air at distances ds (m) in the vertical plane: height z and elevation b against the ground angle th,
@@ -1055,6 +1074,8 @@ function rayTracer(cols, ds, marks) {
 	let R = 0, eye = 0, th = 0, z = 0, b = 0;
 	/** the next step's length, and whether the slopes at its start are yet to be worked out */
 	let h = 0, fresh = true, tolerance = RAY_TOLERANCE;
+	/** the steps tried since aim */
+	let tried = 0;
 	/** the ray's end (rad), and the distances (rad) on the way where a step ends, with the next one's place */
 	let end = 0, at = 0;
 	/** @type {number[]} */
@@ -1115,6 +1136,25 @@ function rayTracer(cols, ds, marks) {
 		while (piece < cell.zs.length && (cell.zs[piece] < z || (cell.zs[piece] === z && b >= 0))) piece++;
 	};
 
+	/**
+	 * How far (rad) a level ray at the border above piece `lower` is held to it, up to `limit`: while it climbs in the air below and falls in
+	 * the air above. Between columns both slopes change evenly with the distance. th: not at all.
+	 * @param {number} lower @param {number} limit
+	 */
+	const heldUntil = (lower, limit) => {
+		const was = piece;
+		/** the slope of a level ray's elevation in a piece @param {number} p @param {number} t */
+		const slope = (p, t) => { piece = p; slopes(1, t, z, 0); return kb[1]; };
+		const below = slope(lower, th), above = slope(lower + 1, th);
+		let share = 0;
+		if (below > 0 && above < 0) {
+			const belowEnd = slope(lower, limit), aboveEnd = slope(lower + 1, limit);
+			share = Math.min(1, belowEnd > 0 ? 1 : below / (below - belowEnd), aboveEnd < 0 ? 1 : above / (above - aboveEnd));
+		}
+		piece = was;
+		return share === 1 ? limit : th + (limit - th) * share;
+	};
+
 	const ray = {
 		/** the ray after its last step: height (m), elevation (rad) and ground distance (m) */
 		height: 0, angle: 0, distanceM: 0,
@@ -1122,21 +1162,32 @@ function rayTracer(cols, ds, marks) {
 		low: 0, lowM: 0,
 		/** @param {number} ho @param {number} aDeg @param {number} earthM @param {number} distM where it ends @param {NearFloor | null} near @param {number} [tol] see RAY_TOLERANCE */
 		aim(ho, aDeg, earthM, distM, near, tol = RAY_TOLERANCE) {
-			R = earthM; tolerance = tol; th = 0; z = eye = ho; b = aDeg * DEG; at = 0;
+			R = earthM; tolerance = tol; th = 0; tried = 0; z = eye = ho; b = aDeg * DEG; at = 0;
 			end = Math.min(distM, RAY_REACH_M) / R;
 			stops = (near ? [...marks, near.m].sort((x, y) => x - y) : marks).map(d => d / R);
 			enter(cols.length === 1 || ds[0] <= 0 ? 0 : -1);
 			h = 1;                                                     // (a radian: the error estimate brings it down)
 		},
-		/** One step, as far as the first border it meets. False once the ray is at its end. */
+		/** One step, as far as the first border it meets, or along the border that holds it. False once the ray is at its end. */
 		step() {
 			while (at < stops.length && stops[at] <= th) at++;
 			while (cell.end / R <= th) enter(j + 1);
 			const limit = Math.min(end, cell.end / R, at < stops.length ? stops[at] : Infinity);
 			const floor = piece > 0 ? cell.zs[piece - 1] : -Infinity, roof = piece < cell.zs.length ? cell.zs[piece] : Infinity;
+			if (Math.abs(b) <= ALONG_LEVEL_RAD && (z === roof || z === floor)) {
+				const to = heldUntil(z === roof ? piece : piece - 1, limit);
+				fresh = true;                                              // (its slopes took the place of the ray's)
+				if (R * (to - th) > ALONG_LEVEL_MIN_M) {
+					ray.low = ray.height = z; ray.lowM = R * (th + to) / 2;
+					th = to; b = ray.angle = 0;
+					ray.distanceM = th === cell.end / R ? cell.end : R * th;
+					return th < end;
+				}
+			}
 			if (fresh) { slopes(1, th, z, b); fresh = false; }
 			let H = 0, z1 = 0, b1 = 0, next = 0, whole = false;
 			for (;;) {
+				if (++tried > RAY_MOST_STEPS) throw new RayWorkError();
 				whole = th + h >= limit; H = whole ? limit - th : h;
 				slopes(2, th + H / 5, z + y2(kz, H), b + y2(kb, H));
 				slopes(3, th + H * 3 / 10, z + y3(kz, H), b + y3(kb, H));
@@ -1278,6 +1329,8 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 	 * as far as the probe would trace it, negative for a ray that comes down to it (traced
 	 * on past it until it turns up again or is CLEAR_DEPTH_M below it). Negative exactly where the probe gives
 	 * NaN, and it changes smoothly with aDeg, so the sea horizon is found in a few rays (seaHorizon).
+	 * A ray that turns down where the air no longer changes along the way never leaves it (it is symmetric about its highest
+	 * point), so it is not followed further; with `clear`, until it has passed its lowest point after that.
 	 * @param {number} ho @param {number} aDeg @param {number} R @param {number} floorM @param {boolean} probe
 	 * @param {NearFloor | null} [near] the surface near the eye, where it differs (see NearFloor)
 	 * @param {boolean} [clear] @param {number} [tolerance] see RAY_TOLERANCE
@@ -1286,7 +1339,11 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 		// straight up: across every layer squarely, so not bent (and tan b has no value there)
 		if (aDeg >= 90) return clear ? Infinity : 0;
 		const zSafe = probe || clear ? safeHeight(R) : Infinity;
+		/** from here on (m) the air and the surface stay the same */
+		const evenFrom = Math.max(dLast, near ? near.m : 0);
 		let least = Infinity;
+		/** the ray's last elevation that wasn't level, and where the last step ended (m) */
+		let last = aDeg, from = 0, turnedDown = false;
 		rays.aim(ho, aDeg, R, Infinity, near, tolerance);
 		for (;;) {
 			const going = rays.step(), c = rays.low - surfaceAt(rays.lowM, floorM, near);
@@ -1297,6 +1354,12 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 			} else if (c < 0) return NaN;
 			if (b > 0 && b < 1 && z >= zSafe && rays.distanceM >= dLast) return clear ? least : 0;
 			if (z >= PATH_TOP_M) return clear ? least : aDeg - (b - rays.distanceM / R) / DEG;
+			if (from >= evenFrom) {
+				if (last > 0 && b < 0) turnedDown = true;
+				if (turnedDown && (!clear || (last < 0 && b > 0))) return clear ? least : NaN;
+			}
+			if (b !== 0) last = b;
+			from = rays.distanceM;
 			// held by a duct all the way round (or lost): it never leaves the air
 			if (!going) return clear && !Number.isNaN(z) ? least : NaN;
 		}
@@ -2325,9 +2388,15 @@ export default class ROYSPACalculator extends SPACalculator {
 	_rayTracedHorizon(atm, heightM, floorM = 0) {
 		const R = this.getEarthRadius() * 1000;
 		return this._horizonCache.get(atm.key + '|' + heightM + '|' + floorM + '|' + R, () => {
-			const dip = -atm.seaHorizon(heightM, R, floorM);
-			// nudge just above the grazing ray so the tracer does not register it as reaching the surface
-			return { dip, refr: atm.refraction(heightM, -dip + (heightM > floorM ? 1e-7 : 0), R, floorM) };
+			try {
+				const dip = -atm.seaHorizon(heightM, R, floorM);
+				// nudge just above the grazing ray so the tracer does not register it as reaching the surface
+				return { dip, refr: atm.refraction(heightM, -dip + (heightM > floorM ? 1e-7 : 0), R, floorM) };
+			} catch (e) {
+				if (!(e instanceof RayWorkError)) throw e;
+				report(`horizon from ${heightM} m: ${e.message}`);
+				return { dip: NaN, refr: NaN };                          // the standard horizon instead, as for other air that gives none
+			}
 		});
 	}
 
@@ -2641,6 +2710,7 @@ export default class ROYSPACalculator extends SPACalculator {
 				if (bestPoint && this._cannotBeat(date, g, profile, event, opts, observerOf(p), out[0].epochMs)) continue;
 				ms = this._visibleEvent(date, g, profile, event, opts, observerOf(p), bestPoint ? out[0].epochMs : NaN);
 			} catch (e) {
+				if (e instanceof RayWorkError) throw e;                // (the point left out could be the first)
 				console.error('Visible ' + event + ' failed for vantage point', p.lat, p.lon, e);
 			}
 			if (!Number.isFinite(ms)) continue;
