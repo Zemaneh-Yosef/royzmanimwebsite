@@ -2300,11 +2300,12 @@ export default class ROYSPACalculator extends SPACalculator {
 	 * provider has it (setAtmosphereProvider), else as _atmosphereFor.
 	 * @param {Temporal.PlainDate} date @param {'sunrise'|'sunset'} event @param {GeoLocation} geo
 	 * @returns {AtmosphereSpec | null}
+	 * @param {boolean} [ofSet] also true when explaining a horizon set outside the event search
 	 */
-	_terrainAir(date, event, geo) {
+	_terrainAir(date, event, geo, ofSet = this._ofSet) {
 		const provider = this._atmosphereProvider;
 		if (!provider) return null;
-		if (this._ofSet) {
+		if (ofSet) {
 			const spec = event === 'sunrise' ? provider.netz?.(date) : provider.shkiya?.(date);
 			if (spec && !specProblem(spec) && !anomalyProblem(spec, date, geo)) return spec;
 		}
@@ -2797,13 +2798,15 @@ export default class ROYSPACalculator extends SPACalculator {
 	 * From the sea horizon to 5 deg above it from this air's refraction table (the one the visible times use),
 	 * higher by direct traces; below the sea horizon the refraction there.
 	 * @param {Temporal.PlainDate} date @param {GeoLocation} geoLocation @param {'sunrise'|'sunset'} event
-	 * @param {{ heightM?: number, groundM?: number }} [observer] the eye's height above sea level (and the ground's)
+	 * @param {{ heightM?: number, groundM?: number, horizonSet?: boolean }} [observer] horizonSet selects visible-event air
 	 */
 	getRefractionFor(date, geoLocation, event, observer = {}) {
 		const ho = Number.isFinite(observer.heightM) ? /** @type {number} */ (observer.heightM) : Math.max(0, geoLocation.getElevation());
 		const floorM = ho < 0 ? Math.min(Number.isFinite(observer.groundM) ? /** @type {number} */ (observer.groundM) : ho, ho) : 0;
 		const R = this.getEarthRadius() * 1000;
-		const provided = this._atmosphereFor(date, event, geoLocation, ho);
+		const provided = observer.horizonSet
+			? this._mediumFrom(this._terrainAir(date, event, geoLocation, true), date, event, geoLocation, ho)
+			: this._atmosphereFor(date, event, geoLocation, ho);
 		const atm = provided ?? atmosphereFromSpec(ho, null);
 		// as _horizonThresholds: without a provider, the ISA trace scaled to getRefraction() at sea level
 		const scale = provided ? 1 : this.getRefraction() / this._horizonCache.get('isa0|' + R,

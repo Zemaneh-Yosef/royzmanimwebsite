@@ -193,7 +193,7 @@ export function planElevationProfile(zc, horizon) {
 				.reduce((/** @type {any} */ a, /** @type {any} */ e) => !a
 					|| Math.abs(((e.azimuthDeg - az) % 360 + 540) % 360 - 180) < Math.abs(((a.azimuthDeg - az) % 360 + 540) % 360 - 180) ? e : a, null);
 			if (entry) {
-				const refr = calc.getRefractionFor(date, spotGeo, 'sunrise', { heightM: point.height, groundM: point.ground });
+				const refr = calc.getRefractionFor(date, spotGeo, 'sunrise', { heightM: point.height, groundM: point.ground, horizonSet: true });
 				/** @type {[number, number][]} */
 				const candidates = [[entry.distanceKm, entry.heightM], ...(entry.alternates ?? [])];
 				let top = -Infinity;
