@@ -93,6 +93,19 @@ own = () => json({ error: true, reason: 'bad' }, 400);
 asked = [];
 await get(PATH);
 check(asked.join() === 'own,hosted' && sv.openMeteoServerUp(), 'a request ours refuses: hosted, ours stays in use');
+own = () => new Response('<html>400 Bad Request</html>', { status: 400 });
+asked = [];
+await get(PATH);
+check(asked.join() === 'own,hosted' && sv.openMeteoServerUp(), '  also when the web server in front refuses it, with a page');
+own = () => json(series('own'));
+for (const v of ['dew_point_2m', 'relative_humidity_925hPa']) {
+	asked = [];
+	check((await get(PATH.replace('temperature_2m', `temperature_2m,${v}`)))[0].from === 'hosted' && asked.join() === 'hosted', `${v}, which our copy lacks: the hosted service only`);
+}
+hosted = () => json({ error: true, reason: 'Daily API request limit exceeded' }, 429, { 'retry-after': '60000' });
+asked = [];
+err = await get(PATH.replace('temperature_2m', 'temperature_2m,dew_point_2m')).then(() => null, (/** @type {Error} */ e) => e);
+check(err?.name === 'OpenMeteoRateLimitError' && asked.join() === 'hosted', '  and over its limit, never dry air from ours in its place');
 
 const good = runs;
 for (const [what, st] of /** @type {[string, () => any][]} */ ([['old', () => json({ refreshedAt: now - 2 * 3600e3, runs: {} })],

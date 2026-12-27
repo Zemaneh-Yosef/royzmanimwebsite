@@ -31,6 +31,8 @@ const day = globalThis.Temporal.PlainDate.from('2026-12-27');
 check(a.place.provider(day, 'sunrise').key === spec.key && a.place.provider(day.withCalendar('hebrew'), 'sunrise')?.key === spec.key, 'its air, by date in any calendar');
 check(a.place.provider(day, 'sunset') === null && a.netz.horizon === 'h', "none where it has none; netz's own beside it");
 check((await sv.openMeteoServerStatus())?.runs.a && asked.length === 1, 'the status came with it');
+asked = [];
+check(await get({ humidity: true }) === null && !asked.length && sv.openMeteoServerUp(), 'with humidity, which our copy lacks: not asked');
 
 for (const [what, change] of /** @type {[string, (g: any) => any][]} */ ([
 	['another version of the method', g => { g.version++; }], ['days missing', g => { g.through = '2026-12-26'; }], ['no table', g => { g.place = null; }],

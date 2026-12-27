@@ -9,7 +9,8 @@
  *   hosted first   the rest (years of past weather, haze, single-temperature forecasts): ours reads those from
  *                  Open-Meteo's public storage as they are asked for, in seconds to half a minute, so it is asked
  *                  only when the hosted service can't answer (its limit reached, or down)
- *   hosted only    sea temperatures, and any other address (a paid one)
+ *   hosted only    sea temperatures, path forecasts with humidity (an option, off by default: our copy has none, and would
+ *                  answer with nulls), and any other address (a paid one)
  *
  * <url>/runs.json says when our copy was last found up to date with open-meteo.com's, and when each model's newest run
  * reached it. Read before the first request: no answer, or a copy not checked for MAX_COPY_AGE_MS, and the hosted
@@ -33,6 +34,8 @@ export function setOpenMeteoServer(url, heights = '') {
 
 /** What the server syncs (its refresh script's models). */
 const SYNCED_MODELS = ['gfs_seamless', 'icon_seamless', 'gem_seamless'];
+/** What it doesn't sync of them. */
+const HUMIDITY = /dew_point|relative_humidity/;
 /** The status is read again after this, also after a failure: how long a server in trouble is left alone. */
 const STATUS_REUSE_MS = 5 * 60 * 1000;
 const STATUS_TIMEOUT_MS = 5000;
@@ -92,8 +95,9 @@ function counterpart(hosted) {
 	if (!SERVER.url) return null;
 	const u = new URL(hosted);
 	if (!['api.open-meteo.com', 'archive-api.open-meteo.com', 'air-quality-api.open-meteo.com'].includes(u.hostname)) return null;
-	return { url: SERVER.url + u.pathname + u.search,
-		first: u.pathname === '/v1/elevation' || (u.pathname === '/v1/forecast' && SYNCED_MODELS.includes(u.searchParams.get('models') ?? '')) };
+	const synced = u.pathname === '/v1/forecast' && SYNCED_MODELS.includes(u.searchParams.get('models') ?? '');
+	if (synced && HUMIDITY.test(u.searchParams.get('hourly') ?? '')) return null;
+	return { url: SERVER.url + u.pathname + u.search, first: synced || u.pathname === '/v1/elevation' };
 }
 
 /** @param {typeof fetch} doFetch @param {string} url @returns {Promise<any>} the answer; throws what makes it unusable */
@@ -103,7 +107,8 @@ export async function ask(doFetch, url) {
 		return await Promise.race([
 			(async () => {
 				const r = await doFetch(url);
-				const j = await r.json();
+				// (a refusal by the web server in front has no JSON to read)
+				const j = r.ok ? await r.json() : null;
 				if (!r.ok || j?.error) throw Object.assign(new Error(`HTTP ${r.status}`), { refused: r.status < 500 && r.status !== 429 });
 				return j;
 			})(),

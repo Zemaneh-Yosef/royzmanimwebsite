@@ -5,7 +5,7 @@
  * the forecasts and the sea temperatures it is made of.
  *
  * Off with open-meteo-server.js's address. Whatever is wrong with an answer (none, another AIR_VERSION, days missing) it is
- * null, and the air is put together here as without it.
+ * null, and the air is put together here as without it. Not asked for humidity (an option): our copy of the models has none.
  */
 
 import { AIR_VERSION } from "./open-meteo-path.js";
@@ -13,7 +13,7 @@ import { ask, noteOpenMeteoServerStatus, openMeteoServerStatus, openMeteoServerU
 
 /** @typedef {import("../core/refraction-snapshot.js").ProviderSnapshot} ProviderSnapshot */
 /**
- * The answer (GET <server>/v1/air?latitude=&longitude=[&sea=1][&humidity=1]).
+ * The answer (GET <server>/v1/air?latitude=&longitude=[&sea=1]).
  * @typedef {{ version: number, through: string, status: import("./open-meteo-server.js").ServerStatus,
  *             place: { model: string, fallbackModel: string | null, cell: [number, number] | null, table: ProviderSnapshot },
  *             netz: import("./netz-air.js").NetzAir | null }} AirAnswer
@@ -31,9 +31,9 @@ import { ask, noteOpenMeteoServerStatus, openMeteoServerStatus, openMeteoServerU
  * @returns {Promise<ServerAir | null>} never rejects
  */
 export async function requestServerAir(lat, lon, options) {
-	if (!openMeteoServerUrl() || !openMeteoServerUp() || globalThis.navigator?.onLine === false) return null;
+	if (options.humidity || !openMeteoServerUrl() || !openMeteoServerUp() || globalThis.navigator?.onLine === false) return null;
 	const url = `${openMeteoServerUrl()}/v1/air?latitude=${lat.toFixed(5)}&longitude=${lon.toFixed(5)}`
-		+ (options.seaSurface ? "&sea=1" : "") + (options.humidity ? "&humidity=1" : "");
+		+ (options.seaSurface ? "&sea=1" : "");
 	const load = async () => {
 		/** @type {AirAnswer} */
 		const a = await ask(fetch, url);

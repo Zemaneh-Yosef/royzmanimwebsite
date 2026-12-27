@@ -1,7 +1,7 @@
 /**
  * The air behind a place's sunrises and sunsets in one answer, for assets/js/astro/server-air.js:
  *
- *     GET /v1/air?latitude=40.67820&longitude=-73.94420[&sea=1][&humidity=1]      (AirAnswer there)
+ *     GET /v1/air?latitude=40.67820&longitude=-73.94420[&sea=1]      (AirAnswer there)
  *
  * It runs the website's own modules on the machine that keeps the copy of the weather models, so its air is what the
  * website puts together itself, to the last digit: there is no second version of the method to keep in step. When the
@@ -158,7 +158,7 @@ async function air(lat, lon, options) {
 	const status = await copyStatus(), last = lastForecastDay(lon).toString();
 	// what the air depends on beside the place: the runs behind it (ICON-D2-RUC, hourly, has no record there: the hour)
 	const state = [Math.floor(Date.now() / HOUR), ...forecastDomains(lat, lon).map(d => status.runs[d.domain]?.availableAt), last,
-		+options.seaSurfaceTemperature, +options.humidity].join() + "|";
+		+options.seaSurfaceTemperature].join() + "|";
 	const how = { ...options, fetch: local, shared: cellsOf(state), retries: 0 };
 	const place = places.once(`${state}${lat},${lon}`, async () => {
 		const atm = await createOpenMeteoPathAtmosphere(lat, lon, how);
@@ -185,7 +185,7 @@ Deno.serve({ port: PORT, hostname: "127.0.0.1" }, async (req) => {
 	const lat = num("latitude"), lon = num("longitude");
 	if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return reply(400, { error: "latitude and longitude, please" });
 	try {
-		return reply(200, await air(lat, lon, { seaSurfaceTemperature: u.searchParams.get("sea") === "1", humidity: u.searchParams.get("humidity") === "1" }));
+		return reply(200, await air(lat, lon, { seaSurfaceTemperature: u.searchParams.get("sea") === "1" }));
 	} catch (e) {
 		if (e instanceof NotCovered) return reply(404, { error: e.message });
 		console.log(`${lat},${lon}: ${e.message}`);
