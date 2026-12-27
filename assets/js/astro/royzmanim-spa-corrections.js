@@ -3216,9 +3216,10 @@ export default class ROYSPACalculator extends SPACalculator {
 			thrAt = k => thr[k];
 			lowerBound = Math.min(...thr);
 		} else {
-			const thr = new Float64Array(n).fill(NaN);
+			// (NaN is an answer too: a ray that leads nowhere. It is not traced again)
+			const thr = new Float64Array(n).fill(NaN), done = new Uint8Array(n);
 			thrAt = k => {
-				if (Number.isNaN(thr[k])) { const app = appAt(k); thr[k] = app - refrAt(app); }
+				if (!done[k]) { const app = appAt(k); thr[k] = app - refrAt(app); done[k] = 1; }
 				return thr[k];
 			};
 			// every point is at or above the sea horizon over lowFloor (lowSea), so its threshold is at or above
