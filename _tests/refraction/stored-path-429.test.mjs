@@ -82,7 +82,9 @@ globalThis.fetch = async (input) => {
 	const h = url.hostname;
 	if (h.endsWith('open-meteo.com') && url.pathname.startsWith('/v1/')) {
 		calls.om++;
+		if (mode === 'partial' && url.pathname === '/v1/elevation') return json({}, 400);
 		if (mode === '429') { calls.om429++; return json({ error: true, reason: 'Daily API request limit exceeded' }, 429, { 'retry-after': '63851' }); }
+		if (url.pathname === '/v1/elevation') return json({ elevation: url.searchParams.get('latitude').split(',').map(() => 10) });
 		return json(openMeteo(url, 14));
 	}
 	if (h === 'hanetz.royzmanim.com' && url.pathname.endsWith('/v1/path-profiles')) return json(server(url));
@@ -106,11 +108,24 @@ const keyOf = s => s?.key ?? '';
 let failures = 0;
 const check = (cond, what) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}`); if (!cond) failures++; };
 
+// No cache yet. Failed ground heights leave usable paths, but they must not suppress the retry.
+mode = 'partial';
+const partial = await rd.loadRefraction(LAT, LON, { haze: false, force: true });
+await sleep(1500);
+const saved = await rd.readCachedRefraction(LAT, LON);
+check(!!saved?.forecast?.partial && !!partial.provider(tomorrow, 'sunrise', null), 'incomplete path retained offline');
+const sent = calls.om;
+mode = 'ok';
+await rd.loadRefraction(LAT, LON, { haze: false });
+check(calls.om > sent, 'ordinary load retries incomplete air');
+await sleep(1500);
+
 // 1. a working load stores the path forecast
 const first = await rd.loadRefraction(LAT, LON, { haze: false, force: true });
 await sleep(1500);
 const stored1 = await rd.readCachedRefraction(LAT, LON);
 check(stored1?.forecast?.kind === 'path', `first load stores kind "path" (got ${stored1?.forecast?.kind})`);
+check(!stored1.forecast.partial, 'complete path replaces partial air');
 const t1 = first.provider(tomorrow, 'sunrise', null);
 console.log('     first load, tomorrow:', who(t1), keyOf(t1).slice(0, 40));
 

@@ -130,7 +130,7 @@ const CELLS_KEY = `refraction:v${CACHE_VERSION}:cells`;
 export { providerFromNormals, snapshotProvider, providerFromSnapshot } from "../core/refraction-snapshot.js";
 
 /**
- * @typedef {{ fetchedAt: number, table: ProviderSnapshot, cell?: [number, number] | null, kind?: "path" | "fallback", through?: string }} CachedForecast
+ * @typedef {{ fetchedAt: number, table: ProviderSnapshot, cell?: [number, number] | null, kind?: "path" | "fallback", partial?: boolean, through?: string }} CachedForecast
  *   cell: the centre of the weather model's cell Open-Meteo answered from (null: its source reported none)
  *   through: the last day it was asked for (lastForecastDay then, ISO)
  *   kind: "path" = Open-Meteo's path profiles; "fallback" = what stood in when they could not be had (the server's
@@ -660,9 +660,14 @@ async function writeForPlaceNow(place, key, value, kind, cell) {
 		const store = tx.objectStore(STORE);
 		const done = transactionDone(tx);
 		// callbacks, not await, inside the transaction: it must not see an empty event loop turn
+		// A partial first download may finish after a complete one in another tab.
+		// Check in this transaction before changing either the forecast or its cell.
+		const previous = kind === "forecast" && /** @type {CachedForecast} */ (value).partial ? store.get(key) : null;
 		const indexReq = store.get(INDEX_KEY);
 		const cellsReq = store.get(CELLS_KEY);
 		cellsReq.onsuccess = () => {
+			if (previous?.result && isPathForecast(previous.result) && !previous.result.partial
+				&& Date.now() - previous.result.fetchedAt <= FORECAST_MAX_AGE_MS) return;
 			/** @type {string[]} */
 			const old = Array.isArray(indexReq.result) ? indexReq.result : [];
 			const using = inUse.filter(other => other !== id && old.includes(other));
@@ -1153,7 +1158,7 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 	const runs = !options.force && !options.typical && cached?.forecast
 		? await runState(forecastDomains(p.forecast.lat, p.forecast.lon), cached.forecast.fetchedAt, FORECAST_TTL_MS) : null;
 	// a stored fallback is never current: Open-Meteo is asked again (unless a 429's wait still runs, here or remembered from another load)
-	const freshForecast = cached?.forecast && runs?.current && (isPathForecast(cached.forecast) || openMeteoBlockedUntil())
+	const freshForecast = cached?.forecast && runs?.current && ((isPathForecast(cached.forecast) && !cached.forecast.partial) || openMeteoBlockedUntil())
 		&& (cached.forecast.through ?? "") >= lastForecastDay(p.forecast.lon).toString()
 		&& (!options.humidity || snapshotHasHumidity(cached.forecast.table))
 		&& (!options.seaSurface || !snapshotLacksSeaTemperature(cached.forecast.table)) ? cached.forecast : null;
@@ -1441,7 +1446,7 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 			const done = new Promise((/** @type {(stored: void | Promise<void>) => void} */ resolve) => whenIdle(() => {
 				try {
 					/** @type {CachedForecast} */
-					const forecast = { fetchedAt, table: snapshotProvider(provider, null, yesterdayAt(p.forecast.lon), FORECAST_DAYS), cell: cell ?? null, kind, through };
+					const forecast = { fetchedAt, table: snapshotProvider(provider, null, yesterdayAt(p.forecast.lon), FORECAST_DAYS), cell: cell ?? null, kind, through, ...(partial ? { partial: true } : {}) };
 					resolve(writeForPlace(p.forecast, "forecast", forecast, cell));
 				} finally {
 					resolve();                             // it could not be made: nobody waits for it
