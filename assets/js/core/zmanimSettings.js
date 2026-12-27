@@ -16,6 +16,9 @@ export const ZMANIM_SETTING_KEYS = Object.freeze([
 	"hazeTzet", "hazeMaxDelay", "refrHumidity", "seaSurfaceLayer"
 ]);
 
+/** Candle lighting before sunset when the visitor set nothing (0 is a choice: at sunset) */
+const DEFAULT_CANDLE_MINUTES = 20;
+
 /**
  * Where settings come from: `get` is the value in effect (as the page's `urlParams.get(key) ||
  * localStorage.getItem(key)`), `has` whether one was set at all.
@@ -102,7 +105,10 @@ export function zemanimSettings(source, options = {}) {
 	});
 
 	const customTimes = Object.freeze({
-		candleLighting: () => parseInt(source.get("candles")) || 20,
+		candleLighting: () => {
+			const minutes = parseInt(source.get("candles"));
+			return Number.isNaN(minutes) ? DEFAULT_CANDLE_MINUTES : minutes;
+		},
 		/** @returns {MelakhaTzet} */
 		tzeithIssurMelakha: (/** @type {boolean} */ inIsrael) => {
 			if (!(source.get("tzeithIMmin") || "").trim() || isNaN(parseInt(source.get("tzeithIMmin")))) {

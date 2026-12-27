@@ -12,6 +12,7 @@
  * prefetchAround(date) queues the surrounding days behind it, nearest first.
  * Results are kept between visits (visible-sunrise-store.js, loaded here): a day stored from the same data is
  * shown at once and not asked again.
+ * A day whose calculation failed is asked for once more; failing again, the page shows its fallback and nothing is kept.
  */
 
 import { setCachedVisibleSunrise, persistVisibleSunrises, takeStoredVisibleSunrise } from "../core/ROYZmanim.js";
@@ -43,17 +44,24 @@ export default class VisibleSunriseClient {
 		this.geo = null;
 		/** dates asked for and not answered yet (-> the best priority asked), current config @type {Map<string, number>} */
 		this.pending = new Map();
+		/** dates that failed once and were asked for again, current config @type {Set<string>} */
+		this.retried = new Set();
 		/** the date last asked for as "needed now", so repeated asks in one render don't each send a bump */
 		this.lastNow = "";
 		loadVisibleSunriseStore();
 
 		this.slot = registerSunriseSlot({
-			onAnswer: ({ gen, date, ms }) => {
+			onAnswer: ({ gen, date, ms, failed }) => {
 				if (gen !== this.gen || !this.config)
 					return;
-				this.pending.delete(date);
 				const plainDate = Temporal.PlainDate.from(date);
-				setCachedVisibleSunrise(this.config, plainDate, ms);
+				if (failed && !this.retried.has(date)) {
+					this.retried.add(date);
+					this._compute(plainDate, date, this.pending.get(date) ?? 0);
+					return;
+				}
+				this.pending.delete(date);
+				setCachedVisibleSunrise(this.config, plainDate, ms, failed);
 				this.onResult(plainDate);
 			},
 			pendingCount: () => this.pending.size,
@@ -72,6 +80,7 @@ export default class VisibleSunriseClient {
 		this.config = config;
 		this.geo = geoLocation;
 		this.pending.clear();
+		this.retried.clear();
 		if (!config.horizon)
 			return;
 		persistVisibleSunrises(config, geoLocation, refractionStamp);

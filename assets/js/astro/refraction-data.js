@@ -998,6 +998,17 @@ export function printNeedsTypicalAir(last, lon) {
 }
 
 /**
+ * The server's typical air for a print, or null when part of the range could not be had (path-atmosphere.js
+ * prefetch) and there are monthly averages to use for all of it: no step where one source gives way to the other.
+ * @template T
+ * @param {T | null} serverPaths @param {boolean} complete @param {Normals | null | undefined} normals
+ * @returns {T | null}
+ */
+export function oneTypicalSource(serverPaths, complete, normals) {
+	return complete || !normals ? serverPaths : null;
+}
+
+/**
  * The last day the weather forecast is downloaded for at this longitude (ISO): a Saturday (forecastDays).
  * @param {number} lon
  */
@@ -1292,9 +1303,10 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 	if (options.typical) {
 		/** @type {AtmosphereProvider | null} */
 		let serverPaths = null;
+		let complete = true;
 		try {
 			const paths = await createServerPathAtmosphere(serverUrl, lat, lon, { days: 1, typical: true });
-			if (options.prefetch) await paths.prefetch(options.prefetch.from, options.prefetch.days);
+			if (options.prefetch) complete = await paths.prefetch(options.prefetch.from, options.prefetch.days);
 			if (paths.lastError) notes.push(`refraction server: ${paths.lastError.message}`);
 			serverPaths = paths.provider;
 		} catch (e) {
@@ -1312,8 +1324,9 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 		storeHorizon(horizon);
 		storeNormals(normals);
 		notes.push("typical air only (the printed range runs past the forecast)");
+		if (!complete && normals) notes.push("part of the server's typical air is missing: the monthly averages for every day");
 		return {
-			provider: chainProviders(serverPaths, providerFromNormals(normals)),
+			provider: chainProviders(oneTypicalSource(serverPaths, complete, normals), providerFromNormals(normals)),
 			horizon, normals, forecastFetchedAt: null, fromCache: false, haze: await hazeP, notes, horizonRetryS
 		};
 	}

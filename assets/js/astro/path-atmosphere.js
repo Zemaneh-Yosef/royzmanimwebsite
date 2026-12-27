@@ -88,7 +88,7 @@ export async function createServerPathAtmosphere(baseUrl, latitude, longitude, o
 	/** ranges loaded so far, re-requested by refresh() @type {{ from: string, days: number }[]} */
 	const ranges = [];
 
-	/** @param {string} from YYYY-MM-DD @param {number} days */
+	/** @param {string} from YYYY-MM-DD @param {number} days @returns {Promise<Error | null>} why it failed */
 	const load = async (from, days) => {
 		try {
 			const r = await doFetch(`${root}&from=${from}&days=${days}`);
@@ -120,19 +120,31 @@ export async function createServerPathAtmosphere(baseUrl, latitude, longitude, o
 				});
 			}
 			if (json.cycle) cycle = json.cycle;
-			lastError = null;
+			return null;
 		} catch (err) {
-			lastError = /** @type {Error} */ (err);
-			if (options.throwOnError) throw err;
+			return /** @type {Error} */ (err);
 		}
 	};
 
-	/** @param {string} from @param {number} days */
+	/**
+	 * Load a range in parts; those that failed are asked for once more, after the others. lastError is then what
+	 * still failed, if anything did.
+	 * @param {string} from @param {number} days
+	 * @returns {Promise<boolean>} whether every part was answered
+	 */
 	const loadRange = async (from, days) => {
 		const start = new Date(from + 'T00:00:00Z').getTime();
-		for (let k = 0; k < days; k += 120) {
-			await load(new Date(start + k * 86400000).toISOString().slice(0, 10), Math.min(120, days - k));
-		}
+		/** @type {[string, number][]} */
+		const parts = [], failed = [];
+		for (let k = 0; k < days; k += 120)
+			parts.push([new Date(start + k * 86400000).toISOString().slice(0, 10), Math.min(120, days - k)]);
+		for (const part of parts)
+			if (await load(...part)) failed.push(part);
+		lastError = null;
+		for (const part of failed)
+			lastError = await load(...part) ?? lastError;
+		if (lastError && options.throwOnError) throw lastError;
+		return !lastError;
 	};
 
 	const yesterday = new Date(Date.now() - 86400000 + longitude / 15 * 3600000).toISOString().slice(0, 10);
@@ -171,11 +183,12 @@ export async function createServerPathAtmosphere(baseUrl, latitude, longitude, o
 		 * Load a date range (e.g. a whole year before printing a calendar). Requests are split into
 		 * chunks of up to 120 days.
 		 * @param {Temporal.PlainDate} fromDate or "YYYY-MM-DD" @param {number} days
+		 * @returns {Promise<boolean>} whether all of it was answered (loadRange)
 		 */
 		async prefetch(fromDate, days) {
 			const from = fromDate.toString();
 			ranges.push({ from, days });
-			await loadRange(from, days);
+			return loadRange(from, days);
 		},
 		/** Re-request everything loaded so far (picks up new forecasts and a growing climatology). */
 		async refresh() {

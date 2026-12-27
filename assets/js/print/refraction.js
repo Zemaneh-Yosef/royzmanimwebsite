@@ -36,9 +36,10 @@ const SNAPSHOT_MARGIN_DAYS = 14;
  * @param {import("../../libraries/kosherZmanim/kosher-zmanim.js").GeoLocation} geoLocation
  * @param {Temporal.PlainDate} first first printed date (any calendar)
  * @param {Temporal.PlainDate} last last printed date (any calendar)
+ * @param {{ humidity?: boolean }} [options] humidity: the visitor's setting (ZemanimConfig.humidity)
  * @returns {Promise<{ refraction: RefractionData | null, refractionInit: RefractionInit }>}
  */
-export async function loadPrintRefraction(geoLocation, first, last) {
+export async function loadPrintRefraction(geoLocation, first, last, options = {}) {
 	const from = first.withCalendar("iso8601").subtract({ days: SNAPSHOT_MARGIN_DAYS });
 	const to = last.withCalendar("iso8601").add({ days: SNAPSHOT_MARGIN_DAYS });
 	const days = from.until(to, { largestUnit: "day" }).days + 1;
@@ -50,6 +51,7 @@ export async function loadPrintRefraction(geoLocation, first, last) {
 		refraction = await loadRefraction(geoLocation.getLatitude(), geoLocation.getLongitude(), {
 			prefetch: { from, days },
 			heightM: geoLocation.getElevation(),
+			humidity: options.humidity === true,
 			typical: printNeedsTypicalAir(last, geoLocation.getLongitude())
 		});
 		if (refraction.notes.length)

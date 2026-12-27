@@ -1729,8 +1729,9 @@ export function monthlyClimate(normals) {
  * (atmosphere-guard.js: values no air can have, or air more than 45 C from the place's normal when a
  * monthlyClimate provider is in the chain) passes to the next provider.
  * @param {...(((date: Temporal.PlainDate, event: 'sunrise'|'sunset', geo: any) => AtmosphereSpec | null | undefined) | null | undefined)} providers
+ * The place's monthly averages (the chain's monthlyClimate provider, or a chain's in it) are kept beside it as `monthly`.
  * @returns {((date: Temporal.PlainDate, event: 'sunrise'|'sunset', geo: any) => AtmosphereSpec | null)
- *   & { netz?: (date: Temporal.PlainDate) => AtmosphereSpec | null, shkiya?: (date: Temporal.PlainDate) => AtmosphereSpec | null }}
+ *   & { monthly?: any, netz?: (date: Temporal.PlainDate) => AtmosphereSpec | null, shkiya?: (date: Temporal.PlainDate) => AtmosphereSpec | null }}
  */
 export function chainProviders(...providers) {
 	const climate = /** @type {any} */ (providers.find(p => /** @type {any} */ (p)?.climatology));
@@ -1760,6 +1761,8 @@ export function chainProviders(...providers) {
 			return null;
 		};
 	}
+	const monthly = climate ?? providers.map(p => /** @type {any} */ (p)?.monthly).find(Boolean);
+	if (monthly) /** @type {any} */ (chained).monthly = monthly;
 	return chained;
 }
 

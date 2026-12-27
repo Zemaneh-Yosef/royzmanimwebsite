@@ -18,9 +18,11 @@ import { chainProviders, monthlyClimate } from "../astro/royzmanim-spa-correctio
 
 /**
  * What ROYSPACalculator.setAtmosphereProvider accepts. netz, shkiya: the air at the vantage point the day's visible sunrise
- * (sunset) is seen from, for that one alone (null, or not there: the same as the day's others).
+ * (sunset) is seen from, for that one alone (null, or not there: the same as the day's others). monthly: the place's monthly
+ * averages alone, without any day's weather (not there: none at hand).
  * @typedef {((date: Temporal.PlainDate, event: SolarEvent, geo?: import('../../libraries/kosherZmanim/kosher-zmanim.js').GeoLocation) => AtmosphereSpec | null | undefined)
- *           & { netz?: (date: Temporal.PlainDate) => AtmosphereSpec | null | undefined,
+ *           & { monthly?: AtmosphereProvider,
+ *               netz?: (date: Temporal.PlainDate) => AtmosphereSpec | null | undefined,
  *               shkiya?: (date: Temporal.PlainDate) => AtmosphereSpec | null | undefined }} AtmosphereProvider
  */
 
