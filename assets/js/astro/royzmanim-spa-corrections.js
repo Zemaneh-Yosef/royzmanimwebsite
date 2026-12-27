@@ -807,12 +807,14 @@ export function geometricElevation(observerM, targetM, distM, R) {
  *             refraction: (ho:number, aDeg:number, R:number, floorM?:number, near?:NearFloor|null)=>number,
  *             seaHorizon: (ho:number, R:number, floorM?:number, near?:NearFloor|null)=>number,
  *             heightAt?: (ho:number, aDeg:number, R:number, distM:number, floorM?:number, near?:NearFloor|null)=>number,
+ *             boundRefraction?: (ho:number, aDeg:number, R:number, floorM:number)=>number,
  *             maxCurvature?: (zLo:number, zHi:number)=>number,
  *             sharpest?: ()=>number,
  *             minCurvature?: (zLo:number, zHi:number, steepest:number)=>number,
  *             thresholdDip?: (zLo:number, ho:number, R:number)=>number,
  *             fallBelow?: (zLo:number, ho:number, R:number, scale:number)=>((a:number, b:number)=>number)|null,
  *             trapLimit?: (ho:number, aDeg:number, R:number)=>number|null }} Medium
+ *   boundRefraction: refraction, traced to BOUND_RAY_TOLERANCE; path media only
  *   heightAt: the height at ground distance distM of the ray leaving ho at apparent altitude aDeg (rayHeightAt);
  *   path media only (see terrainElevation)
  * @typedef {{ m: number, floorM: number }} NearFloor
@@ -1016,6 +1018,13 @@ function columnInto(t, z, out, o) {
  * hard air, 1e-12 gave each the same as 1e-13.
  */
 const RAY_TOLERANCE = 1e-12;
+/**
+ * RAY_TOLERANCE for the rays that only bound what a vantage point can see (thrFloor), let down past the surface: under half the steps. They led
+ * up to 1.1e-3 deg from where RAY_TOLERANCE's did (380,000 rays of eight areas in random air, ducts among it, 27 December 2026), a ninth of
+ * the THRESHOLD_SLACK_DEG those bounds are lowered by. Not for rays that come near the surface: there even 1e-10 left thresholds up to
+ * 0.1 deg off.
+ */
+const BOUND_RAY_TOLERANCE = 1e-9;
 /** How far (m) a ray held in a duct is followed: about 40 % of the way round the Earth (a choice) */
 const RAY_REACH_M = 1.6e7;
 
@@ -1053,7 +1062,7 @@ function rayTracer(cols, ds, marks) {
 	let cell = cellAfter(cols.length === 1 || ds[0] <= 0 ? 0 : -1), j = 0, piece = 0;
 	let R = 0, eye = 0, th = 0, z = 0, b = 0;
 	/** the next step's length, and whether the slopes at its start are yet to be worked out */
-	let h = 0, fresh = true;
+	let h = 0, fresh = true, tolerance = RAY_TOLERANCE;
 	/** the ray's end (rad), and the distances (rad) on the way where a step ends, with the next one's place */
 	let end = 0, at = 0;
 	/** @type {number[]} */
@@ -1119,9 +1128,9 @@ function rayTracer(cols, ds, marks) {
 		height: 0, angle: 0, distanceM: 0,
 		/** the least height in that step, and the middle of the step (m): the surface under it is the same all along */
 		low: 0, lowM: 0,
-		/** @param {number} ho @param {number} aDeg @param {number} earthM @param {number} distM where it ends @param {NearFloor | null} near */
-		aim(ho, aDeg, earthM, distM, near) {
-			R = earthM; th = 0; z = eye = ho; b = aDeg * DEG; at = 0;
+		/** @param {number} ho @param {number} aDeg @param {number} earthM @param {number} distM where it ends @param {NearFloor | null} near @param {number} [tol] see RAY_TOLERANCE */
+		aim(ho, aDeg, earthM, distM, near, tol = RAY_TOLERANCE) {
+			R = earthM; tolerance = tol; th = 0; z = eye = ho; b = aDeg * DEG; at = 0;
 			end = Math.min(distM, RAY_REACH_M) / R;
 			stops = (near ? [...marks, near.m].sort((x, y) => x - y) : marks).map(d => d / R);
 			enter(cols.length === 1 || ds[0] <= 0 ? 0 : -1);
@@ -1145,7 +1154,7 @@ function rayTracer(cols, ds, marks) {
 				z1 = z + y7(kz, H); b1 = b + y7(kb, H);
 				slopes(7, th + H, z1, b1);
 				// (an error in height moves the ray sideways by its cosine's share, seen from as far as the ray has come)
-				const err = Math.max(Math.abs(off(kb, H)), Math.abs(off(kz, H) * Math.cos(b)) / Math.hypot(R * (th + H), z1 - eye)) / RAY_TOLERANCE;
+				const err = Math.max(Math.abs(off(kb, H)), Math.abs(off(kz, H) * Math.cos(b)) / Math.hypot(R * (th + H), z1 - eye)) / tolerance;
 				// (no number: far too long a step)
 				next = err >= 0 ? H * Math.min(5, Math.max(0.2, 0.9 * Math.pow(err, -0.2))) : H * 0.2;
 				if (err <= 1) break;
@@ -1279,14 +1288,14 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 	 * NaN, and it changes smoothly with aDeg, so the sea horizon is found in a few rays (seaHorizon).
 	 * @param {number} ho @param {number} aDeg @param {number} R @param {number} floorM @param {boolean} probe
 	 * @param {NearFloor | null} [near] the surface near the eye, where it differs (see NearFloor)
-	 * @param {boolean} [clear]
+	 * @param {boolean} [clear] @param {number} [tolerance] see RAY_TOLERANCE
 	 */
-	const run = (ho, aDeg, R, floorM, probe, near = null, clear = false) => {
+	const run = (ho, aDeg, R, floorM, probe, near = null, clear = false, tolerance = RAY_TOLERANCE) => {
 		// straight up: across every layer squarely, so not bent (and tan b has no value there)
 		if (aDeg >= 90) return clear ? Infinity : 0;
 		const zSafe = probe || clear ? safeHeight(R) : Infinity;
 		let least = Infinity;
-		rays.aim(ho, aDeg, R, Infinity, near);
+		rays.aim(ho, aDeg, R, Infinity, near, tolerance);
 		for (;;) {
 			const going = rays.step(), c = rays.low - surfaceAt(rays.lowM, floorM, near);
 			const z = rays.height, b = rays.angle;
@@ -1387,6 +1396,7 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 		nm1: z => nearCol(z)[0],
 		dndh: z => nearCol(z)[1],
 		refraction: trace,
+		boundRefraction: (ho, aDeg, R, floorM) => run(ho, aDeg, R, floorM, false, null, false, BOUND_RAY_TOLERANCE),
 		heightAt: rayHeightAt,
 		// the sharpest bending of a level ray (-dN/dz / (1 + N), per metre) anywhere in [zLo, zHi], every 2 m,
 		// in every column: rays curve more than the Earth (and a ridge can show more than one image) only where
@@ -3230,7 +3240,7 @@ export default class ROYSPACalculator extends SPACalculator {
 				// would meet this one is let down to deepFloor, and the sea horizon need not be known
 				if (!Number.isNaN(seaBound())) {
 					if (app === -Infinity && !Number.isNaN(least)) return least;
-					const a = Math.max(app, seaBound()), r = scale * atm.refraction(ho, a, R, deepFloor);
+					const a = Math.max(app, seaBound()), r = scale * (atm.boundRefraction ?? atm.refraction)(ho, a, R, deepFloor);
 					if (Number.isFinite(r)) {
 						if (app === -Infinity) least = a - r - THRESHOLD_SLACK_DEG;
 						return a - r - THRESHOLD_SLACK_DEG;
