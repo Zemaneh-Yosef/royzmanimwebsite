@@ -3202,7 +3202,7 @@ export default class ROYSPACalculator extends SPACalculator {
 			// highest point, so every point is traced first, as before
 			for (let k = 0; k < n; k++) appAt(k);
 			const maxApp = Math.max(...apps);
-			const table = ladder.upTo(maxApp, atm);
+			const table = ladder().upTo(maxApp, atm);
 			const A = table.a, tab = table.refr, N = tab.length;
 			const lowestAbove = new Float64Array(N + 1).fill(Infinity);
 			for (let k = N - 1; k >= 0; k--)
