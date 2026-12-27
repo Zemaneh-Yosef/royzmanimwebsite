@@ -29,7 +29,9 @@ Keep the query string in CDN cache keys.
 
 * Lift surface pressure hydrostatically to the temperature sensor using its temperature.
   Higher fixed levels start at ground pressure independently. Sunset and terrain adjustments
-  integrate only the remaining height differences. Ground filtering uses surface pressure.
+  integrate only the remaining height differences. The website skips pressure levels at or above
+  the sensor pressure, even when the reported height clears the sensor. Pressure must
+  decrease strictly upwards or the entire path is rejected.
 * The two forecast directions use the same solar centre altitude as the time estimate
   (minus 0.833 degrees). The terrain server retains its existing sun_event.
 * Convert geopotential height H at the source latitude to geometric metres before blending

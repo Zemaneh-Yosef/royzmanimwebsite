@@ -42,7 +42,10 @@ async function variant(name) {
 		code = code.replace(a, b);
 	}
 	if (!['main','all'].includes(name)) {
-		if (name !== 'pressure') replace('p: sensorP', 'p: ps');
+		if (name !== 'pressure') {
+			replace('p: sensorP', 'p: ps');
+			replace('p >= sensorP', 'p >= ps');
+		}
 		if (name !== 'height') replace('return x / (1 - x / GEOPOTENTIAL_R);', 'return h;');
 		if (name !== 'direction') replace('Math.min(1, cosA)', 'Math.min(1, Math.sin(sunAt(ms).dec * DEG) / Math.cos(phi))');
 	}

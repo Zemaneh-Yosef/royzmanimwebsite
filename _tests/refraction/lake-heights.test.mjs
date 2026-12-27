@@ -16,7 +16,7 @@ const STEP = modelCellDeg('icon_seamless', LAT, LON);
 const observer = (a, o) => Math.abs(a - LAT) < 1e-6 && Math.abs(o - LON) < 1e-6;
 
 /** The day's air over cells that are all water, on this terrain. @param {(lat: number, lon: number) => number | null | undefined} terrain @param {(lat: number, lon: number) => number} [cell] */
-async function air(terrain, options = {}, cell = () => 0) {
+async function air(terrain, options = {}, cell = () => 0, { surface = SEA_LEVEL_MB, levels = LEVELS, observerGround = 7 } = {}) {
 	const now = Date.now, asked = { heights: 0 };
 	Date.now = () => DAY + 6 * 3600e3;
 	const fetch = async input => {
@@ -24,7 +24,7 @@ async function air(terrain, options = {}, cell = () => 0) {
 		const las = list('latitude').map(Number), los = list('longitude').map(Number);
 		if (url.pathname.endsWith('/v1/elevation')) {
 			asked.heights++;
-			const elevation = las.map((a, i) => observer(a, los[i]) ? 7 : terrain(a, los[i]));
+			const elevation = las.map((a, i) => observer(a, los[i]) ? observerGround : terrain(a, los[i]));
 			return elevation.includes(undefined) ? new Response('{}', { status: 500 }) : Response.json({ elevation });
 		}
 		const t0 = Date.parse(q.get('start_date')) / 1000, hours = (Date.parse(q.get('end_date')) / 1000 - t0) / 3600 + 24;
@@ -32,13 +32,15 @@ async function air(terrain, options = {}, cell = () => 0) {
 		return Response.json(las.map((a, i) => ({ latitude: a, longitude: los[i], elevation: list('elevation')[i] === 'nan' ? cell(a, los[i]) : Number(list('elevation')[i]),
 			hourly: { time, ...Object.fromEntries(q.get('hourly').split(',').map(v => {
 				const m = /^(temperature|geopotential_height)_(\d+)hPa$/.exec(v);
-				return [v, time.map(() => v === 'temperature_2m' ? 10 : v === 'surface_pressure' ? SEA_LEVEL_MB : m[1] === 'temperature' ? 14 - 0.004 * LEVELS[m[2]] : LEVELS[m[2]])];
+				return [v, time.map(() => v === 'temperature_2m' ? 10 : v === 'surface_pressure' ? surface : m[1] === 'temperature' ? 14 - 0.004 * levels[m[2]] : levels[m[2]])];
 			})) } })));
 	};
 	try {
 		const { createOpenMeteoPathAtmosphere } = await import(`../../assets/js/astro/open-meteo-path.js?lakes=${pages++}`);
 		const atm = await createOpenMeteoPathAtmosphere(LAT, LON, { fetch, models: 'icon_seamless', fallbackModel: null, ...options });
-		return { atm, asked, path: atm.provider(DATE, 'sunset').path.slice(1), whole: atm.provider(DATE, 'sunset').path };
+		const whole = atm.provider(DATE, 'sunset')?.path;
+		assert.ok(whole, String(atm.lastError));
+		return { atm, asked, path: whole.slice(1), whole };
 	} finally { Date.now = now; }
 }
 
@@ -103,4 +105,18 @@ test('pressure levels are geometric metres, terrain stays geometric and pressure
 	const g = 9.780356 * (1 + 0.0052885 / 2 - 0.0000059);
 	const H = first.h / (1 + first.h / 6356766) * g / 9.80665;
 	assert.ok(Math.abs(H - LEVELS[first.p]) < 1e-9);
+});
+
+test('a 925 hPa level above the sensor with higher pressure cannot invalidate the path', async () => {
+	// Synthetic Jerusalem regression. At the fixture latitude H=834 m clears 831.2 m by over 1 m.
+	const sensorP = 924.961, ground = 829.2;
+	const levels = Object.fromEntries(Object.entries(LEVELS).map(([p, h]) => [p, h + (834 - LEVELS[925])]));
+	const { whole } = await air(() => ground, { sunsetAirCorrection: false }, () => ground, {
+		surface: sensorP / sensorFactor, levels, observerGround: ground
+	});
+	assert.ok(whole.length);
+	for (const { levels } of whole) {
+		assert.ok(close(levels[0].p, sensorP));
+		assert.equal(levels[1].p, 900);
+	}
 });

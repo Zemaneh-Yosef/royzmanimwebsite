@@ -712,14 +712,14 @@ async function pathAtmosphere(observers, events, options) {
 		const t2 = at(s, 'temperature_2m', t), ps = at(s, 'surface_pressure', t);
 		if (!Number.isFinite(t2) || !Number.isFinite(ps) || !Number.isFinite(s.elevation)) return null;
 		const h0 = s.elevation + SENSOR_M;
-		// The ground filter below still compares against the original surface pressure.
+		// Pressure must fall from the sensor, even if a higher model level clears the height cutoff.
 		const sensorP = ps * Math.exp(-G0 * SENSOR_M / (R_DRY * (t2 + CELSIUS_ZERO_K)));
 		/** @type {import('./royzmanim-spa-corrections.js').ProfileLevel[]} */
 		const lv = [{ h: h0, t: t2, p: sensorP }];
 		// humidity is optional: a missing value never rejects the profile (the calculator fills it in)
 		if (options.humidity) { const td = at(s, 'dew_point_2m', t); if (Number.isFinite(td)) lv[0].td = td; }
 		for (const p of s.levels) {
-			if (p >= ps) continue;                                   // below the ground here
+			if (p >= sensorP) continue;
 			const z = at(s, `geopotential_height_${p}hPa`, t), tp = at(s, `temperature_${p}hPa`, t);
 			if (!Number.isFinite(z) || !Number.isFinite(tp)) return null;
 			if (z > h0 + 1) {
