@@ -26,7 +26,7 @@ const server = (bad, times) => {
 		if (from === bad && times-- > 0) return new Response('busy', { status: 503 });
 		const events = Array.from({ length: days }, (_, k) => Temporal.PlainDate.from(from).add({ days: k }).toString())
 			.flatMap(date => ['sunrise', 'sunset'].map(event => ({ date, event, source: 'climatology-ncep', profiles: [{ distanceKm: 0, levels }] })));
-		return new Response(JSON.stringify({ events }));
+		return new Response(JSON.stringify({ airVersion: 5, events }));
 	} };
 };
 const start = Temporal.PlainDate.from('2027-01-01'), middle = start.add({ days: 120 });
@@ -84,7 +84,8 @@ test('a failed share is tried once more, and a failure is not stored', async () 
 	const computes = () => workers.map(w => w.got.filter(m => m.type === 'compute').length);
 	const answer = (k, ms, failed) => workers[k].on.message({ data: { job: 'sunrise', slot: 1, gen: client.gen, date: iso, ms, ...(failed ? { failed } : {}) } });
 	const { hasCachedVisibleSunrise } = await import('../../assets/js/core/ROYZmanim.js');
-	const key = [40, -74, 0, 'America/New_York', JSON.stringify({ inversionCorrection: true })].join('|') + '|' + iso;
+	// The v4 storage key must not even supply a temporary result while the v5 trace runs.
+	const key = ['air5', 40, -74, 0, 'America/New_York', JSON.stringify({ inversionCorrection: true })].join('|') + '|' + iso;
 
 	client.request(date);
 	assert.deepEqual(computes(), [1, 1]);
@@ -100,7 +101,7 @@ test('a failed share is tried once more, and a failure is not stored', async () 
 	client.configure(config, geo, 'stamp 2');
 	client.request(date);
 	answer(0, 1000); answer(1, 900);
-	assert.equal(storedVisibleSunrise(key).ms, 900);
+	assert.equal(storedVisibleSunrise(key)?.ms, 900);
 	client.terminate();
 	pool.setWorkerFactory(() => { throw new Error('done'); });
 });

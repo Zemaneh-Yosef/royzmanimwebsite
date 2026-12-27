@@ -74,7 +74,7 @@ function server(url) {
 			events.push({ date: date.toString(), event, source, profiles });
 		}
 	}
-	return { cycle: serverCycle, events };
+	return { airVersion: 5, cycle: serverCycle, events };
 }
 
 globalThis.fetch = async (input) => {

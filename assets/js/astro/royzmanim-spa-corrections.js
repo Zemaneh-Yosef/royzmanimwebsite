@@ -161,11 +161,14 @@
  */
 
 import { SPACalculator, GeoLocation } from '../../libraries/kosherZmanim/kosher-zmanim.js';
+import { GEOPOTENTIAL_R, gravityAtLatitude } from './geopotential.js';
 import { nutation } from './nutation.js';
 import { EARTH_L, EARTH_B, EARTH_R } from './vsop87-earth.js';
 import { deltaT, ut1MinusUtc } from './delta-t.js';
 import { specProblem, groundTemperature, anomalyProblem, report } from './atmosphere-guard.js';
 import { eventSpots } from './event-spots.js';
+
+export { gravityAtLatitude };
 
 /** Seconds by which the inversion correction advances the sunrise (Keller & Hall 2022). */
 const INVERSION_SECONDS = 15;
@@ -307,20 +310,9 @@ const VAPOUR_BETA = 1 - REFR_KW / REFR_K;
 const VAPOUR_LIGHT = 1 - 18.016 / 28.964;
 /** scale height of water vapour above a single measured value (typical 1.5-2.5 km) */
 const VAPOUR_SCALE_M = 2000;
-/** Earth radius of the US1976 geopotential height (m) */
-const GEOPOTENTIAL_R = 6356766;
 /** US1976 temperature nodes above the tropopause: [geopotential height (m), K]; isothermal past the last */
 const US76_UPPER = [[20000, 216.65], [32000, 228.65], [47000, 270.65], [51000, 270.65], [71000, 214.65], [84852, 186.946]];
 const US76_TROPOPAUSE_K = 216.65;
-
-/**
- * Surface gravity (m/s^2) at a geodetic latitude, as REF2023.
- * @param {number} latitudeDeg
- */
-export function gravityAtLatitude(latitudeDeg) {
-	const s = Math.sin(latitudeDeg * DEG), s2 = Math.sin(2 * latitudeDeg * DEG);
-	return 9.780356 * (1 + 0.0052885 * s * s - 0.0000059 * s2 * s2);
-}
 
 /**
  * Saturation vapour pressure over water (mb) at a temperature (C), Bolton (1980).
