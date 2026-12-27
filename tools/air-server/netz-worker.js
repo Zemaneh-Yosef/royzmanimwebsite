@@ -1,4 +1,4 @@
-// Where an area's netz is seen from each day: off the main thread (a horizon is ~20 MB of JSON, a day's point ~0.1 s).
+// Where an area's netz and visible sunset are seen from each day: off the main thread (a horizon is ~20 MB of JSON, each point ~0.1 s).
 import { horizonStamp } from "../../assets/js/astro/netz-air.js";
 import { netzPoints } from "../../assets/js/astro/netz-points.js";
 

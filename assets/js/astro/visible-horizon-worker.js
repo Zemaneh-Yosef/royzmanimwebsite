@@ -20,7 +20,7 @@
  *   { job: 'moon', type: 'compute', id, key, init, params }
  *        init: the RefractionInit (or null) and params: the birkatWorkerParam of the print protocol; key: place +
  *        year + month. A newer request with the same key replaces one still waiting in the queue.
- *   { job: 'netz', id, horizon, lat, lon, dates }   where each date's netz is seen from (netz-points.js)
+ *   { job: 'netz', id, horizon, lat, lon, dates }   where each date's netz and visible sunset are seen from (netz-points.js)
  * Messages out:
  *   { job: 'sunrise', slot, gen, date, ms }
  *   { job: 'moon', id, result: MonthResult | undefined, error?: string, superseded?: true }

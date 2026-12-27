@@ -21,7 +21,8 @@ Docs: https://open-meteo.com/en/docs and https://open-meteo.com/en/docs/dwd-api
 
 1. **Netz** uses the air along the path from the vantage point that sets it. Each day has its own point, found in standard
    air before the forecast is asked for. Everyone in an area gets the same netz.
-2. **Sunset and the other times** keep the air of the person's own place.
+   Since `AIR_VERSION` 4 (December 2026) the **visible sunset** is done the same way, from the point that sees the Sun last.
+2. **The other times** (sea-level and elevated sunrise and sunset, and the rest) keep the air of the person's own place.
 3. **No height adjustment along the path** (`elevation=nan`). Only the observer's own column is moved to the real ground:
    the vantage point's height from our terrain, a person's own from Open-Meteo's elevation API.
 4. **Blending:** points from 10 to 150 km are blended from the four corners around them of a fixed lattice as fine as the
@@ -31,13 +32,13 @@ Docs: https://open-meteo.com/en/docs and https://open-meteo.com/en/docs/dwd-api
 
 | File (`assets/js/astro/`) | What it does |
 |---|---|
-| `netz-points.js` | which vantage point sets each day's netz; runs in the shared worker |
+| `netz-points.js` | which vantage point sets each day's netz, and which its visible sunset; runs in the shared worker |
 | `netz-air.js` | downloads the air of those points; `withNetzAir` puts it beside the place's own air |
 | `open-meteo-path.js` | the path, blending, heights, days (`forecastDays`), cells shared between requests |
 | `refraction-data.js` | storage and reuse (`loadNetzAir`, `FORECAST_REUSE_M`) |
-| `royzmanim-spa-corrections.js` | reads the provider's `netz(date)` for the visible sunrise (`getNetzPoint` finds the point) |
+| `royzmanim-spa-corrections.js` | reads the provider's `netz(date)` for the visible sunrise and `shkiya(date)` for the visible sunset (`getVisiblePoint` finds the point) |
 
-In the stored tables, netz's air is under "date|netz", beside "date|sunrise" and "date|sunset".
+In the stored tables, netz's air is under "date|netz" and the visible sunset's under "date|shkiya", beside "date|sunrise" and "date|sunset".
 
 ## Is it more accurate?
 

@@ -1,15 +1,17 @@
 // @ts-check
 /**
- * netz-points.js — which vantage point of an area each day's netz is seen from, for the forecast there (netz-air.js).
+ * netz-points.js — which vantage point of an area each day's visible sunrise (netz) and sunset (shkiya) is seen from, for
+ * the forecast there (netz-air.js).
  * In standard air: the forecast isn't known yet, and everyone in the area gets the same point whatever they downloaded.
  * Runs in the page's shared worker (visible-horizon-worker.js), or here where there is none.
  */
 
 import { GeoLocation } from "../../libraries/kosherZmanim/kosher-zmanim.js";
 import ROYSPACalculator from "./royzmanim-spa-corrections.js";
+import { OWN_AIR } from "../core/refraction-snapshot.js";
 
 /** @typedef {{ lat: number, lon: number, ground: number }} NetzPoint ground: the height of the ground there, m */
-/** @typedef {Record<string, NetzPoint>} NetzPoints by ISO date (none: no sunrise is seen that day) */
+/** @typedef {Record<string, NetzPoint>} NetzPoints by ISO date and OWN_AIR's name, "2026-12-27|netz" (none: it isn't seen that day) */
 
 /**
  * @param {import("../core/refraction-snapshot.js").Horizon} horizon @param {number} lat @param {number} lon the place
@@ -25,10 +27,12 @@ export async function netzPoints(horizon, lat, lon, dates) {
 	/** @type {NetzPoints} */
 	const out = {};
 	for (const date of dates) {
-		const p = calc.getNetzPoint(Temporal.PlainDate.from(date), geo, horizon, { inversionCorrection: true });
-		if (p) out[date] = { lat: p.lat, lon: p.lon, ground: p.ground };
-		// one day takes up to a tenth of a second or so: let the page (or the worker's messages) in between
-		await new Promise(resolve => setTimeout(resolve, 0));
+		for (const [name, event] of /** @type {[string, "sunrise" | "sunset"][]} */ (Object.entries(OWN_AIR))) {
+			const p = calc.getVisiblePoint(Temporal.PlainDate.from(date), geo, horizon, event, { inversionCorrection: true });
+			if (p) out[`${date}|${name}`] = { lat: p.lat, lon: p.lon, ground: p.ground };
+			// one takes up to a tenth of a second or so: let the page (or the worker's messages) in between
+			await new Promise(resolve => setTimeout(resolve, 0));
+		}
 	}
 	return out;
 }

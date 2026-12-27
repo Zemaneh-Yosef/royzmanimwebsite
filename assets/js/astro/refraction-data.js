@@ -23,7 +23,8 @@
  *     was fetched. Current (no model behind it has published a newer run since: model-runs.js) -> used
  *     with no forecast download; older but within FORECAST_MAX_AGE_MS -> shown at once while a new one
  *     loads (stale-while-revalidate).
- *   - netz's own air (netz-air.js), with the area's horizon: along the path from the vantage points netz is seen from,
+ *   - netz's and the visible sunset's own air (netz-air.js; "netz's" below is both), with the area's horizon: along the
+ *     path from the vantage points they are seen from,
  *     as fresh as the forecast's
  *   - haze (for Tzet by the stars' haze delay, star-nightfall.js): monthly averages + reference (refetched
  *     after HAZE_NORMALS_MAX_AGE_MS) and the evening forecast (again when CAMS has a newer run).
@@ -223,12 +224,14 @@ export function providerWithStoredPath({ stored, fresh, freshPath = null, server
 const placeId = (lat, lon) => `${lat.toFixed(5)},${lon.toFixed(5)}`;
 /** How forecasts' keys end. */
 const FORECAST_KIND = `:forecast${AIR_VERSION}`;
+/** And netz's and shkiya's own air's. */
+const NETZ_KIND = `:netz${AIR_VERSION}`;
 /** @param {string} id */
 const horizonKey = (id) => `refraction:v${CACHE_VERSION}:${id}:horizon:${TERRAIN_VERSION}`;
 /** @param {string} id */
 const forecastKey = (id) => `refraction:v${CACHE_VERSION}:${id}${FORECAST_KIND}`;
 /** @param {string} id */
-const netzKey = (id) => `refraction:v${CACHE_VERSION}:${id}:netz`;
+const netzKey = (id) => `refraction:v${CACHE_VERSION}:${id}${NETZ_KIND}`;
 /** @param {string} id */
 const normalsKey = (id) => `refraction:v${CACHE_VERSION}:${id}:normals`;
 /** @param {string} id */
@@ -236,7 +239,7 @@ const hazeKey = (id) => `refraction:v${CACHE_VERSION}:${id}:haze`;
 /** @param {string} id */
 const skyKey = (id) => `refraction:v${CACHE_VERSION}:${id}:sky`;
 /** Ends of the keys that are current while CACHE_VERSION is (the horizon's also needs TERRAIN_VERSION). */
-const CURRENT_KINDS = [FORECAST_KIND, ":netz", ":normals", ":haze", ":sky", ":climate", `:horizon:${TERRAIN_VERSION}`];
+const CURRENT_KINDS = [FORECAST_KIND, NETZ_KIND, ":normals", ":haze", ":sky", ":climate", `:horizon:${TERRAIN_VERSION}`];
 /**
  * Haze of a reference place (e.g. Jerusalem's average sky, for dawn by the horizon glow): outside the place
  * index, so it never pushes out one of the user's places. Ends in ":haze", so sweepOldEntries keeps it.
@@ -949,6 +952,8 @@ export function providerFromCache(cached) {
 	return cached.netz ? withNetzAir(own ?? (() => null), cached.netz) : own;
 }
 
+/** When the server's new horizon is asked for, after it sent an outdated one: it then says itself when to ask again. */
+const OUTDATED_RETRY_S = 60;
 /** Floor for the next refraction check (e.g. when offline), so a failure doesn't loop. */
 export const MIN_REFRACTION_RECHECK_MS = 60 * 1000;
 
@@ -1180,11 +1185,15 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 	let horizonRetryS = null;
 	/** @param {string} version @param {{ base?: boolean, days?: { from: string, to: string } }} [part] @returns {Promise<Horizon>} */
 	const fetchHorizon = (version, part = {}) => fetchHorizonForArea(serverUrl, p.horizon.lat, p.horizon.lon,
-		{ signal: options.signal, version, moon: options.moon, outline: true, base: wantBase, needed: true, ...part })
+		{ signal: options.signal, version, moon: options.moon, outline: true, base: wantBase, needed: true,
+			// with nothing stored, one from before the server's last change is better than none meanwhile
+			stale: !cached?.horizon, ...part })
 		.then(h => {
 			// a horizon that can't be this place's terrain (atmosphere-guard.js): the stored one, else none
 			if (!guardHorizon(h, lat, lon, "server horizon")) throw new Error("refused (not this place's terrain)");
-			terrainCheckedAt = Date.now();
+			if (h.outdated) horizonRetryS = OUTDATED_RETRY_S;
+			// (an outdated one is compared with the server's terrain the next time, and replaced once the new one is there)
+			terrainCheckedAt = h.outdated ? null : Date.now();
 			return h;
 		});
 	/** @type {Promise<Horizon | null>} */

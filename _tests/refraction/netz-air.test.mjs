@@ -1,7 +1,7 @@
 // Run from the repository root:  node _tests/refraction/netz-air.test.mjs
 // Needs the dev packages temporal-polyfill (in package.json) and fake-indexeddb:  pnpm add -D fake-indexeddb
-// The path forecast blended between the weather model's cells, its days, and netz's own air from the vantage point it is
-// seen from (open-meteo-path.js, netz-air.js, refraction-data.js), against made-up weather: no network.
+// The path forecast blended between the weather model's cells, its days, and netz's and the visible sunset's own air from the vantage
+// point each is seen from (open-meteo-path.js, netz-air.js, refraction-data.js), against made-up weather: no network.
 import 'fake-indexeddb/auto';
 import { Temporal } from 'temporal-polyfill';
 globalThis.Temporal = Temporal;
@@ -100,10 +100,10 @@ check(asked.some(a => a.model === 'gfs_seamless') && asked.some(a => a.model ===
 
 // ── 4. netz's own air ──
 const flat = (from, to, heightM) => Array.from({ length: Math.round((to - from) * 10) + 1 }, (_, i) => ({ azimuthDeg: +(from + i / 10).toFixed(1), distanceKm: 30, heightM }));
-const vantage = (lat, lon, ridge) => ({ lat, lon, ground: 700, height: 701.8, sunrise: flat(50, 130, ridge), sunset: flat(230, 310, ridge) });
+const vantage = (lat, lon, ridge, west) => ({ lat, lon, ground: 700, height: 701.8, sunrise: flat(50, 130, ridge), sunset: flat(230, 310, west) });
 areaSet = { mode: 'vantage', fullHorizons: true, params: { minKm: 1 }, terrain: { layers: 'L', fine: null, algo: 2 },
 	area: { id: 'town', name: 'town', kind: 'test', bbox: [31.7, 35.1, 31.9, 35.3] },
-	points: [vantage(31.75, 35.15, 900), vantage(31.80, 35.24, 600), vantage(31.77, 35.20, 1000)] };
+	points: [vantage(31.75, 35.15, 900, 600), vantage(31.80, 35.24, 600, 900), vantage(31.77, 35.20, 1000, 1000)] };
 const people = [[31.78, 35.22], [31.85, 35.13]];
 const day = Temporal.PlainDate.from('2026-12-25');
 const keyOf = s => s?.key ?? null;
@@ -111,7 +111,8 @@ const at = (lat, lon) => new GeoLocation('x', lat, lon, 750, 'Asia/Jerusalem');
 const times = (d, [lat, lon]) => {
 	const calc = new Calculator();
 	calc.setAtmosphereProvider(d.provider); calc.configureForLocation(at(lat, lon));
-	return { ...calc.getSunrises(day, at(lat, lon), d.horizon), sets: calc.getSunsets(day, at(lat, lon), null).elevated };
+	const sets = calc.getSunsets(day, at(lat, lon), d.horizon);
+	return { ...calc.getSunrises(day, at(lat, lon), d.horizon), sets: sets.elevated, seaSet: sets.seaLevel, seenSet: sets.visible };
 };
 const load = (p, o = {}) => rd.loadRefraction(p[0], p[1], { haze: false, ...o });
 const settle = () => new Promise(r => setTimeout(r, 300));
@@ -122,25 +123,30 @@ const cells = asked.filter(x => x.kind === 'forecast').flatMap(x => x.cells.map(
 check(new Set(cells).size === cells.length, `no weather cell asked for twice (${cells.length})`);
 check(asked.some(x => x.cells?.some(c => c[0] === 31.8 && c[1] === 35.24 && c[2] === '700.0')), 'the vantage point\'s own column at our terrain\'s height');
 check(keyOf(a.provider.netz?.(day))?.includes('@31.80000,35.24000'), 'netz has the air of the point that sees the Sun first');
+check(keyOf(a.provider.shkiya?.(day))?.includes('@31.75000,35.15000') && keyOf(a.provider.shkiya(day)).includes('|sunset|'), 'the visible sunset that of the point that sees it last');
 check(keyOf(a.provider(day, 'sunrise', null))?.includes('@31.78000,35.22000') && keyOf(a.provider(day, 'sunset', null))?.includes('@31.78000,35.22000'),
-	'the other sunrises and the sunset have the person\'s own');
+	'the other sunrises and sunsets have the person\'s own');
 const b = await load(people[1]); await settle();
 const ta = times(a, people[0]), tb = times(b, people[1]);
 // each calculator has its own place's Earth radius, hence not to the millisecond
 check(Math.abs(ta.visible - tb.visible) < 10, `two people in one area: the same netz (${Math.abs(ta.visible - tb.visible).toFixed(1)} ms apart)`);
+check(Math.abs(ta.seenSet - tb.seenSet) < 10, `and the same visible sunset (${Math.abs(ta.seenSet - tb.seenSet).toFixed(1)} ms apart)`);
 check(ta.elevated !== tb.elevated && ta.sets !== tb.sets, 'and each their own sunrise and sunset');
 {
 	const bare = (d, e, g) => a.provider(d, e, g);
 	const t = times({ ...a, provider: bare }, people[0]);
-	check(t.elevated === ta.elevated && t.seaLevel === ta.seaLevel && t.sets === ta.sets, 'netz\'s air changes no other time');
+	check(t.elevated === ta.elevated && t.seaLevel === ta.seaLevel && t.sets === ta.sets && t.seaSet === ta.seaSet, 'their own air changes no other time');
 	// air a few km away is nearly the same here, so another, 20 C colder, to see that netz alone is traced through it
 	const cold = Object.assign((d, e, g) => a.provider(d, e, g), { netz: () => ({ temperatureC: -10, pressureMb: 930, heightM: 700 }) });
 	const c = times({ ...a, provider: cold }, people[0]);
+	const late = times({ ...a, provider: Object.assign((d, e, g) => a.provider(d, e, g), { netz: a.provider.netz, shkiya: cold.netz }) }, people[0]);
+	check(Math.abs(late.seenSet - ta.seenSet) > 1000 && late.visible === ta.visible && late.sets === ta.sets && late.seaSet === ta.seaSet,
+		`other air for the visible sunset moves it alone (by ${((late.seenSet - ta.seenSet) / 1000).toFixed(1)} s)`);
 	check(Math.abs(c.visible - ta.visible) > 1000 && c.elevated === ta.elevated && c.seaLevel === ta.seaLevel && c.sets === ta.sets,
 		`other air for netz moves netz alone (by ${((c.visible - ta.visible) / 1000).toFixed(1)} s)`);
 	const table = JSON.parse(JSON.stringify(snap.snapshotProvider(a.provider, null, day, 1)));
 	const w = times({ ...a, provider: snap.providerFromSnapshot(table, null) }, people[0]);
-	check(w.visible === ta.visible && w.elevated === ta.elevated, 'the same through a worker\'s or a print\'s table');
+	check(w.visible === ta.visible && w.seenSet === ta.seenSet && w.elevated === ta.elevated, 'the same through a worker\'s or a print\'s table');
 }
 
 // ── 5. stored, and used again ──
@@ -178,9 +184,35 @@ check(times(failed, people[0]).visible === ta.visible, 'a failed download: the s
 forecastFails = false;
 setNow('2026-12-27T10:00:00Z'); asked = [];                      // Sunday: a new week
 const sunday = await load(people[0]); await settle();
-check(!!sunday.provider.netz(Temporal.PlainDate.from('2027-01-02')) && asked.some(x => x.end === '2027-01-02'), 'Sunday: downloaded through its Saturday');
+check(['netz', 'shkiya'].every(n => sunday.provider[n](Temporal.PlainDate.from('2027-01-02'))) && asked.some(x => x.end === '2027-01-02'), 'Sunday: downloaded through its Saturday');
 const typical = await load(people[0], { typical: true });
 check(!typical.provider.netz, 'a print in typical air: no forecast for netz');
+
+// ── 6. a place the server is computing again: the horizon from before meanwhile, then the new one ──
+{
+	// another town, a degree north
+	const now = areaSet, town = { ...areaSet, area: { ...areaSet.area, id: 'north', bbox: [32.7, 35.1, 32.9, 35.3] }, points: areaSet.points.map(p => ({ ...p, lat: p.lat + 1 })) };
+	const before = { ...town, outdated: true }, current = { ...town, terrain: { ...town.terrain, algo: 3 } };
+	const place = [32.78, 35.22], urls = [];
+	let ready = false;
+	const answer = globalThis.fetch;
+	globalThis.fetch = async input => {
+		const url = new URL(String(input));
+		if (url.pathname.endsWith('/v1/terrain-version')) return json({ layers: 'L', fine: null, algo: 3 });
+		if (!url.pathname.endsWith('/v1/horizon')) return answer(input);
+		urls.push(url.searchParams.get('stale'));
+		return ready ? json(current) : url.searchParams.get('stale') === '1' ? json(before) : json({ computing: true, retryAfterS: 7, error: 'computing' }, 503);
+	};
+	areaSet = null;
+	const first = await load(place); await settle();
+	check(urls.join() === '1' && first.horizon?.outdated && first.horizonRetryS === 60, 'nothing stored: the old horizon, to be asked again');
+	const second = await load(place); await settle();
+	check(urls.length === 2 && urls[1] === null && second.horizon?.outdated && second.horizonRetryS === 7, 'then the new one is asked for; still computing: the old one kept');
+	ready = true;
+	const third = await load(place); await settle();
+	check(third.horizon?.terrain.algo === 3 && !third.horizon.outdated && !third.horizonRetryS, 'computed: the new one takes its place');
+	globalThis.fetch = answer; areaSet = now;
+}
 
 console.log(failures ? `\n${failures} FAILED` : '\nall passed');
 process.exit(failures ? 1 : 0);

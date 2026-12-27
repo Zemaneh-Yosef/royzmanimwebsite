@@ -4,7 +4,7 @@
  * it exists and the protocol), shared by every job:
  *   - sunrise: VisibleSunriseClient (visible-sunrise-client.js) registers a slot and sends its messages through here
  *   - moon: requestMoon() (used by the Birkat Halevana card, features/levanaWeb.js)
- *   - netz: requestNetzPoints() (where each day's netz is seen from, for its forecast: netz-air.js)
+ *   - netz: requestNetzPoints() (where each day's netz and visible sunset are seen from, for their forecast: netz-air.js)
  * One worker runs both; a vantage set traced whole (every point's whole horizon: fullHorizons) is shared out among
  * more, up to a core each but the page's own, as the apps share each sunrise's rays out among the cores (workers share
  * no memory, so here whole vantage points): each worker holds only every k-th point (so the set is held about once in
@@ -310,7 +310,7 @@ export function registerSunriseSlot(handlers) {
 }
 
 /**
- * Asks where each date's netz is seen from (netz-points.js netzPoints).
+ * Asks where each date's netz and visible sunset are seen from (netz-points.js netzPoints).
  * @param {import("../core/refraction-snapshot.js").Horizon} horizon @param {number} lat @param {number} lon
  * @param {string[]} dates ISO
  * @returns {Promise<import("./netz-points.js").NetzPoints>}

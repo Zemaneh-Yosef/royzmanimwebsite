@@ -17,20 +17,22 @@ import { chainProviders, monthlyClimate } from "../astro/royzmanim-spa-correctio
 /** @typedef {'sunrise'|'sunset'} SolarEvent */
 
 /**
- * What ROYSPACalculator.setAtmosphereProvider accepts. netz: the air at the vantage point the day's visible sunrise is
- * seen from, for that sunrise alone (null, or no netz: the same as the day's other sunrises).
+ * What ROYSPACalculator.setAtmosphereProvider accepts. netz, shkiya: the air at the vantage point the day's visible sunrise
+ * (sunset) is seen from, for that one alone (null, or not there: the same as the day's others).
  * @typedef {((date: Temporal.PlainDate, event: SolarEvent, geo?: import('../../libraries/kosherZmanim/kosher-zmanim.js').GeoLocation) => AtmosphereSpec | null | undefined)
- *           & { netz?: (date: Temporal.PlainDate) => AtmosphereSpec | null | undefined }} AtmosphereProvider
+ *           & { netz?: (date: Temporal.PlainDate) => AtmosphereSpec | null | undefined,
+ *               shkiya?: (date: Temporal.PlainDate) => AtmosphereSpec | null | undefined }} AtmosphereProvider
  */
 
 /**
  * moon: the composite moonrise / moonset horizon, when it was asked for (loadRefraction's moon option).
- * @typedef {HorizonSet & { area?: AreaInfo | null, areaNote?: string, moon?: MoonHorizon | null }} Horizon
+ * outdated: from before the server's last change of method, until it has computed the new one (horizon-client.js stale).
+ * @typedef {HorizonSet & { outdated?: boolean, area?: AreaInfo | null, areaNote?: string, moon?: MoonHorizon | null }} Horizon
  */
 /** @typedef {{ minC: number[], meanC: number[], pressureMb?: number, heightM?: number, sunriseDewC?: number[], sunsetDewC?: number[] }} Normals */
 
 /**
- * Provider results for a date range, keyed "YYYY-MM-DD|sunrise" / "YYYY-MM-DD|sunset" / "YYYY-MM-DD|netz".
+ * Provider results for a date range, keyed "YYYY-MM-DD|" and "sunrise", "sunset", "netz" or "shkiya".
  * Plain JSON: safe for postMessage and JSON.stringify.
  * @typedef {Record<string, AtmosphereSpec>} ProviderSnapshot
  */
@@ -44,9 +46,12 @@ export function providerFromNormals(normals) {
 	return normals ? monthlyClimate(normals) : null;
 }
 
+/** The air of its own a day's visible sunrise and sunset have (AtmosphereProvider), by name, and what each is of. */
+export const OWN_AIR = /** @type {const} */ ({ netz: "sunrise", shkiya: "sunset" });
+
 /**
  * ISO key for a date in any calendar.
- * @param {Temporal.PlainDate} date @param {SolarEvent | 'netz'} event
+ * @param {Temporal.PlainDate} date @param {SolarEvent | keyof typeof OWN_AIR} event
  */
 function snapshotKey(date, event) {
 	return `${date.withCalendar("iso8601").toString({ calendarName: "never" })}|${event}`;
@@ -71,8 +76,10 @@ export function snapshotProvider(provider, geo, from, days) {
 			const spec = provider(date, event, geo);
 			if (spec) table[snapshotKey(date, event)] = spec;
 		}
-		const netz = provider.netz?.(date);
-		if (netz) table[snapshotKey(date, "netz")] = netz;
+		for (const own of /** @type {(keyof typeof OWN_AIR)[]} */ (Object.keys(OWN_AIR))) {
+			const spec = provider[own]?.(date);
+			if (spec) table[snapshotKey(date, own)] = spec;
+		}
 	}
 	return table;
 }
@@ -111,6 +118,7 @@ export function providerFromSnapshot(table, normals) {
 	/** @type {AtmosphereProvider} */
 	const fromTable = (date, event) => table?.[snapshotKey(date, event)] ?? null;
 	fromTable.netz = (date) => table?.[snapshotKey(date, "netz")] ?? null;
+	fromTable.shkiya = (date) => table?.[snapshotKey(date, "shkiya")] ?? null;
 	return chainProviders(fromTable, providerFromNormals(normals));
 }
 

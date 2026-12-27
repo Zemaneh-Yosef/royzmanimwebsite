@@ -1729,7 +1729,8 @@ export function monthlyClimate(normals) {
  * (atmosphere-guard.js: values no air can have, or air more than 45 C from the place's normal when a
  * monthlyClimate provider is in the chain) passes to the next provider.
  * @param {...(((date: Temporal.PlainDate, event: 'sunrise'|'sunset', geo: any) => AtmosphereSpec | null | undefined) | null | undefined)} providers
- * @returns {((date: Temporal.PlainDate, event: 'sunrise'|'sunset', geo: any) => AtmosphereSpec | null) & { netz?: (date: Temporal.PlainDate) => AtmosphereSpec | null }}
+ * @returns {((date: Temporal.PlainDate, event: 'sunrise'|'sunset', geo: any) => AtmosphereSpec | null)
+ *   & { netz?: (date: Temporal.PlainDate) => AtmosphereSpec | null, shkiya?: (date: Temporal.PlainDate) => AtmosphereSpec | null }}
  */
 export function chainProviders(...providers) {
 	const climate = /** @type {any} */ (providers.find(p => /** @type {any} */ (p)?.climatology));
@@ -1751,12 +1752,15 @@ export function chainProviders(...providers) {
 		}
 		return null;
 	};
-	// netz's own air (setAtmosphereProvider), from the first that has it
-	const netz = providers.map(p => /** @type {any} */ (p)?.netz).filter(Boolean);
-	return netz.length ? Object.assign(chained, { netz: (/** @type {Temporal.PlainDate} */ date) => {
-		for (const n of netz) { const spec = n(date); if (spec) return spec; }
-		return null;
-	} }) : chained;
+	// the visible sunrise's and sunset's own air (setAtmosphereProvider), from the first that has it
+	for (const own of ['netz', 'shkiya']) {
+		const from = providers.map(p => /** @type {any} */ (p)?.[own]).filter(Boolean);
+		if (from.length) /** @type {any} */ (chained)[own] = (/** @type {Temporal.PlainDate} */ date) => {
+			for (const f of from) { const spec = f(date); if (spec) return spec; }
+			return null;
+		};
+	}
+	return chained;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -2068,7 +2072,7 @@ export default class ROYSPACalculator extends SPACalculator {
 		this._thresholdCache = new WeakMap();
 		/** per HorizonSet, the point that gave each event's best time last (traced first next time) @type {WeakMap<object, Record<string, HorizonSetPoint>>} */
 		this._setWinners = new WeakMap();
-		/** while a horizon set's sunrises or sunsets are found: its sunrise has netz's own air (_terrainAir) */
+		/** while a horizon set's sunrises or sunsets are found: they have air of their own (_terrainAir) */
 		this._ofSet = false;
 		this._seaSurfaceLayer = false;
 		this._humidity = false;
@@ -2180,11 +2184,12 @@ export default class ROYSPACalculator extends SPACalculator {
 	 * The provider receives (date, 'sunrise'|'sunset', geoLocation) and returns
 	 * { temperatureC, pressureMb?, heightM?, dewPointC?, relativeHumidity? }, { path }, or null to fall back
 	 * to the default model for that event.
-	 * It may have netz(date) beside it: the air at the vantage point the day's visible sunrise is seen from, for a horizon
-	 * set's visible sunrise alone; without it, or where it returns null, that sunrise has the air of the day's others.
+	 * It may have netz(date) and shkiya(date) beside it: the air at the vantage point the day's visible sunrise (sunset) is
+	 * seen from, for a horizon set's alone; without it, or where it returns null, that one has the air of the day's others.
 	 * Pass null to remove.
 	 * @param {(((date: Temporal.PlainDate, event: 'sunrise'|'sunset', geoLocation: any) => AtmosphereSpec | null | undefined)
-	 *   & { netz?: (date: Temporal.PlainDate) => AtmosphereSpec | null | undefined }) | null} provider
+	 *   & { netz?: (date: Temporal.PlainDate) => AtmosphereSpec | null | undefined,
+	 *       shkiya?: (date: Temporal.PlainDate) => AtmosphereSpec | null | undefined }) | null} provider
 	 */
 	setAtmosphereProvider(provider) {
 		this._atmosphereProvider = provider;
@@ -2278,16 +2283,16 @@ export default class ROYSPACalculator extends SPACalculator {
 	}
 
 	/**
-	 * The air a sunrise or sunset over the terrain is seen through: a horizon set's sunrise (_fromSet) through netz's own
-	 * where the provider has it (setAtmosphereProvider), else as _atmosphereFor.
+	 * The air a sunrise or sunset over the terrain is seen through: a horizon set's (_fromSet) through its own where the
+	 * provider has it (setAtmosphereProvider), else as _atmosphereFor.
 	 * @param {Temporal.PlainDate} date @param {'sunrise'|'sunset'} event @param {GeoLocation} geo
 	 * @returns {AtmosphereSpec | null}
 	 */
 	_terrainAir(date, event, geo) {
 		const provider = this._atmosphereProvider;
 		if (!provider) return null;
-		if (this._ofSet && event === 'sunrise') {
-			const spec = provider.netz?.(date);
+		if (this._ofSet) {
+			const spec = event === 'sunrise' ? provider.netz?.(date) : provider.shkiya?.(date);
 			if (spec && !specProblem(spec) && !anomalyProblem(spec, date, geo)) return spec;
 		}
 		return provider(date, event, geo) ?? null;
@@ -2445,12 +2450,14 @@ export default class ROYSPACalculator extends SPACalculator {
 	}
 
 	/**
-	 * Where a horizon set's visible sunrise is seen from: the vantage point that sees the Sun first (null if none does).
-	 * @param {Temporal.PlainDate} date @param {GeoLocation} geoLocation @param {HorizonSet} set @param {VisibleOptions} [options]
+	 * Where a horizon set's visible sunrise (sunset) is seen from: the vantage point that sees the Sun first (last); null
+	 * if none does.
+	 * @param {Temporal.PlainDate} date @param {GeoLocation} geoLocation @param {HorizonSet} set @param {'sunrise'|'sunset'} event
+	 * @param {VisibleOptions} [options]
 	 * @returns {HorizonSetPoint | null}
 	 */
-	getNetzPoint(date, geoLocation, set, options = {}) {
-		const best = this._fromSet(date, geoLocation, set, 'sunrise', options, true)[0];
+	getVisiblePoint(date, geoLocation, set, event, options = {}) {
+		const best = this._fromSet(date, geoLocation, set, event, options, true)[0];
 		return best ? set.points.find(p => p.lat === best.lat && p.lon === best.lon && p.height === best.height) ?? null : null;
 	}
 

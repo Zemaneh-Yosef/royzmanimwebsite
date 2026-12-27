@@ -69,8 +69,8 @@
  * column at the observer is one cell's, at the ground's real height; from NEAREST_KM on one cell will do (0.3 s at most).
  * Against 2,207 observed sunrises (ERA5 air) no height adjustment was 0.75 s nearer (rms 11.7 s; 12.5 s with it).
  *
- * Netz. The visible sunrise is seen from a vantage point, which can be kilometres from the person: its air is the air
- * of that point (createOpenMeteoNetzAtmosphere), the same for everyone in the area.
+ * Netz. The visible sunrise is seen from a vantage point, which can be kilometres from the person, and so is the visible
+ * sunset: their air is the air of that point (createOpenMeteoSpotsAtmosphere), the same for everyone in the area.
  *
  * Cost per refresh: the points' heights (the elevation API, once a page), then one or two forecast requests (the chosen
  * model; GFS only for the days after where the chosen model may have ended), plus marine for the sea points when sea
@@ -94,9 +94,10 @@ const R_EARTH = 6371008.8;
 /**
  * How the air is put together. Change it when that changes: forecasts stored before are then left alone, and so are the
  * answers of a server still putting it together the old way (server-air.js). 2: blended between the model's cells;
- * 3: sunset corrected by the share of land among them, ground heights from our own terrain, lakes at their own height
+ * 3: sunset corrected by the share of land among them, ground heights from our own terrain, lakes at their own height;
+ * 4: the visible sunset's from its own vantage point, as the visible sunrise's
  */
-export const AIR_VERSION = 3;
+export const AIR_VERSION = 4;
 
 export const DEFAULT_DISTANCES_KM = [0, 10, 25, 50, 100, 150, 200, 300, 400];
 // Pressure levels used. Above 700 mb (~3 km) the calculator uses the standard atmosphere; rays at the
@@ -392,12 +393,12 @@ export function createOpenMeteoPathAtmosphere(latitude, longitude, options = {})
 }
 
 /**
- * The air along the paths of the visible sunrises, each day's from its own vantage point: `netz(date)`.
+ * The air along the paths of the visible sunrises (sunsets), each day's from its own vantage point: `ofDay(date)`.
  * @param {(Observer & { dates: NonNullable<Observer['dates']> })[]} spots the vantage points, each with its dates
- * @param {PathOptions} [options]
+ * @param {'sunrise'|'sunset'} event @param {PathOptions} [options]
  */
-export function createOpenMeteoNetzAtmosphere(spots, options = {}) {
-	return pathAtmosphere(spots, ['sunrise'], options);
+export function createOpenMeteoSpotsAtmosphere(spots, event, options = {}) {
+	return pathAtmosphere(spots, [event], options);
 }
 
 /** @param {{ year: number, month: number, day: number }} d */
@@ -756,10 +757,10 @@ async function pathAtmosphere(observers, events, options) {
 	return {
 		/** the air at the (first) observer's sunrises and sunsets @type {(date: any, event: 'sunrise'|'sunset', geo?: any) => ({ path: PathProfile[], key: string } | null)} */
 		provider: (date, event) => events.includes(event) ? airAt(0, date, event) : null,
-		/** the air at a day's sunrise from that day's own vantage point; null on a day none was given for */
-		netz(/** @type {{ year: number, month: number, day: number }} */ date) {
+		/** the air at a day's (first) event from that day's own vantage point; null on a day none was given for */
+		ofDay(/** @type {{ year: number, month: number, day: number }} */ date) {
 			const i = observerOn.get(dateKey(date));
-			return i === undefined ? null : airAt(i, date, 'sunrise');
+			return i === undefined ? null : airAt(i, date, events[0]);
 		},
 		async refresh() {
 			shared = new Map();

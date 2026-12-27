@@ -32,7 +32,7 @@
  * @typedef {{ south: number, west: number, north: number, east: number }} BoundingBox
  * @typedef {{ radiusKm?: number, bbox?: BoundingBox | [number, number, number, number], area?: boolean, gridM?: number, eyeM?: number,
  *             heightM?: number, minKm?: number, moon?: boolean, outline?: boolean, base?: boolean, needed?: boolean,
- *             days?: { from: string, to: string }, version?: string, fetch?: typeof fetch,
+ *             days?: { from: string, to: string }, stale?: boolean, version?: string, fetch?: typeof fetch,
  *             signal?: AbortSignal }} HorizonOptions
  *   radiusKm: 0 (default) = the exact coordinates; > 0 = search a grid of spots and the peaks within that
  *             radius (one peak per 1 km square at most, as ChaiTables' Mosaic Search; the server caps the
@@ -59,6 +59,9 @@
  *             A server without this, or with an older shortlist, sends both.
  *   days:     only the directions the Sun passes on these dates (ISO, inclusive), a tenth of the download or less, for
  *             a place's first visit; the set's `window` repeats them (none: it is whole, from a server without this).
+ *   stale:    where the server is computing this place again after a change of its method, the horizon from before it, at
+ *             once, instead of HorizonPendingError: the set then says `outdated` (and terrainOf gives its own terrain).
+ *             Ask again without it for the new one. Left out for places that have none, and by servers without this.
  *   version:  any string, sent as &v=; the server ignores it, but a new value is a new URL, so browsers
  *             re-fetch instead of using a cached copy (horizons are cached for up to 30 days). Change it
  *             when the server's terrain data changes (fetchTerrainVersion tells when it has, per place).
@@ -77,6 +80,7 @@ export async function fetchHorizon(baseUrl, lat, lon, options = {}) {
 	q.set('packed', '1');
 	if (options.base === false) q.set('base', '0');
 	if (options.needed) q.set('needed', '1');
+	if (options.stale) q.set('stale', '1');
 	if (options.days) {
 		q.set('from', options.days.from);
 		q.set('to', options.days.to);
@@ -85,7 +89,7 @@ export async function fetchHorizon(baseUrl, lat, lon, options = {}) {
 	if (cache.has(url)) return cache.get(url);
 	const p = getJson(url, options, 'horizon').then(unpackHorizonSet);
 	cache.set(url, p);
-	p.catch(() => cache.delete(url));
+	p.then(set => { if (set.outdated) cache.delete(url); }, () => cache.delete(url));
 	return p;
 }
 
