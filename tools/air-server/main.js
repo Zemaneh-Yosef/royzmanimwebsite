@@ -17,7 +17,7 @@
 import { createOpenMeteoPathAtmosphere, AIR_VERSION } from "../../assets/js/astro/open-meteo-path.js";
 import { fetchNetzAir } from "../../assets/js/astro/netz-air.js";
 import { forecastDomains } from "../../assets/js/astro/model-runs.js";
-import { hasHoles, OUR_HEIGHTS_URL } from "../../assets/js/astro/open-meteo-server.js";
+import { copyCovers, copyIsCurrent, hasHoles, OUR_HEIGHTS_URL } from "../../assets/js/astro/open-meteo-server.js";
 import { areaContains } from "../../assets/js/astro/horizon-client.js";
 import { lastForecastDay, yesterdayAt } from "../../assets/js/astro/refraction-data.js";
 import { snapshotProvider } from "../../assets/js/core/refraction-snapshot.js";
@@ -30,8 +30,8 @@ const SEA = env("AIR_SEA", FORECASTS);
 const TERRAIN = env("AIR_TERRAIN", "http://127.0.0.1:8787");
 
 const HOUR = 3600000;
-/** As the website's (open-meteo-server.js MAX_COPY_AGE_MS): a copy not checked for this long isn't used. */
-const MAX_COPY_AGE_MS = HOUR;
+/** The sea temperatures' name in runs.json. */
+const SEA_DOMAIN = "meteofrance_sea_surface_temperature";
 /** As the website's (refraction-data.js TERRAIN_CHECK_MS): an area's horizon is looked at again after this. */
 const HORIZON_AGE_MS = 24 * HOUR;
 /** A horizon the terrain server has takes it under a second; one it must still compute, minutes. */
@@ -46,6 +46,7 @@ const MAX_CELLS = 1000, MAX_ANSWERS = 200, MAX_AREAS = 2000;
 const DIGITS = { t: 4, td: 4, h: 3, p: 4, rh: 2, skinC: 4 };
 const trim = (/** @type {string} */ k, /** @type {any} */ v) => typeof v === "number" && k in DIGITS ? Number(v.toFixed(DIGITS[k])) : v;
 
+const TOO_OLD = "the copy is too old";
 class NotCovered extends Error {}
 
 /** A Map that forgets the least lately used. */
@@ -88,18 +89,20 @@ function cellsOf(state) {
 	};
 }
 
-/** The website's requests to Open-Meteo and for our ground heights, answered here. */
-async function local(url) {
+/** The website's requests to Open-Meteo and for our ground heights, answered here: as long as the copy of the models asked for is up to date. */
+const localWith = (status) => async (url) => {
 	const u = new URL(url);
 	if (u.origin + u.pathname === OUR_HEIGHTS_URL) return fetch(`${TERRAIN}/v1/elevation${u.search}`, { signal: AbortSignal.timeout(30000) });
 	const root = { "api.open-meteo.com": FORECASTS, "marine-api.open-meteo.com": SEA }[u.hostname];
 	if (!root) throw new Error(`not asked from here: ${u.hostname}`);
+	if (u.hostname === "api.open-meteo.com" && u.pathname === "/v1/forecast" && !copyCovers(status, url)) throw new Error(TOO_OLD);
+	if (u.hostname === "marine-api.open-meteo.com" && !copyIsCurrent(status, [SEA_DOMAIN])) throw new Error(`${TOO_OLD} (sea)`);
 	const r = await fetch(root + u.pathname + u.search, { signal: AbortSignal.timeout(30000) });
 	if (u.pathname !== "/v1/forecast" || !r.ok) return r;
 	const text = await r.text();
 	if (hasHoles(JSON.parse(text))) throw new NotCovered("outside the copy's regions");
 	return new Response(text, { headers: r.headers });
-}
+};
 
 /** Off the main thread, in a worker of its own each time: a horizon takes hundreds of MB, given back only when it ends. */
 function lookAt(job) {
@@ -147,19 +150,16 @@ function areaOf(lat, lon, last) {
 	return null;
 }
 
-/** runs.json, or an error when the copy is too old to use. */
-async function copyStatus() {
-	const s = JSON.parse(await Deno.readTextFile(RUNS_FILE));
-	if (!(Date.now() - s.refreshedAt < MAX_COPY_AGE_MS)) throw new Error("the copy is too old");
-	return s;
-}
-
 async function air(lat, lon, options) {
-	const status = await copyStatus(), last = lastForecastDay(lon).toString();
+	const status = JSON.parse(await Deno.readTextFile(RUNS_FILE)), last = lastForecastDay(lon).toString();
+	const domains = forecastDomains(lat, lon).map(d => d.domain);
+	if (!copyIsCurrent(status, domains)) throw new Error(TOO_OLD);
+	// what was made while a model was up to date isn't given out once it has fallen behind (the paths reach past the place's own models)
+	const behind = Object.keys(status.runs).filter(d => !copyIsCurrent(status, [d]));
 	// what the air depends on beside the place: the runs behind it (ICON-D2-RUC, hourly, has no record there: the hour)
-	const state = [AIR_VERSION, Math.floor(Date.now() / HOUR), ...forecastDomains(lat, lon).map(d => status.runs[d.domain]?.availableAt), last,
+	const state = [AIR_VERSION, Math.floor(Date.now() / HOUR), ...domains.map(d => status.runs[d]?.availableAt), behind.join("+"), last,
 		+options.seaSurfaceTemperature].join() + "|";
-	const how = { ...options, fetch: local, shared: cellsOf(state), retries: 0 };
+	const how = { ...options, fetch: localWith(status), shared: cellsOf(state), retries: 0 };
 	const place = places.once(`${state}${lat},${lon}`, async () => {
 		const atm = await createOpenMeteoPathAtmosphere(lat, lon, how);
 		if (atm.lastError) throw atm.lastError;

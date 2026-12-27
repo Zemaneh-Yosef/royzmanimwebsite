@@ -12,13 +12,16 @@
  *   hosted only    sea temperatures, path forecasts with humidity (an option, off by default: our copy has none, and would
  *                  answer with nulls), and any other address (a paid one)
  *
- * <url>/runs.json says when our copy was last found up to date with open-meteo.com's, and when each model's newest run
- * reached it. Read before the first request: no answer, or a copy not checked for MAX_COPY_AGE_MS, and the hosted
- * service is asked as if ours did not exist. model-runs.js reads the runs from it, since a run reaches our copy some
+ * <url>/runs.json says when each model of our copy was last found up to date with open-meteo.com's, and when its newest run
+ * reached it. Read before the first request: no answer, or no model checked within MAX_COPY_AGE_MS, and the hosted
+ * service is asked as if ours did not exist. A model that has fallen behind alone is asked of the hosted service, at the
+ * places it covers; the others stay ours (copyCovers). model-runs.js reads the runs from it, since a run reaches our copy some
  * minutes after open-meteo.com.
  *
  * It answers royzmanim.com and the apps only: on any other address (a local copy of the site) the hosted service is asked.
  */
+
+import { modelDomains } from './model-domains.js';
 
 /** Our terrain server's ground heights: the terrain the horizons are made from, bare earth where Open-Meteo's are a 90 m surface model. */
 export const OUR_HEIGHTS_URL = 'https://hanetz.royzmanim.com/selfhost/v1/elevation';
@@ -44,7 +47,25 @@ const MAX_COPY_AGE_MS = 60 * 60 * 1000;
 /** Requests of one address wait their turn there, 20 s at most (deploy/open-meteo in its repository), so past this it isn't coming. */
 const ANSWER_TIMEOUT_MS = 30000;
 
-/** @typedef {{ refreshedAt: number, runs: Record<string, { availableAt: number, intervalMs: number }> }} ServerStatus */
+/**
+ * runs.json. checkedAt: when the model was last found up to date; refreshedAt: the oldest of these, and a server's from before
+ * checkedAt has only that (epoch ms).
+ * @typedef {{ refreshedAt: number, runs: Record<string, { availableAt: number, intervalMs: number, checkedAt?: number }> }} ServerStatus
+ */
+
+/** Whether the copy of these models is up to date. @param {ServerStatus} s @param {string[]} domains */
+export const copyIsCurrent = (s, domains) =>
+	domains.every(d => Date.now() - (s.runs[d]?.checkedAt ?? s.refreshedAt) < MAX_COPY_AGE_MS);
+
+/** Whether any of the copy is. @param {ServerStatus} s */
+export const copyIsUsable = s => ['', ...Object.keys(s.runs)].some(d => copyIsCurrent(s, [d]));
+
+/** Whether the copy is up to date for all the places of a forecast request. @param {ServerStatus} s @param {string} url */
+export function copyCovers(s, url) {
+	const q = new URL(url).searchParams, lons = (q.get('longitude') ?? '').split(',');
+	const domains = (q.get('latitude') ?? '').split(',').flatMap((lat, i) => modelDomains(q.get('models') ?? '', Number(lat), Number(lons[i])));
+	return copyIsCurrent(s, [...new Set(domains)]);
+}
 
 /** @type {{ at: number, p: Promise<ServerStatus | null>, bad: boolean } | null} */
 let status = null;
@@ -59,7 +80,7 @@ export function openMeteoServerStatus() {
 			const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(STATUS_TIMEOUT_MS) : undefined;
 			const r = await fetch(`${SERVER.url}/runs.json`, { cache: 'no-cache', signal });
 			const j = r.ok ? await r.json() : null;
-			if (j?.runs && Date.now() - j.refreshedAt < MAX_COPY_AGE_MS) return j;
+			if (j?.runs && copyIsUsable(j)) return j;
 		} catch { /* out of reach */ }
 		entry.bad = true;
 		return null;
@@ -73,7 +94,7 @@ export const openMeteoServerUrl = () => SERVER.url;
 
 /** The status, come with another answer of the server's (server-air.js). @param {ServerStatus} s */
 export function noteOpenMeteoServerStatus(s) {
-	const ok = Date.now() - s.refreshedAt < MAX_COPY_AGE_MS;
+	const ok = copyIsUsable(s);
 	status = { at: Date.now(), p: Promise.resolve(ok ? s : null), bad: !ok };
 }
 
@@ -152,11 +173,11 @@ async function heights(doFetch, hosted, rest) {
 export async function fromServerOrHosted(doFetch, url, hosted) {
 	const own = counterpart(url);
 	if (!own) return hosted(url);
-	const up = !!await openMeteoServerStatus();
+	const now = await openMeteoServerStatus(), up = !!now;
 	if (own.first) {
 		/** @param {string} u */
 		const oursFirst = async u => {
-			if (up && openMeteoServerUp()) {
+			if (now && openMeteoServerUp() && (new URL(u).pathname !== '/v1/forecast' || copyCovers(now, u))) {
 				try {
 					const j = await ask(doFetch, /** @type {{ url: string }} */ (counterpart(u)).url);
 					if (!hasHoles(j)) return j;

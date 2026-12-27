@@ -114,6 +114,30 @@ for (const [what, st] of /** @type {[string, () => any][]} */ ([['old', () => js
 	runs = st;
 	check((await get(PATH))[0].from === 'hosted' && asked.join() === 'status,hosted', `a status that is ${what}: straight to the hosted service`);
 }
+// one model behind: runs.json with each model's own check
+const all = ['dwd_icon', 'dwd_icon_eu', 'dwd_icon_d2', 'ncep_hrrr_conus', 'ncep_gfs013', 'ncep_gfs025', 'cmc_gem_gdps', 'cmc_gem_rdps', 'cmc_gem_hrdps'];
+const behind = (/** @type {string[]} */ late) => () => json({ refreshedAt: now - (late.length ? 2 * 3600e3 : 60e3), runs: Object.fromEntries(all.map(d =>
+	[d, { availableAt: now - 4 * 3600e3, intervalMs: 21600e3, checkedAt: now - (late.includes(d) ? 2 * 3600e3 : 60e3) }])) });
+const at = (/** @type {string} */ model, /** @type {string} */ lat, /** @type {string} */ lon) =>
+	`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=temperature_2m&models=${model}`;
+const BROOKLYN = at('gfs_seamless', '40.65', '-73.95'), VENICE = at('icon_seamless', '45.44', '12.32'), JERUSALEM = at('icon_seamless', '31.77', '35.22'),
+	TORONTO = at('gem_seamless', '43.65', '-79.38');
+for (const [late, who] of /** @type {[string[], string][]} */ ([[[], 'own,own,own,own'], [['ncep_hrrr_conus'], 'hosted,own,own,own'],
+	[['dwd_icon_d2'], 'own,hosted,own,own'], [['dwd_icon'], 'own,hosted,hosted,own'], [['cmc_gem_rdps'], 'own,own,own,hosted'], [all, 'hosted,hosted,hosted,hosted']])) {
+	fresh();
+	runs = behind(late);
+	const got = [];
+	for (const u of [BROOKLYN, VENICE, JERUSALEM, TORONTO]) got.push((await get(u))[0].from);
+	check(got.join() === who, `behind: ${late.length === all.length ? 'all' : late.join() || 'none'}: Brooklyn, Venice, Jerusalem, Toronto from ${who}`);
+}
+fresh();
+runs = behind(['dwd_icon_d2']);
+check((await get(at('icon_seamless', '42.9,43.4', '12,12')))[0].from === 'hosted', 'a path reaching into the area of the model behind: the hosted service');
+now += 6 * 60e3;
+hosted = () => json({ last_run_availability_time: now / 1000 - 60, update_interval_seconds: 10800 });
+const H = 'https://api.open-meteo.com/data/';
+check((await runState([{ host: H, domain: 'dwd_icon_eu' }], now - 1800e3, 1)).current, "a run: our copy's, for a model that is up to date there");
+check(!(await runState([{ host: H, domain: 'dwd_icon_d2' }], now - 1800e3, 1)).current, '  and the official one for the model behind, which is asked of the hosted service');
 runs = good;
 
 fresh();

@@ -14,11 +14,12 @@
  * the model's update interval has passed since it was fetched. Where no record can be read at all (offline),
  * `fallbackTtlMs` is the age limit.
  *
- * While our own server answers the forecasts (open-meteo-server.js), a run is out when it has reached that copy.
+ * While our own server answers a model's forecasts (open-meteo-server.js), its run is out when it has reached that copy.
  */
 
 import { chooseOpenMeteoModel } from './open-meteo-path.js';
-import { openMeteoServerStatus } from './open-meteo-server.js';
+import { copyIsCurrent, openMeteoServerStatus } from './open-meteo-server.js';
+import { inBox, modelDomains } from './model-domains.js';
 
 const FORECAST_DATA = 'https://api.open-meteo.com/data/';
 const AIR_QUALITY_DATA = 'https://air-quality-api.open-meteo.com/data/';
@@ -31,9 +32,6 @@ const STALE_INTERVALS = 3;
 
 /** @typedef {{ host: string, domain: string }} Domain */
 
-/** @param {number} lat @param {number} lon @param {number} s @param {number} n @param {number} w @param {number} e */
-const inBox = (lat, lon, s, n, w, e) => lat >= s && lat <= n && lon >= w && lon <= e;
-
 /**
  * The model domains a place's path forecast (open-meteo-path.js) comes from: the chosen model's, and GFS's
  * where that model ends.
@@ -42,22 +40,9 @@ const inBox = (lat, lon, s, n, w, e) => lat >= s && lat <= n && lon >= w && lon 
  */
 export function forecastDomains(lat, lon) {
 	const model = chooseOpenMeteoModel(lat, lon);
-	/** @type {string[]} */
-	const names = [];
-	// HRRR only where gfs_seamless is the chosen model: as the fallback, GFS serves only days past HRRR's 48 h
-	if (model === 'gfs_seamless' && inBox(lat, lon, 21, 53, -135, -60)) names.push('ncep_hrrr_conus');
-	const icon = () => {
-		names.push('dwd_icon');
-		if (inBox(lat, lon, 29.5, 70.5, -23.5, 62.5)) names.push('dwd_icon_eu');
-		if (inBox(lat, lon, 43.18, 58.08, -3.94, 20.34)) names.push('dwd_icon_d2');
-	};
-	if (model === 'icon_seamless') icon();
-	else if (model === 'gem_seamless') {
-		names.push('cmc_gem_gdps', 'cmc_gem_rdps');
-		if (inBox(lat, lon, 39.6, 75, -152, -40.7)) names.push('cmc_gem_hrdps');
-	}
-	// GFS: the chosen model, or the fallback where the chosen one ends
-	names.push('ncep_gfs013', 'ncep_gfs025');
+	// GFS: the chosen model, or the fallback where the chosen one ends: only days past HRRR's 48 h, so HRRR isn't among them then
+	const names = model === 'gfs_seamless' ? modelDomains(model, lat, lon)
+		: [...modelDomains(model, lat, lon), ...modelDomains('gfs_seamless', lat, lon).filter(d => d !== 'ncep_hrrr_conus')];
 	return [...new Set(names)].map(domain => ({ host: FORECAST_DATA, domain }));
 }
 
@@ -87,8 +72,9 @@ function lastRun(d) {
 	if (hit && now - hit.at < RECORD_REUSE_MS) return hit.p;
 	const p = (async () => {
 		try {
-			const own = d.host === FORECAST_DATA ? (await openMeteoServerStatus())?.runs[d.domain] : null;
-			if (own) return own;
+			// (a model our copy has fallen behind with is asked of the hosted service: its runs are the ones that count then)
+			const status = d.host === FORECAST_DATA ? await openMeteoServerStatus() : null;
+			if (status?.runs[d.domain] && copyIsCurrent(status, [d.domain])) return status.runs[d.domain];
 			const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(5000) : undefined;
 			// no-cache: revalidated (its ETag), never an old copy from the browser's cache
 			const r = await fetch(url, { cache: 'no-cache', signal });

@@ -11,6 +11,9 @@ missing, refused or of another `AIR_VERSION`.
   steps), before the website goes live. Until then visitors put the air together themselves.
 - **Netz's and the visible sunset's own air** need the area's vantage points, 1-2 s of work for each of the two on 20-35 MB of terrain. The first to ask from an area
   isn't kept waiting: the answer goes without it (`netz: null`), the website works it out itself, and the next has it.
+- **A model our copy has fallen behind with** (`checkedAt` in `runs.json`) stops only the answers that need it, the sea's
+  temperatures only those whose paths cross the sea; the website puts those together itself, asking the hosted service for
+  that model. Changing this needs no new `AIR_VERSION`: the air is the same.
 - Not in it: the terrain and the monthly averages (they hardly change and are kept by the browser) and the haze.
 - Its service, public address and installation are in the server's repository, `deploy/open-meteo`.
 
