@@ -169,7 +169,7 @@ function exportAirPlan(zmanLister, range) {
  * @param {ExportRange} range
  * @returns {Promise<{ config: import("../core/ROYZmanim.js").ZemanimConfig, refraction: import("./excelPrepare.js").ExportRefraction }>}
  */
-async function workerCalcInputs(zmanLister, range) {
+export async function workerCalcInputs(zmanLister, range) {
 	await zmanLister.horizonComplete();
 	const { atmosphereProvider: _provider, deferVisibleSunrise: _deferred, ...config } = zmanLister.zmanCalc.config;
 	// the range plus a little on each side (some zmanim look at neighbouring days)
@@ -180,7 +180,7 @@ async function workerCalcInputs(zmanLister, range) {
 	let { provider, normals } = plan;
 	if (plan.typical) {
 		const typical = await loadRefraction(geo.getLatitude(), geo.getLongitude(), {
-			typical: true, haze: false, prefetch: { from: from.withCalendar("iso8601"), days }
+			typical: true, haze: false, humidity: config.humidity === true, prefetch: { from: from.withCalendar("iso8601"), days }
 		});
 		if (typical.notes.length)
 			console.info("Refraction (export):", typical.notes);
