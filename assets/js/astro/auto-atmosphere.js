@@ -133,6 +133,7 @@ export async function createAutoAtmosphere(latitude, longitude, options = {}) {
 	let current = compose();
 	/** what the calculator holds: always the latest data @type {(date: any, event: any, geo: any) => any} */
 	const provider = (date, event, geo) => current(date, event, geo);
+	Object.defineProperty(provider, 'monthly', { get: () => current.monthly });
 
 	/** @type {any} */
 	let atm;

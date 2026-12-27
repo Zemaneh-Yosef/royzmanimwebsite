@@ -81,10 +81,12 @@ const visibleCacheKey = (date) => date.withCalendar("iso8601").toString({ calend
  * @param {ZemanimConfig} config the same config object the calendar was built with
  * @param {Temporal.PlainDate} date
  * @param {number} epochMs NaN = no visible sunrise (getNetz() then shows its fallback)
+ * @param {boolean} [failed] the calculation failed: the fallback for now, but nothing kept for the next visit
  */
-export function setCachedVisibleSunrise(config, date, epochMs) {
+export function setCachedVisibleSunrise(config, date, epochMs, failed = false) {
 	const key = visibleCacheKey(date);
 	visibleCacheFor(config).set(key, epochMs);
+	if (failed) return;
 	const persisted = persistedConfigs.get(config);
 	if (persisted)
 		storeVisibleSunrise(persisted.prefix + key, persisted.fingerprint, epochMs);
@@ -228,17 +230,22 @@ export function seedVisiblePlaceholders(newConfig, oldConfig) {
  * @type {WeakMap<ZemanimConfig, Map<string, ROYSPACalculator>>}
  */
 const sharedCalculators = new WeakMap();
+/** The same for the 17 March reference (calculatorFor's 'monthly') @type {WeakMap<ZemanimConfig, Map<string, ROYSPACalculator>>} */
+const equinoxCalculators = new WeakMap();
 
 /**
  * @param {ZemanimConfig} config
  * @param {KosherZmanim.GeoLocation} geoLocation
+ * @param {'day' | 'monthly'} [air] the day's own air, or the place's monthly averages alone (standard air without
+ *   them): what the 17 March reference is worked out in, so that one day's weather doesn't move a year
  * @returns {ROYSPACalculator}
  */
-function calculatorFor(config, geoLocation) {
-	let byLatitude = sharedCalculators.get(config);
+function calculatorFor(config, geoLocation, air = 'day') {
+	const calculators = air === 'day' ? sharedCalculators : equinoxCalculators;
+	let byLatitude = calculators.get(config);
 	if (!byLatitude) {
 		byLatitude = new Map();
-		sharedCalculators.set(config, byLatitude);
+		calculators.set(config, byLatitude);
 	}
 	const latKey = geoLocation.getLatitude().toFixed(6);
 	let calc = byLatitude.get(latKey);
@@ -246,7 +253,7 @@ function calculatorFor(config, geoLocation) {
 		calc = new ROYSPACalculator();
 		// The provider changes every sunrise / sunset this calendar computes (sea-level and elevated too),
 		// not only the visible sunrise.
-		calc.setAtmosphereProvider(config.atmosphereProvider ?? null);
+		calc.setAtmosphereProvider((air === 'day' ? config.atmosphereProvider : config.atmosphereProvider?.monthly) ?? null);
 		calc.setHumidity(config.humidity === true);
 		calc.setSeaSurfaceLayer(config.seaSurfaceLayer === true);
 		calc.configureForLocation(geoLocation);
@@ -379,17 +386,19 @@ class ZemanimMathBase {
 	}
 
 	/**
-	 * Calculate seasonal hour duration at equinox for a given degree
+	 * Calculate seasonal hour duration at equinox for a given degree: on 17 March of the current date's own (civil)
+	 * year, in the place's monthly average air. So a date has the same dawn and nightfall whichever date the calendar
+	 * was opened on, and the weather of that one day doesn't move them.
 	 * @param {number} degree - Solar angle in degrees
 	 * @param {boolean} sunset - If true, calculate from sunset; if false, from sunrise
 	 * @returns {Temporal.Duration}
 	 */
 	durationOfEquinoxDegreeSeasonalHour(degree, sunset) {
 		// The same for every date of a year, but asked for by every instance chainDate() makes (five times
-		// in setGeoLocation), each a full sunrise / sunset / offset solve: cached per config, place and year
+		// in setDate), each a full sunrise / sunset / offset solve: cached per config, place and year
 		const geo = this.coreZC.getGeoLocation();
 		const key = [geo.getLatitude(), geo.getLongitude(), geo.getElevation(), geo.getTimeZone(),
-			this.coreZC.isUseElevation(), this.coreZC.getDate().calendarId, this.coreZC.getDate().year, degree, sunset].join('|');
+			this.coreZC.isUseElevation(), this.coreZC.getDate().withCalendar("iso8601").year, degree, sunset].join('|');
 		let cache = equinoxHourCache.get(this.config);
 		if (!cache) {
 			cache = new Map();
@@ -410,13 +419,15 @@ class ZemanimMathBase {
 	 */
 	computeEquinoxDegreeSeasonalHour(degree, sunset) {
 		// Cannot use chainDate here - gets called internally, thus creating a loop;
-		// instead, we use the coreZC directly, change its date, and then revert
-		// to the original date
+		// instead, we use the coreZC directly, change its date and air, and then revert
+		// to the original ones
 
 		const originalDate = this.coreZC.getDate();
-		this.coreZC.setDate(originalDate.with({ month: 3, day: 17 }));
+		this.coreZC.setAstronomicalCalculator(calculatorFor(this.config, this.coreZC.getGeoLocation(), 'monthly'));
+		this.coreZC.setDate(originalDate.withCalendar("iso8601").with({ month: 3, day: 17 }));
 
 		const seasonalHourDegree = this.coreZC.getPercentOfShaahZmanisFromDegrees(degree, sunset);
+		this.coreZC.setAstronomicalCalculator(this.astroCalc);
 		this.coreZC.setDate(originalDate);
 
 		return Temporal.Duration.from({
@@ -432,7 +443,11 @@ class ZemanimMathBase {
 		// shared calculators are per latitude: swap rather than reconfigure one other instances use
 		this.astroCalc = calculatorFor(this.config, geoLocation);
 		this.coreZC.setAstronomicalCalculator(this.astroCalc);
+		this.setDate(this.coreZC.getDate())
+	}
 
+	/** The equinox day's counts for the current date's year (cached: durationOfEquinoxDegreeSeasonalHour) */
+	setEquinoxCounts() {
 		if (this.config.fixedMil)
 			this.timeRange.equinox = {
 				dawn: Temporal.Duration.from({ minutes: 72 }),
@@ -451,8 +466,6 @@ class ZemanimMathBase {
 
 				milLength: this.durationOfEquinoxDegreeSeasonalHour(4.8, true)
 			}
-
-		this.setDate(this.coreZC.getDate())
 	}
 
 	/**
@@ -461,6 +474,7 @@ class ZemanimMathBase {
 	setDate(plainDate) {
 		this.coreZC.setDate(plainDate);
 		this.tekufaCalc.setYear(this.coreZC.getDate().withCalendar("hebrew").year)
+		this.setEquinoxCounts();
 
 		const { current, equinox } = this.timeRange;
 		const day = this.baseLevelDay();
@@ -746,12 +760,13 @@ class ZemanimMathBase {
 	}
 
 	/**
-	 * A degree-based Tzet moved by the haze delay (unchanged when there is none), its haze read at its degree.
+	 * A degree-based Tzet moved by the haze delay (unchanged when there is none), its haze read at its degree. Never
+	 * past solar midnight, the limit of every Tzet Melakha.
 	 * @param {Temporal.ZonedDateTime} time @param {number} degree
 	 */
 	withHazeDelay(time, degree) {
 		const delay = this.getHazeDelay(degree);
-		return delay ? time.add(delay) : time;
+		return delay ? earlier(time.add(delay), this.getSolarMidnight()) : time;
 	}
 
 	/** @returns {this} */
@@ -1095,10 +1110,11 @@ class ZemanFunctions extends ZemanimMathBase {
 			if (!sunsetOffset || Temporal.ZonedDateTime.compare(sunsetOffset, this.getSolarMidnight()) == 1)
 				return (humraObj.degree > 5.2 ? this.getTzetMelakha({ degree: 5.2, minutes: null }) : this.getSolarMidnight());
 
-			const hazeDelay = this.getHazeDelay(humraObj.degree);
+			const time = this.withHazeDelay(sunsetOffset, humraObj.degree);
 			return {
-				time: hazeDelay ? sunsetOffset.add(hazeDelay) : sunsetOffset, minutes: humraObj.minutes, degree: humraObj.degree,
-				...(hazeDelay ? { hazeDelay } : {})
+				time, minutes: humraObj.minutes, degree: humraObj.degree,
+				// what it was moved by: less than getHazeDelay's where midnight stopped it
+				...(this.getHazeDelay(humraObj.degree) ? { hazeDelay: sunsetOffset.until(time) } : {})
 			};
 		}
 

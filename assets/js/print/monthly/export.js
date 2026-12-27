@@ -285,7 +285,8 @@ pool.forEach(worker => worker.addEventListener('error', recordEarlyWorkerError))
 progress.set("Loading the horizon and weather data…");
 const firstPrintedDate = plainDateForLoop;
 const lastPrintedDate = plainDateForLoop.with({ month: 1 }).add({ months: monthsForCal }).subtract({ days: 1 });
-const { refraction, refractionInit } = await loadPrintRefraction(geoLocation, firstPrintedDate, lastPrintedDate);
+const { refraction, refractionInit } = await loadPrintRefraction(geoLocation, firstPrintedDate, lastPrintedDate,
+	{ humidity: settings.refraction.humidity() });
 // over the base level where the horizon carries it (the elevation setting's default), else as before
 useElevation = elevationInUse(zemanimOptions(settings, inIsrael), refraction?.horizon);
 elevationLabels.forEach(fill => fill());
@@ -332,7 +333,8 @@ if (fundamentalTable) {
 		fundamentalTable.remove();
 	} else {
 		const zmanCalc = new ZemanFunctions(geoLocation, zemanimConfigFrom(workerInit.zemanim,
-			{ atmosphereProvider: refraction?.provider, horizon: refraction?.horizon, haze: refraction?.haze }));
+			{ atmosphereProvider: refraction?.provider, horizon: refraction?.horizon, haze: refraction?.haze }),
+			firstPrintedDate.withCalendar("iso8601"));   // the printed year's figures, as its times
 
 		const winterSolstice = zmanCalc.chainDate(zmanCalc.coreZC.getDate().with({ day: 21, month: 12 }))
 		const summerSolstice = zmanCalc.chainDate(zmanCalc.coreZC.getDate().with({ day: 21, month: 6 }))

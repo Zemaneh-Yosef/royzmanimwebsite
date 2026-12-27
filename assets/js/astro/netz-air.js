@@ -124,5 +124,5 @@ export function withNetzAir(provider, ...airs) {
 		for (const t of tables) if (t[key]) return t[key];
 		return null;
 	};
-	return Object.assign(both, { netz: own("netz"), shkiya: own("shkiya") });
+	return Object.assign(both, { netz: own("netz"), shkiya: own("shkiya") }, provider.monthly && { monthly: provider.monthly });
 }

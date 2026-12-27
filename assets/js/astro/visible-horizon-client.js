@@ -49,8 +49,9 @@ const RETRY_AFTER_CRASH_MS = 60_000;
  */
 let workers = [];
 /**
- * The sunrises waiting ("slot:gen:date"): the workers asked, how many answers are still due, and the best so far
- * @type {Map<string, { to: Worker[], left: number, ms: number }>}
+ * The sunrises waiting ("slot:gen:date"): the workers asked, how many answers are still due, the best so far, and
+ * whether a share failed (the earliest of the others may then not be the earliest)
+ * @type {Map<string, { to: Worker[], left: number, ms: number, failed?: true }>}
  */
 const waiting = new Map();
 /** @type {ReturnType<typeof setTimeout> | undefined} */
@@ -145,9 +146,11 @@ function startWorker() {
 			entry.sunrise = Math.max(0, entry.sunrise - 1);
 			// the earliest sunrise any share saw (NaN: none saw it rise)
 			if (Number.isFinite(answer.ms) && !(answer.ms >= day.ms)) day.ms = answer.ms;
+			if (answer.failed) day.failed = true;
 			if (--day.left > 0) return;
 			waiting.delete(key);
-			slots.get(answer.slot)?.onAnswer({ job: "sunrise", slot: answer.slot, gen: answer.gen, date: answer.date, ms: day.ms });
+			slots.get(answer.slot)?.onAnswer({ job: "sunrise", slot: answer.slot, gen: answer.gen, date: answer.date,
+				...(day.failed ? { ms: NaN, failed: true } : { ms: day.ms }) });
 		} else if (answer.job === "moon") {
 			const pending = moonPending.get(answer.id);
 			if (pending) {

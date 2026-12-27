@@ -28,7 +28,8 @@ import { providerFromSnapshot } from "../core/refraction-snapshot.js";
 /** @typedef {{ type: 'bump', gen: number, date: string, priority: number }} BumpMessage */
 /** @typedef {{ type: 'drop' }} DropMessage  forget this slot's config (its client is gone) */
 /** @typedef {(InitMessage | ComputeMessage | BumpMessage | DropMessage) & { job: 'sunrise', slot: number }} SunriseMessage */
-/** @typedef {{ gen: number, date: string, ms: number }} ResultMessage */
+/** failed: the calculation threw, so ms (NaN) says nothing about the Sun
+ * @typedef {{ gen: number, date: string, ms: number, failed?: true }} ResultMessage */
 /** @typedef {ResultMessage & { job: 'sunrise', slot: number }} SunriseAnswer */
 
 /**
@@ -73,6 +74,7 @@ export function createVisibleSunriseEngine() {
 				ms = state.calc.getVisibleSunrise(Temporal.PlainDate.from(msg.date), state.geo, state.horizon, state.visibleOptions);
 			} catch (e) {
 				console.error("Visible sunrise failed for", msg.date, e);
+				return { gen: msg.gen, date: msg.date, ms: NaN, failed: true };
 			}
 			return { gen: msg.gen, date: msg.date, ms };
 		}
