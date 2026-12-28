@@ -347,7 +347,7 @@ export function vapourPressureMb(tC, dewPointC, rhPercent) {
  *   model profiles at several distances along the Sun's azimuth (see createPathAtmosphere).
  *   dewPointC / relativeHumidity (%): the air's moisture at heightM; used only with setHumidity(true).
  *   source: where one temperature came from (a weather forecast or monthly normals), for display only.
- * @typedef {{ T0: number, P0: number, nm1: (h:number)=>number, dndh: (h:number)=>number, both: (h:number)=>[number,number], key: string, kinks: number[] }} Atmosphere
+ * @typedef {{ T0: number, P0: number, nm1: (h:number)=>number, dndh: (h:number)=>number, both: (h:number)=>[number,number], key: string, exactKey?: string, kinks: number[] }} Atmosphere
  * kinks: the heights (m) where its temperature's slope changes
  */
 
@@ -884,6 +884,8 @@ function buildColumn(prof, surfaceLayer, humidity = false, latitudeDeg = NaN) {
 	const top = pts[pts.length - 1];
 	const eOf = (/** @type {{le?: number}} */ q) => vap && Number.isFinite(q.le) ? Math.exp(/** @type {number} */ (q.le)) : 0;
 	const above = createAtmosphere(top.T - 273.15, Math.exp(top.lp), top.z, eOf(top), latitudeDeg);
+	// (its key is rounded)
+	above.exactKey = [top.T, top.lp, top.z, eOf(top), latitudeDeg].join('|');
 	const bottom = pts[0];
 	const below = createAtmosphere(bottom.T - 273.15, Math.exp(bottom.lp), bottom.z, eOf(bottom), latitudeDeg);
 	const zs = pts.map(q => q.z), slope = (/** @type {(q: any) => number} */ of) => pts.slice(1).map((q, i) => (of(q) - of(pts[i])) / (q.z - pts[i].z));
@@ -1036,6 +1038,12 @@ const ALONG_LEVEL_MIN_M = 1;
 /** The most steps tried for one ray: five times the most any took (see ALONG_LEVEL_RAD), a few seconds (a choice) */
 const RAY_MOST_STEPS = 3e6;
 
+/**
+ * The rest of a ray's way, once it climbs past the last column and above the forecast (skyBend), is looked up between rays this far apart
+ * in elevation (deg), by the polynomial through SKY_POINTS of them.
+ */
+const SKY_STEP_DEG = 0.1, SKY_POINTS = 8;
+
 /** A ray took more than RAY_MOST_STEPS. That says nothing about where it leads, unlike NaN: it leads nowhere */
 export class RayWorkError extends Error {
 	constructor() {
@@ -1165,6 +1173,8 @@ function rayTracer(cols, ds, marks) {
 		height: 0, angle: 0, distanceM: 0,
 		/** the least height in that step, and the middle of the step (m): the surface under it is the same all along */
 		low: 0, lowM: 0,
+		/** whether that step ended on a border of the air's pieces */
+		atBorder: false,
 		/** @param {number} ho @param {number} aDeg @param {number} earthM @param {number} distM where it ends @param {NearFloor | null} near @param {number} [tol] see RAY_TOLERANCE */
 		aim(ho, aDeg, earthM, distM, near, tol = RAY_TOLERANCE) {
 			R = earthM; tolerance = tol; th = 0; tried = 0; z = eye = ho; b = aDeg * DEG; at = 0;
@@ -1175,6 +1185,7 @@ function rayTracer(cols, ds, marks) {
 		},
 		/** One step, as far as the first border it meets, or along the border that holds it. False once the ray is at its end. */
 		step() {
+			ray.atBorder = false;
 			while (at < stops.length && stops[at] <= th) at++;
 			while (cell.end / R <= th) enter(j + 1);
 			const limit = Math.min(end, cell.end / R, at < stops.length ? stops[at] : Infinity);
@@ -1222,7 +1233,7 @@ function rayTracer(cols, ds, marks) {
 				if (!Number.isNaN(to)) {
 					ray.lowM = R * (th + H * x / 2);
 					b = value(pb, x); th += H * x; z = to; piece += to === roof ? 1 : -1; h = next; fresh = true;
-					ray.low = Math.min(ray.low, z); ray.height = z; ray.angle = b; ray.distanceM = R * th;
+					ray.low = Math.min(ray.low, z); ray.height = z; ray.angle = b; ray.distanceM = R * th; ray.atBorder = true;
 					return true;
 				}
 			}
@@ -1324,6 +1335,36 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 	/** ground distance from which only the last column applies (no sideways gradient) */
 	const dLast = tabs.length === 1 ? -Infinity : ds[ds.length - 1];
 
+	/** the air past the last column alone: made when a ray first needs it */
+	const sky = once(() => rayTracer([cols[cols.length - 1].pieces], [0], []));
+	const lastTop = cols[cols.length - 1].pieces.z[cols[cols.length - 1].pieces.z.length - 1];
+	const above = cols[cols.length - 1].pieces.above;
+	/**
+	 * How much (rad) the direction of a ray still turns, against the ground's own turning, from height z up out of the air, where it climbs at
+	 * elevation b (rad). Past the last column and above its levels the air changes only with height, so this depends on z and b alone, and
+	 * smoothly on b: rays are traced at a few elevations, and the others lie between them. NaN: too near level for that (trace it).
+	 * @param {number} z @param {number} b @param {number} R
+	 */
+	const skyBend = (z, b, R) => {
+		const x = b / DEG / SKY_STEP_DEG, first = Math.floor(x) - SKY_POINTS / 2 + 1;
+		if (first < 1) return NaN;
+		const known = skyRays.get(above.exactKey + '|' + R + '|' + z, () => new Map());
+		let sum = 0;
+		for (let i = first; i < first + SKY_POINTS; i++) {
+			let v = known.get(i);
+			if (v === undefined) {
+				const ray = sky(), from = i * SKY_STEP_DEG;
+				ray.aim(z, from, R, Infinity, null);
+				while (ray.step() && ray.height < PATH_TOP_M);
+				known.set(i, v = ray.height >= PATH_TOP_M ? ray.angle - ray.distanceM / R - from * DEG : NaN);
+			}
+			// Lagrange's polynomial
+			for (let j = first; j < first + SKY_POINTS; j++) if (j !== i) v *= (x - j) / (i - j);
+			sum += v;
+		}
+		return sum;
+	};
+
 	/**
 	 * The ray integration. With `probe`, the caller only needs to know whether the ray comes down to the
 	 * surface (NaN) or not, so it stops as soon as the ray provably can't come down any more: climbing
@@ -1359,6 +1400,11 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 			} else if (c < 0) return NaN;
 			if (b > 0 && b < 1 && z >= zSafe && rays.distanceM >= dLast) return clear ? least : 0;
 			if (z >= PATH_TOP_M) return clear ? least : aDeg - (b - rays.distanceM / R) / DEG;
+			// at a border of the air above the forecast (its top, or a layer's of the standard atmosphere)
+			if (!clear && b > 0 && z >= lastTop && rays.atBorder && rays.distanceM >= dLast) {
+				const bend = skyBend(z, b, R);
+				if (!Number.isNaN(bend)) return aDeg - (b + bend - rays.distanceM / R) / DEG;
+			}
 			if (from >= evenFrom) {
 				if (last > 0 && b < 0) turnedDown = true;
 				if (turnedDown && (!clear || (last < 0 && b > 0))) return clear ? least : NaN;
@@ -1863,6 +1909,13 @@ class Cache {
 	}
 }
 
+/**
+ * skyBend's rays by the air above the forecast, radius and height, then by their place in steps of SKY_STEP_DEG. The sunrise rule asks for
+ * a dozen airs that mostly differ below their top level only. 64: a choice; each holds some tens of numbers
+ * @type {Cache<Map<number, number>>}
+ */
+const skyRays = new Cache(64);
+
 /** leastCurvature's bands for air that changes only with height @type {Cache<number>} */
 const bandCurvatures = new Cache(256);
 
@@ -2123,6 +2176,50 @@ export function inHorizonWindow(set, date) {
 	if (!set?.window) return true;
 	const day = date.withCalendar('iso8601').toString({ calendarName: 'never' });
 	return day >= set.window.from && day <= set.window.to;
+}
+
+/**
+ * What a horizon profile says whatever the air: its points by azimuth (a stable sort: equal azimuths keep the profile's order) with those
+ * azimuths in [0, 360), its lowest terrain (Infinity: none), how many of its points have a floor (DemHorizonPoint.floorM), and the lowest
+ * @typedef {{ order: number[], azimuthDeg: number[], lowestM: number, floors: number, lowestFloorM: number,
+ *             reach: { ho: number, top: number, far: number, steepest: number } | null }} ProfileFacts
+ */
+/** kept while the profile is, as the thresholds are: neither expects its points to change @type {WeakMap<HorizonPoint[], ProfileFacts>} */
+const profileFacts = new WeakMap();
+/** @param {HorizonPoint[]} profile @returns {ProfileFacts} */
+function factsOf(profile) {
+	let facts = profileFacts.get(profile);
+	if (!facts) {
+		const az = profile.map(p => ((p.azimuthDeg % 360) + 360) % 360);
+		const order = [...profile.keys()].sort((x, y) => az[x] - az[y]);
+		facts = { order, azimuthDeg: order.map(i => az[i]), lowestM: Infinity, floors: 0, lowestFloorM: Infinity, reach: null };
+		for (const p of profile) {
+			if ('heightM' in p && Number.isFinite(p.heightM)) facts.lowestM = Math.min(facts.lowestM, p.heightM);
+			if ('floorM' in p && Number.isFinite(p.floorM)) { facts.floors++; facts.lowestFloorM = Math.min(facts.lowestFloorM, /** @type {number} */ (p.floorM)); }
+		}
+		profileFacts.set(profile, facts);
+	}
+	return facts;
+}
+/**
+ * The highest of the eye and a profile's points, the farthest point (m), and the steepest straight line from the eye to one (its slope)
+ * @param {HorizonPoint[]} profile @param {number} ho
+ */
+function reachOf(profile, ho) {
+	const facts = factsOf(profile);
+	if (facts.reach?.ho === ho) return facts.reach;
+	let top = ho, far = 1, steepest = 0;
+	const take = (/** @type {number} */ dm, /** @type {number} */ hm) => {
+		if (hm > top) top = hm;
+		if (dm > far) far = dm;
+		steepest = Math.max(steepest, Math.abs(hm - ho) / dm);
+	};
+	for (const p of profile) {
+		if (!('distanceKm' in p)) continue;
+		take(p.distanceKm * 1000, p.heightM);
+		for (const [dk, hm] of p.alternates ?? []) take(dk * 1000, hm);
+	}
+	return facts.reach = { ho, top, far, steepest };
 }
 
 export default class ROYSPACalculator extends SPACalculator {
@@ -3104,7 +3201,7 @@ export default class ROYSPACalculator extends SPACalculator {
 		let floorM = 0;
 		if (ho < 0) {
 			floorM = Math.min(Number.isFinite(observer.groundM) ? /** @type {number} */ (observer.groundM) : ho, ho);
-			for (const p of profile) if ('heightM' in p && Number.isFinite(p.heightM)) floorM = Math.min(floorM, p.heightM);
+			floorM = Math.min(floorM, factsOf(profile).lowestM);
 			if (observer.lowest) floorM = Math.min(floorM, observer.lowest[1]);
 		}
 		// with each direction's own floor from the server (DemHorizonPoint.floorM), the lowest of them: the
@@ -3112,11 +3209,11 @@ export default class ROYSPACalculator extends SPACalculator {
 		// Those floors hold from the server's min_km out (it leaves out the terrain nearer, and from a hill what lies
 		// beyond can all be above the eye); nearer the eye, rays come down to the surface they would without them
 		// (sea level, or the basin floor)
-		const floors = profile.map(p => 'floorM' in p ? p.floorM : undefined).filter(Number.isFinite);
+		const floors = factsOf(profile);
 		const base = floorM;
-		if (floors.length === profile.length && observer.lowest?.[0] !== null)
-			floorM = Math.min(ho < 0 ? floorM : Infinity, observer.lowest?.[0] ?? Infinity, .../** @type {number[]} */ (floors));
-		const nearM = floors.length ? (Number.isFinite(observer.nearM) ? /** @type {number} */ (observer.nearM) : 1000) : 0;
+		if (floors.floors === profile.length && observer.lowest?.[0] !== null)
+			floorM = Math.min(ho < 0 ? floorM : Infinity, observer.lowest?.[0] ?? Infinity, floors.lowestFloorM);
+		const nearM = floors.floors ? (Number.isFinite(observer.nearM) ? /** @type {number} */ (observer.nearM) : 1000) : 0;
 		const R = this.getEarthRadius() * 1000;
 		const provided = this._mediumFrom(this._terrainAir(date, event, geoLocation), date, event, geoLocation, ho);
 		const atm = provided ?? atmosphereFromSpec(ho, null);
@@ -3200,10 +3297,8 @@ export default class ROYSPACalculator extends SPACalculator {
 		};
 		const n = profile.length;
 		if (n < 2) throw new Error('Horizon profile needs at least two points');
-		/** a point's azimuth in [0, 360) @param {number} i */
-		const azOf = i => ((profile[i].azimuthDeg % 360) + 360) % 360;
-		/** the points by azimuth (a stable sort: equal azimuths keep the profile's order) */
-		const order = [...profile.keys()].sort((x, y) => azOf(x) - azOf(y));
+		/** the points by azimuth, and their azimuths in that order */
+		const { order, azimuthDeg } = factsOf(profile);
 		/** each point's apparent elevation (the sea horizon over its floor where that is higher), NaN until traced */
 		const apps = new Float64Array(n).fill(NaN);
 		/** traces the i-th point @param {number} i */
@@ -3259,17 +3354,7 @@ export default class ROYSPACalculator extends SPACalculator {
 		/** c, 0 where the air bends every ray towards the Earth */
 		let bend = NaN;
 		const bendOnce = () => {
-			let top = ho, far = 1, steepest = 0;
-			const take = (/** @type {number} */ dm, /** @type {number} */ hm) => {
-				if (hm > top) top = hm;
-				if (dm > far) far = dm;
-				steepest = Math.max(steepest, Math.abs(hm - ho) / dm);
-			};
-			for (const p of profile) {
-				if (!('distanceKm' in p)) continue;
-				take(p.distanceKm * 1000, p.heightM);
-				for (const [dk, hm] of p.alternates ?? []) take(dk * 1000, hm);
-			}
+			const { top, far, steepest } = reachOf(profile, ho);
 			// the rays stay between the lowest surface and the highest end, plus the arc's sagitta over the farthest
 			return Math.max(0, -leastCurvature(atm, Math.min(base, floorM), top + far * far / (8 * R), Math.min(1, steepest)));
 		};
@@ -3327,7 +3412,6 @@ export default class ROYSPACalculator extends SPACalculator {
 				: this._refractionLadder(atm, ho, R, lowSea(), lowFloor).clearFrom(t + THRESHOLD_SLACK_DEG, from, climbDeg(), dipDeg(), scale, atm);
 			return app => app >= (app < sea ? overLow : over);
 		};
-		const azimuthDeg = order.map(azOf);
 		let held = false;
 		/** the true altitude the ray at an apparent one leads to; NaN: to none @param {number} app */
 		const trueAt = app => {
