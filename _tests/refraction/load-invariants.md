@@ -17,5 +17,16 @@ The IndexedDB tests run against fake-indexeddb in memory.
   several readings one after the other, each as slow as its slowest worker, and between them the workers would start on other
   days. On the calendar the day on screen is needed now, and the "up next" marker's tomorrow is asked for ahead.
   A day that becomes needed starts at once. Every day is still answered once, with the same time.
+* A place's first visit downloads several things. One waits for another only where its request is made of the other's answer:
+  * The location's own base level is asked for beside the horizon. It is used only if the base settings it names are the
+    horizon's. Otherwise it is asked for again by the horizon's, as with a stored horizon. Never a base level of other settings.
+  * Netz's own air is of the area's vantage points, so it waits for the horizon but not for that base level.
+  * The ground heights along a path are asked for beside its forecast where every observer's own height is given. Where one
+    isn't, they come first, as its forecast is asked for at that height. Sea temperatures always wait for the heights.
+  The times are the same in any order of the answers.
+* The time on screen comes before the whole horizon: that is downloaded, read and put in only once no day needed now is being
+  computed and the last time is drawn. An export still waits for it. It replaces only the days' directions, not the times.
+* The workers are started while a place's data download, where the day on screen has no stored visible sunrise. A returning
+  visitor's page starts them as they are needed. Unused ones stop after IDLE_MS as before.
 
 Rollback by reverting the corresponding change. No database upgrade or deletion is required.

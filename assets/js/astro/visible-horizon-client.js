@@ -27,6 +27,8 @@ import { eventSpots } from "./event-spots.js";
 /** @typedef {import("./visible-sunrise-worker.js").SunriseAnswer} SunriseAnswer */
 /** @typedef {import("../print/weekly/moon-birkat-worker.js").MonthResult} MonthResult */
 
+/** No client's slot (they count from 1): a message for it only has a worker load the sunrise job */
+const NO_SLOT = 0;
 /** How long the worker may sit with nothing to do before it is terminated */
 export const IDLE_MS = 30_000;
 /** After the worker crashed, starting another is refused for this long (so a render loop can't spawn crash after crash) */
@@ -191,6 +193,18 @@ function ensureWorker() {
 	return (workers[0] ?? startWorker()).w;
 }
 
+/** Starts workers until there are `most`, or one can't be started. @param {number} most */
+function startWorkers(most) {
+	while (workers.length < most) {
+		try {
+			startWorker();
+		} catch (e) {
+			console.warn("Another visible horizon worker could not start", e);
+			break;
+		}
+	}
+}
+
 /**
  * Whether a config's horizon is shared out among the workers: a vantage set traced whole. An older set (cut horizons)
  * is not: which of its points are traced depends on all of them.
@@ -218,14 +232,7 @@ function sendInit(id, slot) {
 		return;
 	}
 	const points = eventSpots(init.horizon, "sunrise");
-	while (workers.length < Math.min(maxWorkers(), points.length)) {
-		try {
-			startWorker();
-		} catch (e) {
-			console.warn("Another visible horizon worker could not start", e);
-			break;
-		}
-	}
+	startWorkers(Math.min(maxWorkers(), points.length));
 	// a worker started for a set with more points than this one gets none, and lets go of what it held
 	const k = Math.min(workers.length, Math.max(1, points.length)), used = workers.slice(0, k);
 	for (const e of workers.slice(k)) e.w.postMessage({ job: "sunrise", slot: id, type: "drop" });
@@ -306,6 +313,12 @@ export function registerSunriseSlot(handlers) {
 					}
 				}
 			}
+			checkIdle();
+		},
+		/** Starts the workers a config's vantage set will be split among, before there is one: they load meanwhile */
+		warm() {
+			startWorkers(maxWorkers());
+			for (const { w } of workers) w.postMessage({ job: "sunrise", slot: NO_SLOT, type: "drop" });
 			checkIdle();
 		},
 		/** Forgets the slot (and tells the workers to drop its engine) */

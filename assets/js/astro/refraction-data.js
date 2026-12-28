@@ -1253,6 +1253,10 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 		if (!pt) throw new Error("no point in the answer");
 		return { pt, base: res.terrain?.base ?? null };
 	};
+	// A first visit asks for them beside the horizon, not after it. The horizon says which base settings they must be of,
+	// and the answer names its own: used only where they are the same
+	const early = !cached?.horizon && !options.typical && options.heightM !== undefined && Number.isFinite(options.heightM)
+		? ownPoint(options.heightM, null).catch(() => null) : null;
 	/** @type {Promise<Horizon | null>} */
 	const horizonP = areaP.then(async h => {
 		areaHorizon = h;
@@ -1276,7 +1280,8 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 			return { ...h, own };
 		}
 		try {
-			let got = await ownPoint(heightM, base);
+			const asked = await early;
+			let got = asked && asked.base === base ? asked : await ownPoint(heightM, base);
 			// land below sea level kept at 0 m (the site holds no negative heights, e.g. the Dead Sea's shore): the eye
 			// stands on that land's ground, not hundreds of metres above it
 			if (heightM <= 0 && got.pt.ground < 0) got = await ownPoint(got.pt.ground, base);
@@ -1308,7 +1313,8 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 	/** both, put together by our own server: one request, no need to wait for the horizon */
 	const serverAir = options.typical || freshForecast ? null
 		: requestServerAir(p.forecast.lat, p.forecast.lon, { humidity: options.humidity, seaSurface: options.seaSurface, through: lastForecastDay(p.forecast.lon).toString() });
-	if (!options.typical) schedule.netz = horizonP.then(h => loadNetzAir(h, p.horizon, cached?.netz ?? null, options, shared, notes, serverAir));
+	// from the area's vantage points: it needs no base level of this location's own
+	if (!options.typical) schedule.netz = areaP.then(h => loadNetzAir(h, p.horizon, cached?.netz ?? null, options, shared, notes, serverAir));
 
 	// ── Typical air only (a print that runs past the forecast): the server's climatology, then the normals ──
 	if (options.typical) {

@@ -232,6 +232,11 @@ export default class VisibleSunriseClient {
 					this.request(d, k);
 	}
 
+	/** A day will be asked for once the place's data are there: the workers start and load meanwhile. */
+	warm() {
+		this.slot.warm();
+	}
+
 	/** Whether a day needed now (not prefetched) is still being computed. */
 	get busy() {
 		return [...this.pending.values()].some(priority => priority === 0);

@@ -22,7 +22,14 @@ import { readRows, siteTitles, fillRow } from "./zmanim-rows.js";
 import { notBeforeEarliest, atNextDay } from "../misc/util.js";
 import { showListLoadingAfterDelay } from "./list-loading.js";
 import VisibleSunriseClient from "../astro/visible-sunrise-client.js";
+import { loadVisibleSunriseStore } from "../core/visible-sunrise-store.js";
 import { horizonHasBase } from "../core/zmanimSettings.js";
+
+/** Once what was just changed on the page is drawn; a hidden page draws nothing, so at once there. @returns {Promise<void>} */
+const nextPaint = () => new Promise((resolve) => {
+	if (document.hidden) setTimeout(resolve);
+	else requestAnimationFrame(() => setTimeout(resolve));     // a frame's callbacks run before it is drawn
+});
 
 /**
  * Tell the settings modal whether this place's horizon arrived with its base level: the elevation toggle's
@@ -288,8 +295,22 @@ export default class ZmanimList {
 		this.setNextUpcomingZman();
 		this.changeDate(this.jCal.getDate());
 
+		if (!samePlace)
+			this._warmUp(gen);
 		this._loadRefraction();
 		this.calendarReset();
+	}
+
+	/**
+	 * Starts the workers while the place's data download, unless the day on screen has its visible sunrise from an earlier
+	 * visit: they may then not be needed.
+	 * @param {number} gen resetCalendar's
+	 * @private
+	 */
+	async _warmUp(gen) {
+		await loadVisibleSunriseStore();
+		if (gen === this._resetGen && this._shownDate && !hasCachedVisibleSunrise(this.zmanCalc.config, this._shownDate))
+			this.netzWorker?.warm();
 	}
 
 	/**
@@ -346,16 +367,20 @@ export default class ZmanimList {
 	}
 
 	/**
-	 * The whole horizon of a place whose first part is shown (loadRefraction's quick): put in once no time on screen is
-	 * being computed. The times stay what they are: the part gives the same ones, for its days.
+	 * The whole horizon of a place whose first part is shown (loadRefraction's quick): loaded, and put in, once no time on
+	 * screen is being computed and the last one is drawn (reading it holds up the page). The times stay what they are: the part gives the same ones, for its days.
 	 * @param {import("../astro/refraction-data.js").RefractionData} data @param {() => Promise<any>} loadRest @param {number} token
 	 * @private
 	 */
 	_loadRest(data, loadRest, token) {
-		const whole = this._wholeHorizon = loadRest().then(async (horizon) => {
+		const timesDrawn = async () => {
+			while (token === this._refractionToken && this.netzWorker?.busy)
+				await /** @type {Promise<void>} */ (new Promise((resolve) => { this._netzIdle = resolve; }));
+			await nextPaint();
+		};
+		const whole = this._wholeHorizon = timesDrawn().then(() => token === this._refractionToken ? loadRest() : null).then(async (horizon) => {
 			if (horizon)
-				while (token === this._refractionToken && this.netzWorker?.busy)
-					await /** @type {Promise<void>} */ (new Promise((resolve) => { this._netzIdle = resolve; }));
+				await timesDrawn();
 			if (token !== this._refractionToken)
 				return;
 			if (this._wholeHorizon === whole)
