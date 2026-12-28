@@ -2,7 +2,7 @@
 
 import * as KosherZmanim from "../../libraries/kosherZmanim/kosher-zmanim.js";
 import { AIR_VERSION } from "../astro/air-version.js";
-import ROYSPACalculator from "../astro/royzmanim-spa-corrections.js";
+import ROYSPACalculator, { LeftOutError } from "../astro/royzmanim-spa-corrections.js";
 import { MathUtils } from "../../libraries/kosherZmanim/kosher-zmanim.js";
 import TekufahCalculator from "./tekufot.js";
 import { hazeDelay, hazeOn } from "../astro/star-nightfall.js";
@@ -111,6 +111,17 @@ const persistedConfigs = new WeakMap();
 /** Hash of each horizon's contents (horizonHash) @type {WeakMap<object, string>} */
 const horizonHashes = new WeakMap();
 
+/** FNV-1a, twice @param {string} text */
+function textHash(text) {
+	let a = 0x811c9dc5, b = 0x01000193;
+	for (let i = 0; i < text.length; i++) {
+		const c = text.charCodeAt(i);
+		a = Math.imul(a ^ c, 0x01000193);
+		b = Math.imul(b ^ c, 0x5bd1e995) ^ (b >>> 15);
+	}
+	return (a >>> 0).toString(16).padStart(8, "0") + (b >>> 0).toString(16).padStart(8, "0");
+}
+
 /**
  * A hash of what in a horizon set the visible sunrise depends on (the apps hash the same: points and profiles).
  * @param {Horizon} horizon
@@ -120,15 +131,8 @@ function horizonHash(horizon) {
 	// the server's name for its contents, where it gives one: a place's first part (window) and the whole give the same times
 	if (h === undefined && horizon.id) horizonHashes.set(horizon, h = horizon.id);
 	if (h === undefined) {
-		// FNV-1a over the set without its display-only parts (area, notes, the moon's horizon)
-		const text = JSON.stringify({ mode: horizon.mode, points: horizon.points, params: horizon.params ?? null });
-		let a = 0x811c9dc5, b = 0x01000193;
-		for (let i = 0; i < text.length; i++) {
-			const c = text.charCodeAt(i);
-			a = Math.imul(a ^ c, 0x01000193);
-			b = Math.imul(b ^ c, 0x5bd1e995) ^ (b >>> 15);
-		}
-		h = (a >>> 0).toString(16).padStart(8, "0") + (b >>> 0).toString(16).padStart(8, "0");
+		// the set without its display-only parts (area, notes, the moon's horizon)
+		h = textHash(JSON.stringify({ mode: horizon.mode, points: horizon.points, params: horizon.params ?? null }));
 		horizonHashes.set(horizon, h);
 	}
 	return h;
@@ -170,14 +174,69 @@ function visibleEyes(config) {
 export function persistVisibleSunrises(config, geoLocation, refractionStamp) {
 	if (!visibleSunriseStoreAvailable() || !config.horizon || !refractionStamp)
 		return;
-	const g = geoLocation;
+	persistedConfigs.set(config, sunriseIdentity(config, geoLocation, refractionStamp));
+}
+
+/**
+ * What names the place's visible sunrises (prefix) and the data and method they come from (fingerprint).
+ * @param {ZemanimConfig} config with a horizon @param {KosherZmanim.GeoLocation} g @param {string} air what tells its air from another
+ */
+function sunriseIdentity(config, g, air) {
 	// Separate the key itself: stale results may otherwise stand in during a new trace.
 	const eyes = visibleEyes(config);
 	const prefix = ["air" + AIR_VERSION, g.getLatitude(), g.getLongitude(), g.getElevation(), g.getTimeZone(),
 		JSON.stringify({ inversionCorrection: true, ...config.visibleOptions }), ...(eyes ? [eyes] : [])].join("|") + "|";
-	const fingerprint = [refractionStamp, horizonHash(config.horizon),
+	const fingerprint = [air, horizonHash(config.horizon),
 		config.humidity === true ? "h" : "-", config.seaSurfaceLayer === true ? "s" : "-", VISIBLE_METHOD].join("|");
-	persistedConfigs.set(config, { prefix, fingerprint });
+	return { prefix, fingerprint };
+}
+
+/**
+ * One string for everything a print's visible sunrises depend on (print/sunrises.js keeps them by it). Prints use other
+ * air than the calendar, so it goes by the air's contents, not by when a forecast was fetched.
+ * @param {ZemanimConfig} config with the whole horizon @param {KosherZmanim.GeoLocation} geoLocation @param {string} air the air, as text
+ */
+export function visibleSunriseFingerprint(config, geoLocation, air) {
+	const { prefix, fingerprint } = sunriseIdentity(config, geoLocation, textHash(air));
+	return prefix + fingerprint;
+}
+
+/** Visible sunrises by sunriseKey: epoch ms, NaN = not seen to rise @typedef {Record<string, number>} Sunrises */
+
+/**
+ * A day's name in Sunrises. @param {Temporal.PlainDate} date @param {boolean} [full] the whole disk's (testSunriseHBWorking)
+ */
+export const sunriseKey = (date, full = false) => visibleCacheKey(date) + (full ? "|full" : "");
+
+/**
+ * Trace a day's visible sunrise: the time getNetz() (full: testSunriseHBWorking()) shows. Throws where the calculation fails.
+ * @param {ZemanimConfig} config with a horizon @param {KosherZmanim.GeoLocation} geoLocation
+ * @param {Temporal.PlainDate} date ISO @param {boolean} [full]
+ * @returns {number} epoch ms, NaN = not seen to rise
+ */
+export function traceVisibleSunrise(config, geoLocation, date, full = false) {
+	return calculatorFor(config, geoLocation).getVisibleSunrise(date, geoLocation, config.horizon,
+		full ? { ...config.visibleOptions, limb: 'full' } : { inversionCorrection: true, ...config.visibleOptions });
+}
+
+/**
+ * Give a config visible sunrises traced elsewhere from the same data (print/sunrises.js): they are not traced again.
+ * @param {ZemanimConfig} config @param {Sunrises | null | undefined} sunrises
+ * @returns {ZemanimConfig} the same config
+ */
+export function seedVisibleSunrises(config, sunrises) {
+	for (const [key, ms] of Object.entries(sunrises ?? {}))
+		visibleCacheFor(config).set(key, ms);
+	return config;
+}
+
+/**
+ * The visible sunrises already known for these dates (computed, delivered or stored).
+ * @param {ZemanimConfig} config @param {Temporal.PlainDate[]} dates @returns {Sunrises}
+ */
+export function knownVisibleSunrises(config, dates) {
+	return Object.fromEntries(dates.filter(date => hasCachedVisibleSunrise(config, date))
+		.map(date => [sunriseKey(date), /** @type {number} */ (visibleCacheFor(config).get(sunriseKey(date)))]));
 }
 
 /**
@@ -575,6 +634,7 @@ class ZemanimMathBase {
 						const az = this.astroCalc.getSolarAzimuth(t.toInstant(), geo);
 						level = this.astroCalc.getBaseLevelFromSet(date, geo, /** @type {any} */ (horizon), event, az);
 					} catch (e) {
+						if (e instanceof LeftOutError) throw e;
 						console.error("Base level failed", e);
 					}
 				}
@@ -657,8 +717,9 @@ class ZemanimMathBase {
 		}
 		if (ms === undefined) {
 			try {
-				ms = this.astroCalc.getVisibleSunrise(date, this.coreZC.getGeoLocation(), horizon, { inversionCorrection: true, ...this.config.visibleOptions });
+				ms = traceVisibleSunrise(this.config, this.coreZC.getGeoLocation(), date);
 			} catch (e) {
+				if (e instanceof LeftOutError) throw e;
 				console.error("Visible sunrise failed", e);
 				ms = NaN;
 			}
@@ -1217,8 +1278,9 @@ class ZemanFunctions extends ZemanimMathBase {
 	testSunriseHBWorking() {
 		if (this.config.horizon) {
 			const date = this.coreZC.getDate().withCalendar("iso8601");
-			const ms = this.astroCalc.getVisibleSunrise(date, this.coreZC.getGeoLocation(), this.config.horizon,
-				{ ...this.config.visibleOptions, limb: 'full' });
+			const cache = visibleCacheFor(this.config), key = sunriseKey(date, true);
+			const ms = cache.get(key) ?? traceVisibleSunrise(this.config, this.coreZC.getGeoLocation(), date, true);
+			cache.set(key, ms);
 			if (Number.isFinite(ms))
 				return Temporal.Instant.fromEpochMilliseconds(Math.round(ms))
 					.toZonedDateTimeISO(this.coreZC.getGeoLocation().getTimeZone());
@@ -1307,6 +1369,24 @@ function getEarthRadiusAtLatitude(latitude) {
 const methodNames = getAllMethods(ZemanFunctions.prototype);
 
 /**
+ * The zemanim seen over the terrain, and whose horizon each is looked for on. The prints and exports send their workers only
+ * the horizons that their zemanim need by this list (visibleHorizonsOf), so a new zeman that calls
+ * getVisibleSunrise / getVisibleSunset belongs here; one left out stops them with a LeftOutError.
+ * @type {Record<string, ('sunrise' | 'sunset')[]>}
+ */
+const VISIBLE_HORIZONS = {
+	getNetz: ['sunrise'],
+	testSunriseHBWorking: ['sunrise']
+};
+
+/**
+ * The horizons these zemanim need. Names that are no zeman over the terrain need none.
+ * @param {Iterable<string>} zemanim method names
+ * @returns {Set<'sunrise' | 'sunset'>}
+ */
+const visibleHorizonsOf = (zemanim) => new Set([...zemanim].flatMap(name => Object.hasOwn(VISIBLE_HORIZONS, name) ? VISIBLE_HORIZONS[name] : []));
+
+/**
  * Method names of a calculator class (ZemanFunctions or a subclass of it), inherited ones included.
  * @param {typeof ZemanFunctions} zemanClass
  * @returns {string[]}
@@ -1327,6 +1407,7 @@ export {
 	ZemanFunctions,
 	methodNames,
 	methodNamesOf,
+	visibleHorizonsOf,
 	zDTFromFunc
 };
 

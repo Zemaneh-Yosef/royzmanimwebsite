@@ -20,7 +20,8 @@ import fitty from "../../../libraries/fitty.js";
 import QrCode from "../../../libraries/qrCode.js";
 import { analyzeCycle as analyzeTimeZoneCycle } from "../../../libraries/dst-transition.js";
 
-import { ZemanFunctions, zDTFromFunc } from "../../core/ROYZmanim.js";
+import { ZemanFunctions, visibleHorizonsOf, zDTFromFunc } from "../../core/ROYZmanim.js";
+import { horizonForWorker } from "../../core/refraction-snapshot.js";
 import { zemanimOptionsFromConfig, zemanimConfigFrom, elevationInUse } from "../../core/zmanimSettings.js";
 import { loadRefraction, snapshotProvider, printNeedsTypicalAir } from "../../astro/refraction-data.js";
 
@@ -28,7 +29,7 @@ import { drawPrintMap } from "../../ui/map.js";
 
 import { fetchLightPollution } from "../../astro/light-pollution-client.js";
 import MoonRender from "./moon-render.js";
-import { HORIZON_COPIES_BUDGET, horizonBytes, spawnWorker, workersWithin } from "../../misc/worker.js";
+import { WORKING_BUDGET, horizonBytes, spawnWorker, workersWithin, workingBytes } from "../../misc/worker.js";
 import { isInIsrael } from "../../misc/israel.js";
 import { detectJit } from "../../misc/detect-jit.js";
 import { printConfig, printCalendar } from "./config.js";
@@ -36,6 +37,7 @@ import { setHiloulotYear } from "./hiloulot-add.js";
 import { nextFrame } from "../../misc/util.js";
 import { renderHorizonProfiles } from "./horizon-profile.js";
 import { fitPages } from "../fit.js";
+import { daysBetween, printSunrises } from "../sunrises.js";
 
 const WORKER_URL = '/assets/js/print/weekly/worker.js';
 
@@ -316,6 +318,15 @@ const snapshotDays = snapshotStart.until(snapshotEnd, { largestUnit: "day" }).da
 const locationGeos = multiLocation ? locationArgs.map(args => new GeoLocation(...args)) : [geoLocation];
 
 /**
+ * The zemanim this page's HTML asks for: the rows of the weekly template and the yearly tables. They decide which
+ * horizons the workers are sent (horizonForWorker), so a zeman added to the HTML brings its own.
+ */
+const zemanimInHTML = ['data-zydata', 'data-zydatasecond', 'data-zmantocapture'].flatMap(attribute =>
+	[...document.querySelectorAll(`[${attribute}]`)].map(elem => elem.getAttribute(attribute).split('|')[0]));
+/** getNetz whatever the HTML has: the sunrise summary, the notices and the moon pages use it */
+const horizonsNeeded = visibleHorizonsOf(['getNetz', ...zemanimInHTML]);
+
+/**
  * @param {GeoLocation} geo
  * @param {boolean} moon also fetch the moon's horizon (the centre, for the moon pages)
  */
@@ -332,12 +343,15 @@ async function refractionFor(geo, moon) {
 	if (loaded.notes.length)
 		console.info(`Refraction (${geo.getLocationName()}):`, loaded.notes);
 
+	// A year of path profiles is a large object graph, and postMessage clones it once for every worker, all on this
+	// thread before the first week is sent. As one JSON string (made once, parsed in the worker) it is copied, not
+	// walked. The snapshot is plain JSON (refraction-snapshot.js), so nothing is lost.
 	/** @type {import('./worker.js').RefractionInit} */
 	const init = {
 		type: "refraction",
-		table: snapshotProvider(loaded.provider, geo, snapshotStart, snapshotDays),
+		tableJson: JSON.stringify(snapshotProvider(loaded.provider, geo, snapshotStart, snapshotDays)),
 		normals: loaded.normals,
-		horizon: loaded.horizon,
+		horizon: horizonForWorker(loaded.horizon, { events: horizonsNeeded, base: zemanim.baseLevel === true, moon: false, geo }),
 		haze: loaded.haze
 	};
 	return { refraction: loaded, init };
@@ -355,13 +369,39 @@ elevationLabels.forEach(fill => fill());
 
 const refraction = centreRefraction.refraction;
 
+// ─── Visible sunrises ────────────────────────────────────────────────────────
+// Before the pages, each day once, and kept for the next print (print/sunrises.js). Several locations: the centre's only
+// for the nights of the moon pages, which start three days after the molad; the locations' for every day.
+const printedDays = daysBetween(baseDateForLoop, endDateForLoop);
+const moonMornings = (document.querySelector('[data-monthPrefix^="7"]') ? mRender.months : []).flatMap(({ year, month }) =>
+	daysBetween(...(/** @type {[Temporal.PlainDate, Temporal.PlainDate]} */ ([3, 15].map(day => mRender.dateOf(year, month, day))))));
+/** The whole disk's too, where the page shows it */
+const fullSunrise = zemanimInHTML.includes('testSunriseHBWorking') || !!document.querySelector('[data-zyFind="sunriseTable"]');
+/** @param {Awaited<ReturnType<typeof refractionFor>>} r @param {GeoLocation} geo @param {Temporal.PlainDate[]} dates @param {boolean} full */
+const sunrisePlace = (r, geo, dates, full) => ({ geo, zemanim, horizon: r.refraction.horizon, tableJson: r.init.tableJson, normals: r.init.normals, dates, full });
+const allRefractions = multiLocation ? [centreRefraction, ...perLocationRefraction] : [centreRefraction];
+(await printSunrises(multiLocation
+	? [sunrisePlace(centreRefraction, geoLocation, moonMornings, false),
+		...perLocationRefraction.map((r, i) => sunrisePlace(r, locationGeos[i], printedDays, fullSunrise))]
+	: [sunrisePlace(centreRefraction, geoLocation, printedDays, fullSunrise)],
+(done, total) => progress.set(`Calculating sunrises: ${done} / ${total}`)))
+	.forEach((sunrises, i) => { allRefractions[i].init.sunrises = sunrises; });
+
 // The moon workers take the same message as the weekly ones
-// Each worker holds a copy of the horizons it needs: fewer workers for large ones, or the page can run out of memory.
+// Each worker holds a copy of what it needs of the horizons (and traces it, where the sunrises weren't had): fewer workers
+// for large ones, or the page can run out of memory.
 // The moon workers take up to half of the budget, the weekly ones what is left (more as moon workers finish)
-const moonHorizonBytes = horizonBytes([centreRefraction.init.horizon]);
-const weekHorizonBytes = horizonBytes(locationRefractions.map(r => r.init.horizon));
-mRender.start(centreRefraction.init, workersWithin(moonHorizonBytes, HORIZON_COPIES_BUDGET / 2));
-const maxWeekWorkers = () => workersWithin(weekHorizonBytes, HORIZON_COPIES_BUDGET - mRender.running * moonHorizonBytes);
+const bytesOf = (/** @type {(typeof locationRefractions)[number]} */ { init }) =>
+	(Object.keys(init.sunrises ?? {}).length ? horizonBytes : workingBytes)([init.horizon]);
+const moonWorkerBytes = bytesOf(centreRefraction);
+const weekWorkerBytes = locationRefractions.reduce((sum, r) => sum + bytesOf(r), 0);
+const moonHorizon = centreRefraction.refraction.horizon?.moon;
+mRender.start({
+	...centreRefraction.init,
+	horizon: centreRefraction.init.horizon && { ...centreRefraction.init.horizon, ...(moonHorizon ? { moon: moonHorizon } : {}) }
+}, workersWithin(moonWorkerBytes, WORKING_BUDGET / 2));
+const maxWeekWorkers = () => Math.max(1, Math.min(workerBudget - mRender.running,
+	workersWithin(weekWorkerBytes, WORKING_BUDGET - mRender.running * moonWorkerBytes)));
 
 const yearsForDisplay = [dateForCal.year];
 if (continueToNext) {
@@ -552,14 +592,8 @@ const properPaging = document.querySelector('[data-insertBefore]');
 /** @type {ReturnType<import('./worker.js').default>[]} */
 const weekResults = new Array(arrayOfFuncParams.length);
 
-// A year of path profiles per location is a large object graph, and postMessage clones it once for every
-// worker, all on this thread before the first week is sent. As one JSON string (made once, parsed in the
-// worker) it is copied, not walked. The snapshot is plain JSON (refraction-snapshot.js), so nothing is lost.
 /** @type {import('./worker.js').RefractionInit[]} */
-const refractionMessages = locationRefractions.map(({ init }, index) => {
-	const { table, ...rest } = init;
-	return { ...rest, index, tableJson: JSON.stringify(table) };
-});
+const refractionMessages = locationRefractions.map(({ init }, index) => ({ ...init, index }));
 
 pool.splice(maxWeekWorkers()).forEach(worker => worker.terminate());
 const startedWorkers = pool.length;

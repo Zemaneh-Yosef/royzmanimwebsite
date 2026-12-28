@@ -3,9 +3,10 @@
 import { settings } from "../settings/handler.js";
 import WebsiteCalendar from "../core/WebsiteCalendar.js";
 import TekufahCalculator from "../core/tekufot.js";
-import { snapshotProvider, atmosphereSourceOf } from "../core/refraction-snapshot.js";
+import { snapshotProvider, atmosphereSourceOf, horizonForWorker } from "../core/refraction-snapshot.js";
 import { loadRefraction, printNeedsTypicalAir, lastForecastDay } from "../astro/refraction-data.js";
-import { createPool, horizonBytes, workersWithin } from "../misc/worker.js";
+import { visibleHorizonsOf } from "../core/ROYZmanim.js";
+import { WORKING_BUDGET, createPool, workersWithin, workingBytes } from "../misc/worker.js";
 import { attachDatePicker } from "../misc/date-picker.js";
 import { KINDS, AIRS, LANGS, icon, tri } from "../ui/solar-icons.js";
 import { horizonHasBase } from "../core/zmanimSettings.js";
@@ -193,6 +194,12 @@ export async function workerCalcInputs(zmanLister, range) {
 			config.haze = { ...haze, forecast: null, forecastFetchedAt: null };
 		}
 	}
+	// of the horizon, only what the list's zemanim read: each worker gets a copy
+	if (config.horizon)
+		config.horizon = horizonForWorker(config.horizon, {
+			events: visibleHorizonsOf(['getNetz', ...Object.values(zmanLister.zmanimList ?? {}).map(zman => zman.function)]),
+			base: config.baseLevel === true, moon: false, geo
+		});
 	return {
 		config,
 		refraction: {
@@ -695,7 +702,7 @@ export default class exportFriendly {
 		// The snapshot is plain JSON (refraction-snapshot.js), so nothing is lost.
 		const { table, normals } = refraction;
 		return pool.run([{ type: "refraction", tableJson: JSON.stringify(table), normals }, { type: "init", params }], chunks, onProgress,
-			workersWithin(horizonBytes([params[1].horizon])));
+			workersWithin(workingBytes([params[1].horizon]), WORKING_BUDGET));
 	}
 
 	/** @param {unknown} error */

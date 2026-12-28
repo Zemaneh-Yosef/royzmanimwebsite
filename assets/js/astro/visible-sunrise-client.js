@@ -20,7 +20,7 @@
 
 import { setCachedVisibleSunrise, persistVisibleSunrises, takeStoredVisibleSunrise } from "../core/ROYZmanim.js";
 import { loadVisibleSunriseStore, visibleSunriseStoreLoaded } from "../core/visible-sunrise-store.js";
-import { snapshotProvider } from "../core/refraction-snapshot.js";
+import { snapshotProvider, horizonForWorker } from "../core/refraction-snapshot.js";
 import Calculator, { inHorizonWindow } from "./royzmanim-spa-corrections.js";
 import { registerSunriseSlot } from "./visible-horizon-client.js";
 
@@ -121,7 +121,9 @@ export default class VisibleSunriseClient {
 			gen: this.gen,
 			geo: [geoLocation.getLocationName() ?? "", geoLocation.getLatitude(), geoLocation.getLongitude(),
 				geoLocation.getElevation(), geoLocation.getTimeZone()],
-			horizon: config.horizon,
+			// the workers look for the sunrise alone; the rest would be copied to each of them
+			horizon: Array.isArray(config.horizon) ? config.horizon
+				: horizonForWorker(config.horizon, { events: new Set(["sunrise"]), base: false, moon: false, geo: geoLocation }),
 			visibleOptions: config.visibleOptions,
 			humidity: config.humidity === true,
 			seaSurfaceLayer: config.seaSurfaceLayer === true

@@ -2140,7 +2140,9 @@ class RefractionLadder {
  * the whole of it: the surface its rays may come down to is then the whole horizon's, and so are the times.
  * @typedef {{ mode: 'point' | 'vantage', points: HorizonSetPoint[], params?: any, own?: OwnBase | null, fullHorizons?: boolean,
  *             id?: string, hasBase?: boolean, baseLeftOut?: boolean, window?: { from: string, to: string },
- *             needed?: boolean, terrain?: any }} HorizonSet
+ *             needed?: boolean, terrain?: any, leftOut?: ('sunrise' | 'sunset' | 'base')[] }} HorizonSet
+ * leftOut: what a worker's copy was sent without (horizonForWorker in refraction-snapshot.js). Asking for it throws a
+ * LeftOutError, rather than answer as if the place had none.
  * needed: a point has a profile only for the event it is kept for (event-spots.js), an empty one for the other.
  * id: names the whole horizon's contents, a part's too; hasBase: whether the server's horizon carries base candidates, and
  * baseLeftOut: they were not asked for. window: the profiles hold only the directions the Sun passes on these dates
@@ -2167,6 +2169,15 @@ class RefractionLadder {
  *   A measured (theodolite / photo) apparent elevation angle; used as-is (refraction already included).
  * @typedef {DemHorizonPoint | ObservedHorizonPoint} HorizonPoint
  */
+
+/** A part of the horizon was asked for that this copy was sent without (HorizonSet.leftOut): a mistake in what was sent. */
+export class LeftOutError extends Error {
+	/** @param {string} part */
+	constructor(part) {
+		super(`The ${part} part of the horizon was not sent here (see VISIBLE_HORIZONS in ROYZmanim.js)`);
+		this.name = 'LeftOutError';
+	}
+}
 
 /**
  * Whether a horizon set holds the directions the Sun passes on a date: a place's first download may not (window).
@@ -2782,6 +2793,7 @@ export default class ROYSPACalculator extends SPACalculator {
 	 */
 	_setEvents(date, geo, set, event, options, bestOnly) {
 		if (!set?.points?.length) throw new Error('Not a horizon profile or HorizonSet');
+		if (set.leftOut?.includes(event)) throw new LeftOutError(event);
 		if (!inHorizonWindow(set, date)) return [];
 		// A GeoLocation cannot be below sea level; the real height goes to the horizon model separately
 		/** @param {HorizonSetPoint} p */
@@ -3158,6 +3170,7 @@ export default class ROYSPACalculator extends SPACalculator {
 				if (b) return { ...b, eyeM: own.height, aboveM: Math.max(0, own.height - b.baseM), fromKm: 0 };
 			}
 		}
+		if (set?.leftOut?.includes('base')) throw new LeftOutError('base');
 		const kx = Math.cos(lat * Math.PI / 180);
 		/** @type {any} */ let entry = null;
 		/** @type {any} */ let point = null;
