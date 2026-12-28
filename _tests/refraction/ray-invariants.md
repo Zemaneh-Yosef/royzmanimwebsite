@@ -19,6 +19,10 @@ Run node --test "_tests/refraction/*.test.mjs". Tests use made-up air only (duct
 * The whole Sun is up only once the lowest point of its edge, straight below its centre, is clear of the horizon there. So a
   vantage point whose horizon stays above that point until the best time so far can't give an earlier whole Sun, and is not
   searched. For any other part of the Sun it is the top of the disk that must stay below. Leaving points out changes no time.
+* That test allows for the 15 s rule by starting later, by the most the rule could take off in a night of that length. A longer
+  night only starts it later and leaves out fewer points, so one night serves the whole place: the longer of those at its
+  northernmost and southernmost points, plus a margin. It is never shorter than any point's own. The time itself is always
+  corrected by its own point's night.
 
 ## A sunrise whose horizon ray is held
 

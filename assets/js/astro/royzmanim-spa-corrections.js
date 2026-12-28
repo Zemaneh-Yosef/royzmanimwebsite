@@ -177,6 +177,11 @@ export { gravityAtLatitude };
 
 /** Seconds by which the inversion correction advances the sunrise (Keller & Hall 2022). */
 const INVERSION_SECONDS = 15;
+/**
+ * Added to the longer night of a place's northernmost and southernmost points (_longestNight), hours: far more than the
+ * points between differ by from the longitude or the air, and 0.75 s of the 15 on the ramp at most.
+ */
+const NIGHT_SPARE_HOURS = 0.05;
 /** The refraction table's step above its refined lowest degree (RefractionLadder), deg */
 const LADDER_STEP_DEG = 0.1;
 /**
@@ -888,13 +893,16 @@ function buildColumn(prof, surfaceLayer, humidity = false, latitudeDeg = NaN) {
 	above.exactKey = [top.T, top.lp, top.z, eOf(top), latitudeDeg].join('|');
 	const bottom = pts[0];
 	const below = createAtmosphere(bottom.T - 273.15, Math.exp(bottom.lp), bottom.z, eOf(bottom), latitudeDeg);
-	const zs = pts.map(q => q.z), slope = (/** @type {(q: any) => number} */ of) => pts.slice(1).map((q, i) => (of(q) - of(pts[i])) / (q.z - pts[i].z));
-	/** @type {ColumnPieces} */
-	const pieces = {
-		z: zs, T: pts.map(q => q.T), lp: pts.map(q => q.lp), dT: slope(q => q.T), dlp: slope(q => q.lp),
-		// moist: ln e linear in height between levels (header, item 10)
-		le: vap ? pts.map(q => /** @type {number} */ (q.le)) : null, dle: vap ? slope(q => q.le) : null, below, above,
-	};
+	const zs = pts.map(q => q.z);
+	// Bind all coefficients once. Each stage of a step uses the same piece, even past its border.
+	/** @type {ColumnPiece[]} */
+	const layers = pts.slice(1).map((q, i) => {
+		const p = pts[i], dz = q.z - p.z;
+		const le = vap ? /** @type {number} */ (p.le) : null;
+		return { z: p.z, T: p.T, lp: p.lp, dT: (q.T - p.T) / dz, dlp: (q.lp - p.lp) / dz,
+			le, dle: le === null ? 0 : (/** @type {number} */ (q.le) - le) / dz };
+	});
+	const pieces = { z: zs, layers, below, above };
 	/** the piece the last height was in */
 	let layer = 0;
 	/** N = n - 1 and dN/dz at height z (exact for this column model) @param {number} z @returns {[number, number]} */
@@ -908,7 +916,7 @@ function buildColumn(prof, surfaceLayer, humidity = false, latitudeDeg = NaN) {
 			while (hi - lo > 1) { const m = (lo + hi) >> 1; if (zs[m] <= z) lo = m; else hi = m; }
 			layer = lo;
 		}
-		pieceInto(pieces, layer, z, out);
+		pieceInto(columnPiece(pieces, layer), z, out);
 		return out;
 	};
 	// Tabulated for what looks through all heights at once (the bounds on how rays bend: minCurvature, fallBelow and the like; the
@@ -945,26 +953,30 @@ function buildColumn(prof, surfaceLayer, humidity = false, latitudeDeg = NaN) {
 }
 
 /**
- * A column between its levels: heights z, temperature T and ln P (lp) there, and their slopes in the piece above each (dT, dlp), with
- * ln e (le, dle) where the air is moist; the air below the lowest level and above the highest. Plain data, as ColumnTable is.
- * @typedef {{ z: number[], T: number[], lp: number[], dT: number[], dlp: number[], le: number[] | null, dle: number[] | null,
- *             below: Atmosphere, above: Atmosphere }} ColumnPieces
+ * Temperature, ln P and (in moist air) ln e at the lower level and their slopes above it.
+ * @typedef {{ z: number, T: number, lp: number, dT: number, dlp: number, le: number | null, dle: number }} ColumnPiece
+ * @typedef {{ z: number[], layers: ColumnPiece[], below: Atmosphere, above: Atmosphere }} ColumnPieces
  */
 
+/** @param {ColumnPieces} c @param {number} k */
+function columnPiece(c, k) {
+	return k < 0 ? c.below : k >= c.layers.length ? c.above : c.layers[k];
+}
+
 /**
- * N and dN/dz at height z by the k-th piece's formula (-1: below the lowest level; the last: above the highest), to out[0..1]. A
+ * N and dN/dz at height z by the selected piece's formula, to out[0..1]. A
  * height outside the piece gets what the formula gives there: the ray tracer's trial steps reach past a border.
- * @param {ColumnPieces} c @param {number} k @param {number} z @param {Float64Array | number[]} out
+ * @param {ColumnPiece | Atmosphere} c @param {number} z @param {Float64Array | number[]} out
  */
-function pieceInto(c, k, z, out) {
-	if (k < 0 || k >= c.dT.length) { const v = (k < 0 ? c.below : c.above).both(z); out[0] = v[0]; out[1] = v[1]; return; }
-	const h = z - c.z[k], dT = c.dT[k], dlp = c.dlp[k], T = c.T[k] + dT * h, P = Math.exp(c.lp[k] + dlp * h);
-	if (!c.le || !c.dle) {
+function pieceInto(c, z, out) {
+	if ('both' in c) { const v = c.both(z); out[0] = v[0]; out[1] = v[1]; return; }
+	const h = z - c.z, dT = c.dT, dlp = c.dlp, T = c.T + dT * h, P = Math.exp(c.lp + dlp * h);
+	if (c.le === null) {
 		const N = REFR_K * P / T;
 		out[0] = N; out[1] = N * (dlp - dT / T);
 		return;
 	}
-	const dle = c.dle[k], e = Math.exp(c.le[k] + dle * h), N = REFR_K * (P - VAPOUR_BETA * e) / T;
+	const dle = c.dle, e = Math.exp(c.le + dle * h), N = REFR_K * (P - VAPOUR_BETA * e) / T;
 	out[0] = N; out[1] = REFR_K * (P * dlp - VAPOUR_BETA * e * dle) / T - N * dT / T;
 }
 
@@ -1067,7 +1079,7 @@ function rayTracer(cols, ds, marks) {
 	/**
 	 * The air between two columns, a and b (one: a alone): the borders of their pieces in height, merged, and which piece of each lies
 	 * below border i (the last: above them all). from, width: where b's share starts and is whole (m); end: where the cell ends.
-	 * @typedef {{ a: ColumnPieces, b: ColumnPieces, one: boolean, zs: number[], ia: number[], ib: number[], from: number, width: number, end: number }} Cell
+	 * @typedef {{ a: (ColumnPiece | Atmosphere)[], b: (ColumnPiece | Atmosphere)[], one: boolean, zs: number[], from: number, width: number, end: number }} Cell
 	 */
 	/** @type {Cell[]} by the column before it, plus one (0: before the first column) */
 	const cells = [];
@@ -1077,8 +1089,15 @@ function rayTracer(cols, ds, marks) {
 		if (cells[j + 1]) return cells[j + 1];
 		const one = j < 0 || j === cols.length - 1, a = cols[Math.max(0, j)], b = one ? a : cols[j + 1];
 		const zs = [...new Set([...borders(a), ...borders(b), PATH_TOP_M])].sort((x, y) => x - y);
-		const pieces = (/** @type {ColumnPieces} */ c) => [-Infinity, ...zs].map(z => { let k = -1; while (k + 1 < c.z.length && c.z[k + 1] <= z) k++; return k; });
-		return cells[j + 1] = { a, b, one, zs, ia: pieces(a), ib: pieces(b), from: one ? 0 : ds[j], width: one ? 1 : ds[j + 1] - ds[j],
+		const pieces = (/** @type {ColumnPieces} */ c) => {
+			let k = -1;
+			return [-Infinity, ...zs].map(z => {
+				while (k + 1 < c.z.length && c.z[k + 1] <= z) k++;
+				return columnPiece(c, k);
+			});
+		};
+		const left = pieces(a);
+		return cells[j + 1] = { a: left, b: one ? left : pieces(b), one, zs, from: one ? 0 : ds[j], width: one ? 1 : ds[j + 1] - ds[j],
 			end: j < 0 ? ds[0] : one ? Infinity : ds[j + 1] };
 	};
 
@@ -1101,10 +1120,10 @@ function rayTracer(cols, ds, marks) {
 	const pz = new Float64Array(5), pb = new Float64Array(5);
 	/** the slopes at a point, to stage i @param {number} i @param {number} t @param {number} y @param {number} e */
 	const slopes = (i, t, y, e) => {
-		pieceInto(cell.a, cell.ia[piece], y, A);
+		pieceInto(cell.a[piece], y, A);
 		let N = A[0], dz = A[1], dd = 0;
 		if (!cell.one) {
-			pieceInto(cell.b, cell.ib[piece], y, B);
+			pieceInto(cell.b[piece], y, B);
 			const w = (R * t - cell.from) / cell.width;
 			dd = (B[0] - A[0]) / cell.width;
 			N += (B[0] - A[0]) * w; dz += (B[1] - A[1]) * w;
@@ -2864,6 +2883,7 @@ export default class ROYSPACalculator extends SPACalculator {
 		/** @type {HorizonSetPoint | null} */
 		let bestPoint = null;
 		let ranked = !winners;
+		const night = once(() => this._longestNight(date, pts.map(pointGeo)));
 		for (let i = 0; i < pts.length; i++) {
 			// once there is a time to beat, the most promising of the rest first: fewer then beat the best so far, only
 			// to be beaten themselves
@@ -2883,7 +2903,7 @@ export default class ROYSPACalculator extends SPACalculator {
 			const p = pts[i], g = pointGeo(p), profile = /** @type {HorizonPoint[]} */ (p[event]);
 			let ms = NaN;
 			try {
-				if (bestPoint && this._cannotBeat(date, g, profile, event, opts, observerOf(p), out[0].epochMs)) continue;
+				if (bestPoint && this._cannotBeat(date, g, profile, event, opts, observerOf(p), out[0].epochMs, night)) continue;
 				ms = this._visibleEvent(date, g, profile, event, opts, observerOf(p), bestPoint ? out[0].epochMs : NaN);
 			} catch (e) {
 				if (e instanceof RayWorkError) throw e;                // (the point left out could be the first)
@@ -2936,9 +2956,10 @@ export default class ROYSPACalculator extends SPACalculator {
 	 * shown (setEarlySunImages; a ray that does not get through).
 	 * @param {Temporal.PlainDate} date @param {GeoLocation} geo the point's @param {HorizonPoint[]} profile
 	 * @param {'sunrise'|'sunset'} event @param {VisibleOptions} options @param {{ heightM: number, groundM: number, nearM: number }} observer
-	 * @param {number} bestMs
+	 * @param {number} bestMs @param {() => number} nightHours no less than the point's own night (_nightHours): the same for a
+	 *   whole place (_longestNight), as each takes tracing a sunrise and a sunset
 	 */
-	_cannotBeat(date, geo, profile, event, options, observer, bestMs) {
+	_cannotBeat(date, geo, profile, event, options, observer, bestMs, nightHours) {
 		const th = this._horizonThresholds(date, geo, profile, event, observer);
 		const thrFloor = th.thrFloor;
 		if (!thrFloor) return false;
@@ -2950,7 +2971,7 @@ export default class ROYSPACalculator extends SPACalculator {
 		// horizon part is at most 1), and none with path air (_visibleEvent)
 		let lead = 0;
 		if (options.inversionCorrection && event === 'sunrise' && !this._airIsPath(date, event, geo)) {
-			const night = this._nightHours(date, geo);
+			const night = nightHours();
 			lead = INVERSION_SECONDS * (this._inversionRamp ? linearRamp(night, 12.5, 13.5) : night > 13 ? 1 : 0);
 			if (!(lead >= 0)) lead = INVERSION_SECONDS;
 		}
@@ -3472,18 +3493,25 @@ export default class ROYSPACalculator extends SPACalculator {
 			lowerBound = NaN;
 			// a true altitude no threshold of a point seen at or above apparent altitude `app` is below, from one ray
 			// rather than the table: the same climb, less THRESHOLD_SLACK_DEG for the table's interpolation
-			let least = NaN;                                       // thrFloor(-Infinity), once traced
+			// Both limbs query the same thresholds. Keep the sea bound and one other successful
+			// ray for this profile and air only. A failed deep ray still needs the original app below.
+			let least = NaN, lastAngle = NaN, lastFloor = NaN;
 			thrFloor = app => {
 				// -Infinity: the lowest threshold, the sea horizon's over lowFloor. Below that horizon the ray meets the
 				// surface (NaN); between it and floorM's (seaAlt) thresholds come from lowFloor, as refrAt's do
 				// No point is seen below seaBound, and a ray leads to the same altitude whatever surface it clears: one that
 				// would meet this one is let down to deepFloor, and the sea horizon need not be known
-				if (!Number.isNaN(seaBound())) {
-					if (app === -Infinity && !Number.isNaN(least)) return least;
-					const a = Math.max(app, seaBound()), r = scale * (atm.boundRefraction ?? atm.refraction)(ho, a, R, deepFloor);
+				const bound = seaBound();
+				if (!Number.isNaN(bound)) {
+					const a = Math.max(app, bound);
+					if (Object.is(a, bound) && !Number.isNaN(least)) return least;
+					if (!Number.isNaN(lastFloor) && Object.is(a, lastAngle)) return lastFloor;
+					const r = scale * (atm.boundRefraction ?? atm.refraction)(ho, a, R, deepFloor);
 					if (Number.isFinite(r)) {
-						if (app === -Infinity) least = a - r - THRESHOLD_SLACK_DEG;
-						return a - r - THRESHOLD_SLACK_DEG;
+						const value = a - r - THRESHOLD_SLACK_DEG;
+						if (Object.is(a, bound)) least = value;
+						else { lastAngle = a; lastFloor = value; }
+						return value;
 					}
 				}
 				const low = lowSea(), sea = seaAlt(), a = app === -Infinity ? low : app;
@@ -3826,6 +3854,16 @@ export default class ROYSPACalculator extends SPACalculator {
 		const rise = this.getUTCSunrise(date, geo, 90, false);
 		const set = this.getUTCSunset(date.subtract({ days: 1 }), geo, 90, false);
 		return ((rise - set) % 24 + 24) % 24;
+	}
+
+	/**
+	 * A length no point of a place has a longer night than, hours: at one time of year nights only grow or only shrink with
+	 * latitude, so the longest is at one end of it. NaN where the Sun does not rise or set at an end.
+	 * @param {Temporal.PlainDate} date @param {GeoLocation[]} geos
+	 */
+	_longestNight(date, geos) {
+		const [south, north] = geos.reduce(([s, n], g) => [g.getLatitude() < s.getLatitude() ? g : s, g.getLatitude() > n.getLatitude() ? g : n], [geos[0], geos[0]]);
+		return Math.max(this._nightHours(date, south), this._nightHours(date, north)) + NIGHT_SPARE_HOURS;
 	}
 
 	/** Apparent altitude (deg) of the horizon profile at the azimuth of the Sun at `jd`. @param {GeoLocation} geo @param {HorizonThresholds} th @param {number} jd */
