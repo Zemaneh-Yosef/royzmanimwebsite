@@ -21,6 +21,8 @@ import { estimatedMoonEvents, estimatedMoonLook } from "../astro/moon-estimate.j
 import { HebrewNumberFormatter } from "../core/WebsiteCalendar.js";
 import { requestMoon } from "../astro/visible-horizon-client.js";
 import { settings } from "../settings/handler.js";
+import { horizonForWorker } from "../core/refraction-snapshot.js";
+import { knownVisibleSunrises } from "../core/ROYZmanim.js";
 import { loadRefraction, snapshotProvider, MIN_REFRACTION_RECHECK_MS } from "../astro/refraction-data.js";
 import { optionsOf } from "../core/zmanimSettings.js";
 import { levanaWindow, strictKind } from "./levanaWindow.js";
@@ -259,7 +261,10 @@ export default class LevanaCard {
 				init = {
 					type: 'refraction',
 					table: provider ? snapshotProvider(provider, geo, from, 18) : {},
-					normals, horizon, haze
+					normals, haze,
+					horizon: horizonForWorker(horizon, { events: new Set(['sunrise']), base: zemanim.baseLevel === true, moon: true, geo }),
+					// those the page has already: not traced again
+					sunrises: knownVisibleSunrises(config, Array.from({ length: 18 }, (_, days) => from.add({ days })))
 				};
 			}
 

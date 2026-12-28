@@ -2,12 +2,13 @@
 /**
  * refraction-snapshot.js — the worker-safe half of the refraction plumbing.
  *
- * No network, no localStorage, and its only import is royzmanim-spa-corrections.js (which ROYZmanim.js
- * loads anyway), so a print worker importing this pulls in nothing extra. The fetching side, with the
+ * No network, no localStorage, and it imports only royzmanim-spa-corrections.js and event-spots.js (which
+ * ROYZmanim.js loads anyway), so a print worker importing this pulls in nothing extra. The fetching side, with the
  * forecast modules, lives in refraction-data.js and runs on the main thread only.
  */
 
 import { chainProviders, monthlyClimate } from "../astro/royzmanim-spa-corrections.js";
+import { eventSpots } from "../astro/event-spots.js";
 
 /** @typedef {import("../astro/royzmanim-spa-corrections.js").AtmosphereSpec} AtmosphereSpec */
 /** @typedef {import("../astro/royzmanim-spa-corrections.js").HorizonSet} HorizonSet */
@@ -122,6 +123,45 @@ export function providerFromSnapshot(table, normals) {
 	fromTable.netz = (date) => table?.[snapshotKey(date, "netz")] ?? null;
 	fromTable.shkiya = (date) => table?.[snapshotKey(date, "shkiya")] ?? null;
 	return chainProviders(fromTable, providerFromNormals(normals));
+}
+
+/**
+ * A copy of a horizon with only what a worker will read: a large area's is hundreds of MB in each worker, most of it
+ * for the event that isn't looked for and for the base level. What is missing is named in `leftOut`, and the
+ * calculator throws where it is asked for. The points all stay (the sunrise rule reads their heights), with empty
+ * profiles, as in a horizon downloaded with `needed`.
+ *
+ * The base level is measured with the place's own candidates (`own`), which always stay. Only where they can't answer
+ * for this place, and it is wanted, do the points keep theirs, and then nothing is trimmed from them.
+ * @param {Horizon | null} horizon
+ * @param {{ events: Set<SolarEvent>, base: boolean, moon: boolean, geo: any }} needs events: the visible ones looked for;
+ *   base: whether the base level is used; moon: whether the moon's horizon is; geo: the GeoLocation it is for
+ * @returns {Horizon | null}
+ */
+export function horizonForWorker(horizon, { events, base, moon, geo }) {
+	if (!horizon) return horizon;
+	const { moon: moonHorizon, ...rest } = horizon;
+	/** @type {Horizon} */
+	const sent = moon && moonHorizon ? { ...rest, moon: moonHorizon } : rest;
+
+	const own = horizon.own;
+	const ownAnswers = own?.asked?.lat === geo.getLatitude() && own.asked.lon === geo.getLongitude()
+		&& own.asked.heightM === geo.getElevation()
+		&& [own.sunrise, own.sunset].every(entries => entries?.some(e => e.baseCandidates?.length));
+	if (base && !ownAnswers) return sent;
+
+	const all = /** @type {SolarEvent[]} */ (["sunrise", "sunset"]);
+	/** the server left the points' candidates out already: nothing to copy */
+	const bare = !!horizon.baseLeftOut;
+	const traced = Object.fromEntries(all.map(event => [event, new Set(events.has(event) ? eventSpots(horizon, event) : [])]));
+	/** @param {any} point @param {SolarEvent} event */
+	const profile = (point, event) => traced[event].has(point)
+		? bare ? point[event] : point[event].map((/** @type {any} */ { baseCandidates, ...entry }) => entry) : [];
+	return {
+		...sent,
+		points: horizon.points.map(p => ({ ...p, sunrise: profile(p, "sunrise"), sunset: profile(p, "sunset") })),
+		leftOut: [...all.filter(event => !events.has(event)), "base"]
+	};
 }
 
 /**

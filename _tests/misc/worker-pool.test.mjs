@@ -13,7 +13,7 @@ globalThis.Worker = class extends EventTarget {
 	}
 };
 Object.defineProperty(globalThis, 'navigator', { value: { hardwareConcurrency: 20, deviceMemory: 32 }, configurable: true });
-const { createPool, horizonBytes, workersWithin, HORIZON_COPIES_BUDGET } = await import('../../assets/js/misc/worker.js');
+const { createPool, horizonBytes, workersWithin, workingBytes, HORIZON_COPIES_BUDGET, WORKING_BUDGET } = await import('../../assets/js/misc/worker.js');
 
 const entry = { azimuthDeg: 90, alternates: [[1, 2], [3, 4]], baseCandidates: [[5, 6]] };
 /** 58 points of 1390 entries, about a real large area's */
@@ -41,3 +41,10 @@ for (const [max, expected] of [[undefined, 19], [5, 5], [1, 1]])
 		assert.deepEqual(await run, tasks.map(t => t * 2));
 		assert.equal(live, 0);
 	});
+
+test('tracing counts against the budget, by profile', () => {
+	const points = (n) => ({ points: Array.from({ length: n }, () => ({ sunrise: Array(700).fill({ azimuthDeg: 90 }), sunset: [] })) });
+	assert.equal(workersWithin(workingBytes([points(106)]), WORKING_BUDGET), 9);
+	assert.ok(workersWithin(workingBytes([points(5)]), WORKING_BUDGET) > 100);
+	assert.equal(workersWithin(workingBytes([null]), WORKING_BUDGET), Infinity);
+});

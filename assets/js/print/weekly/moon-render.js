@@ -113,12 +113,16 @@ export default class MoonRender {
      */
     nightRange() {
         if (!this.months.length) return null;
-        const cal = new WebsiteCalendar();
         const first = this.months[0], last = this.months[this.months.length - 1];
         return {
-            from: cal.chainJewishDate(first.year, first.month, 1).getDate().withCalendar('iso8601').subtract({ days: 1 }),
-            to: cal.chainJewishDate(last.year, last.month, 15).getDate().withCalendar('iso8601').add({ days: 1 })
+            from: this.dateOf(first.year, first.month, 1).subtract({ days: 1 }),
+            to: this.dateOf(last.year, last.month, 15).add({ days: 1 })
         };
+    }
+
+    /** A Hebrew date as an ISO one @param {number} year @param {number} month @param {number} day */
+    dateOf(year, month, day) {
+        return new WebsiteCalendar().chainJewishDate(year, month, day).getDate().withCalendar('iso8601');
     }
 
     /**

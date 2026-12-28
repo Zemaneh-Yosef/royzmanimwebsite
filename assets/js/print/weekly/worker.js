@@ -4,7 +4,7 @@ import * as KosherZmanim from '../../../libraries/kosherZmanim/kosher-zmanim.js'
 import WebsiteLimudCalendar from '../../core/WebsiteLimudCalendar.js';
 import { parseHTML } from '../../../libraries/linkedom/linkedom.mjs'
 import { daysForLocale, roundsUp } from '../../core/WebsiteCalendar.js';
-import { ZemanFunctions, methodNames, zDTFromFunc } from '../../core/ROYZmanim.js';
+import { ZemanFunctions, methodNames, seedVisibleSunrises, zDTFromFunc } from '../../core/ROYZmanim.js';
 import { providerFromSnapshot } from '../../core/refraction-snapshot.js';
 import { zemanimConfigFrom } from '../../core/zmanimSettings.js';
 import n2wordsOrdinal, { n2hebDateOrdinal } from '../../misc/n2wordsOrdinal.js';
@@ -57,8 +57,8 @@ hNum.setUseFinalFormLetters(true);
  * Sent once per worker and location, before any week (see print/weekly/export.js). Workers have no
  * localStorage and can't receive the provider closure, so they get the provider's plain results instead.
  * `index` is the location's position in WorkerInit.locations (0 when omitted; the moon workers take the
- * same message without it). The weekly workers may get the table as `tableJson` instead (see
- * print/weekly/export.js): one string is far cheaper to post than the same table as objects.
+ * same message without it). The table may come as `tableJson` instead (see print/weekly/export.js): one string
+ * is far cheaper to post than the same table as objects. `sunrises`: visible sunrises already traced (print/sunrises.js).
  * @typedef {{
 	type: 'refraction';
 	index?: number;
@@ -67,6 +67,7 @@ hNum.setUseFinalFormLetters(true);
 	normals: import('../../core/refraction-snapshot.js').Normals | null;
 	horizon: import('../../core/refraction-snapshot.js').Horizon | null;
 	haze?: import('../../astro/star-nightfall.js').HazeData | null;
+	sunrises?: import('../../core/ROYZmanim.js').Sunrises;
   }} RefractionInit */
 
 /** @typedef {[string, Intl.DateTimeFormatOptions]} TimeFormat */
@@ -80,7 +81,7 @@ hNum.setUseFinalFormLetters(true);
 	bold: boolean;
   }} GridDay */
 
-/** @typedef {{ provider: import('../../core/refraction-snapshot.js').AtmosphereProvider | null, horizon: import('../../core/refraction-snapshot.js').Horizon | null, haze: import('../../astro/star-nightfall.js').HazeData | null }} LocationRefraction */
+/** @typedef {{ provider: import('../../core/refraction-snapshot.js').AtmosphereProvider | null, horizon: import('../../core/refraction-snapshot.js').Horizon | null, haze: import('../../astro/star-nightfall.js').HazeData | null, sunrises?: import('../../core/ROYZmanim.js').Sunrises }} LocationRefraction */
 
 /** Set by the RefractionInit messages, one per location. @type {LocationRefraction[]} */
 const refractions = [];
@@ -159,8 +160,8 @@ let locationConfigs = [];
 function locationConfig(init, index) {
 	return locationConfigs[index] ??= (() => {
 		const locRefraction = refractionFor(index);
-		return zemanimConfigFrom(init.zemanim,
-			{ atmosphereProvider: locRefraction.provider, horizon: locRefraction.horizon, haze: locRefraction.haze });
+		return seedVisibleSunrises(zemanimConfigFrom(init.zemanim,
+			{ atmosphereProvider: locRefraction.provider, horizon: locRefraction.horizon, haze: locRefraction.haze }), locRefraction.sunrises);
 	})();
 }
 
@@ -1583,7 +1584,8 @@ if (typeof window === 'undefined') {
 				refractions[data.index ?? 0] = {
 					provider: providerFromSnapshot(data.tableJson ? JSON.parse(data.tableJson) : data.table, data.normals),
 					horizon: data.horizon,
-					haze: data.haze ?? null
+					haze: data.haze ?? null,
+					sunrises: data.sunrises
 				};
 				locationConfigs = [];
 			} else if (data.type === 'init') {

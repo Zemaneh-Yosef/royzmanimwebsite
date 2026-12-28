@@ -49,6 +49,25 @@ export function horizonBytes(horizons) {
 	return items * BYTES_PER_HORIZON_ITEM;
 }
 
+/** What tracing one point's profile adds to a worker, bytes (about): 8 workers on 106 points took 2.4 GB in all, copies included */
+const TRACING_BYTES_PER_PROFILE = 2 * 2 ** 20;
+/** What workers may take together with their tracing (workingBytes), bytes: 2 GB, less on a device with less memory */
+export const WORKING_BUDGET = HORIZON_COPIES_BUDGET * 2;
+
+/**
+ * About how much memory one worker takes for these horizons: its copy, and what tracing it adds. For a copy with only what
+ * is traced (horizonForWorker), which is small beside the tracing.
+ * @param {(Record<string, any> | null | undefined)[]} horizons
+ */
+export function workingBytes(horizons) {
+	let profiles = 0;
+	for (const horizon of horizons)
+		for (const point of horizon?.points ?? [])
+			for (const entries of [point.sunrise, point.sunset])
+				if (entries?.length) profiles++;
+	return horizonBytes(horizons) + profiles * TRACING_BYTES_PER_PROFILE;
+}
+
 /**
  * How many workers may each hold `bytes` within the budget: always at least one, no limit for nothing to hold.
  * @param {number} bytes @param {number} [budget]

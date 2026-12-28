@@ -8,12 +8,14 @@ import fitty from "../../../libraries/fitty.js";
 import QrCode from "../../../libraries/qrCode.js";
 import { fitPages, overflows } from "../fit.js";
 
-import { ZemanFunctions, zDTFromFunc } from "../../core/ROYZmanim.js";
+import { ZemanFunctions, visibleHorizonsOf, zDTFromFunc } from "../../core/ROYZmanim.js";
 import { zemanimOptions, zemanimConfigFrom, elevationInUse } from "../../core/zmanimSettings.js";
 import { loadPrintRefraction, fillVisibleSunriseTable } from "../refraction.js";
+import { daysBetween, printSunrises } from "../sunrises.js";
+import { horizonForWorker } from "../../core/refraction-snapshot.js";
 
 import { drawPrintMap } from "../../ui/map.js";
-import { horizonBytes, spawnWorker, workersWithin } from "../../misc/worker.js";
+import { WORKING_BUDGET, horizonBytes, spawnWorker, workersWithin, workingBytes } from "../../misc/worker.js";
 import { isInIsrael } from "../../misc/israel.js";
 import { detectJit } from "../../misc/detect-jit.js";
 import { nextFrame, earliestYear } from "../../misc/util.js";
@@ -298,12 +300,25 @@ const { table: refractionTable, ...refractionRest } = refractionInit;
 /** @type {import('../refraction.js').RefractionInit} */
 const refractionMessage = { ...refractionRest, tableJson: JSON.stringify(refractionTable) };
 
+// The visible sunrises first, each once and kept for the next print (print/sunrises.js); the months' workers get them,
+// and of the horizon only what the zemanim in the HTML may still trace
+const zemanimInUse = zemanimOptions(settings, inIsrael);
+const shitotInHTML = listAllShitot.map(([name]) => name);
+[refractionMessage.sunrises] = await printSunrises([{
+	geo: geoLocation, zemanim: zemanimInUse, horizon: refraction?.horizon, tableJson: refractionMessage.tableJson, normals: refractionInit.normals,
+	// Shabbat only: the holidays among the other days are few, and left to the months' workers
+	dates: daysBetween(firstPrintedDate, lastPrintedDate).filter(date => !printParam.has('shabbatOnly') || date.dayOfWeek == 6),
+	full: shitotInHTML.includes('testSunriseHBWorking')
+}], (done, total) => progress.set(`Calculating sunrises: ${done} / ${total}`));
+refractionMessage.horizon = horizonForWorker(refractionInit.horizon,
+	{ events: visibleHorizonsOf(['getNetz', ...shitotInHTML]), base: zemanimInUse.baseLevel === true, moon: false, geo: geoLocation });
+
 // Everything that is the same for every month goes to each worker once; the months only carry their date.
 /** @type {import('./worker.js').WorkerInit} */
 const workerInit = {
 	type: "init",
 	israel: inIsrael,
-	zemanim: zemanimOptions(settings, inIsrael),
+	zemanim: zemanimInUse,
 	geoCoordinates: glArgs,
 	htmlElems: baseTable.outerHTML + (footer ? footer.outerHTML : "") + (secondSide ? secondSide.outerHTML : ""),
 	calendar: cal,
@@ -360,8 +375,11 @@ const monthResults = new Array(arrayOfFuncParams.length);
 /** Shabbat-only: the months' days and footer items, in print order. @type {import('./worker.js').PackedMonth[]} */
 const packedResults = new Array(arrayOfFuncParams.length);
 
-// each worker holds a copy of the horizon: fewer of them for a large one, or the page can run out of memory
-pool.splice(workersWithin(horizonBytes([refractionInit.horizon]))).forEach(worker => worker.terminate());
+// each worker holds a copy of the horizon, and traces it where the sunrises weren't had: fewer of them for a large one, or
+// the page can run out of memory
+pool.splice(Object.keys(refractionMessage.sunrises).length
+	? workersWithin(horizonBytes([refractionMessage.horizon]))
+	: workersWithin(workingBytes([refractionMessage.horizon]), WORKING_BUDGET)).forEach(worker => worker.terminate());
 
 const monthsStarted = performance.now();
 progress.set(`Calculating months: 0 / ${arrayOfFuncParams.length}`);

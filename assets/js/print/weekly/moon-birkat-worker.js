@@ -2,7 +2,7 @@
 import { createMoonCalc, AstronomyImp, moonHorizonTarget, createVisibleMoon } from '../../astro/moon.js';
 import * as KosherZmanim from '../../../libraries/kosherZmanim/kosher-zmanim.js';
 import WebsiteCalendar from '../../core/WebsiteCalendar.js';
-import { ZemanFunctions, zDTFromFunc } from '../../core/ROYZmanim.js';
+import { ZemanFunctions, seedVisibleSunrises, zDTFromFunc } from '../../core/ROYZmanim.js';
 import { providerFromSnapshot } from '../../core/refraction-snapshot.js';
 import { zemanimConfigFrom } from '../../core/zmanimSettings.js';
 import { loadWorkerPolyfills } from '../../misc/worker-polyfills.js';
@@ -30,7 +30,7 @@ function describeMoonEvent(calc, observer, ms) {
 /**
  * Set by the RefractionInit message, which the page posts before any months.
  * Both stay null if it never comes: then the calculators use their standard-air defaults.
- * @type {{ provider: import('../../core/refraction-snapshot.js').AtmosphereProvider | null, horizon: import('../../core/refraction-snapshot.js').Horizon | null, haze: import('../../astro/star-nightfall.js').HazeData | null }}
+ * @type {{ provider: import('../../core/refraction-snapshot.js').AtmosphereProvider | null, horizon: import('../../core/refraction-snapshot.js').Horizon | null, haze: import('../../astro/star-nightfall.js').HazeData | null, sunrises?: import('../../core/ROYZmanim.js').Sunrises }}
  */
 const refraction = { provider: null, horizon: null, haze: null };
 
@@ -124,8 +124,8 @@ function messageHandler(x) {
 		? { rise: visible.nextRise, set: visible.nextSet }
 		: { rise: at => flat(1, at), set: at => flat(-1, at) };
 	// Same options, atmosphere and horizon as the weekly pages, so shkiya / netz here match the printed times
-	const dayCalc = new ZemanFunctions(geoLocation, zemanimConfigFrom(x.zemanim,
-		{ atmosphereProvider: refraction.provider, horizon: refraction.horizon, haze: refraction.haze }));
+	const dayCalc = new ZemanFunctions(geoLocation, seedVisibleSunrises(zemanimConfigFrom(x.zemanim,
+		{ atmosphereProvider: refraction.provider, horizon: refraction.horizon, haze: refraction.haze }), refraction.sunrises));
 	/** @type {Map<string, ReturnType<typeof dayCalc.chainDate>>} */
 	const chainCache = new Map();
 	const cachedChain = (/** @type {Temporal.PlainDate} */ d) => {
@@ -293,9 +293,10 @@ function messageHandler(x) {
 export async function runBirkatMessage(data) {
 	// Handled before any await, so it is in place before the first month runs
 	if ('type' in data && data.type === 'refraction') {
-		refraction.provider = providerFromSnapshot(data.table, data.normals);
+		refraction.provider = providerFromSnapshot(data.tableJson ? JSON.parse(data.tableJson) : data.table, data.normals);
 		refraction.horizon = data.horizon;
 		refraction.haze = data.haze ?? null;
+		refraction.sunrises = data.sunrises;
 		return undefined;
 	}
 

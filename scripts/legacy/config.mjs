@@ -28,6 +28,7 @@ export const WORKERS = [
 	"assets/js/astro/visible-horizon-worker.js",
 	"assets/js/features/icsPrepare.js",
 	"assets/js/features/excelPrepare.js",
+	"assets/js/print/sunrise-worker.js",
 	"assets/js/print/monthly/worker.js",
 	"assets/js/print/weekly/worker.js",
 	"assets/js/print/weekly/moon-birkat-worker.js"

@@ -4,7 +4,7 @@ import * as KosherZmanim from '../../../libraries/kosherZmanim/kosher-zmanim.js'
 import WebsiteLimudCalendar from '../../core/WebsiteLimudCalendar.js';
 import { parseHTML } from '../../../libraries/linkedom/linkedom.mjs'
 import { HebrewNumberFormatter, daysForLocale, getOrdinal, monthForLocale } from '../../core/WebsiteCalendar.js';
-import { ZemanFunctions, methodNames, zDTFromFunc } from '../../core/ROYZmanim.js';
+import { ZemanFunctions, methodNames, seedVisibleSunrises, zDTFromFunc } from '../../core/ROYZmanim.js';
 import { providerFromSnapshot } from '../../core/refraction-snapshot.js';
 import { zemanimConfigFrom } from '../../core/zmanimSettings.js';
 import n2wordsOrdinal, { n2hebDateOrdinal } from '../../misc/n2wordsOrdinal.js';
@@ -83,7 +83,7 @@ let makamIndex = null;
 // "date" of param will have to be in the iso8601 calendar
 /**
  * Set by the RefractionInit message the page sends before any month (see print/refraction.js).
- * @type {{ provider: import('../../core/refraction-snapshot.js').AtmosphereProvider | null, horizon: import('../../core/refraction-snapshot.js').Horizon | null, haze: import('../../astro/star-nightfall.js').HazeData | null }}
+ * @type {{ provider: import('../../core/refraction-snapshot.js').AtmosphereProvider | null, horizon: import('../../core/refraction-snapshot.js').Horizon | null, haze: import('../../astro/star-nightfall.js').HazeData | null, sunrises?: import('../../core/ROYZmanim.js').Sunrises }}
  */
 const refraction = { provider: null, horizon: null, haze: null };
 
@@ -124,8 +124,8 @@ function messageHandler(x) {
 	jCal.setDate(plainDateForceCal)
 	jCal.setInIsrael(x.data.israel);
 
-	const zmanCalc = new ZemanFunctions(geoLocation, zemanimConfigFrom(x.data.zemanim,
-		{ atmosphereProvider: refraction.provider, horizon: refraction.horizon, haze: refraction.haze }));
+	const zmanCalc = new ZemanFunctions(geoLocation, seedVisibleSunrises(zemanimConfigFrom(x.data.zemanim,
+		{ atmosphereProvider: refraction.provider, horizon: refraction.horizon, haze: refraction.haze }), refraction.sunrises));
 	zmanCalc.setDate(jCal.getDate())
 
 	/** Visible minus sea-level sunrise (ms) per ISO date, for the summary table on the main page. @type {Record<string, number>} */
@@ -1626,6 +1626,7 @@ if (Worker) {
 			refraction.provider = providerFromSnapshot(table, message.data.normals);
 			refraction.horizon = message.data.horizon;
 			refraction.haze = message.data.haze ?? null;
+			refraction.sunrises = message.data.sunrises;
 			return;
 		}
 		if (message.data && message.data.type === 'init') {

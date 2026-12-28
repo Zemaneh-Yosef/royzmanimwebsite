@@ -25,6 +25,7 @@ import { loadRefraction, snapshotProvider, printNeedsTypicalAir } from "../astro
 	normals: import('../core/refraction-snapshot.js').Normals | null;
 	horizon: import('../core/refraction-snapshot.js').Horizon | null;
 	haze?: import('../astro/star-nightfall.js').HazeData | null;
+	sunrises?: import('../core/ROYZmanim.js').Sunrises;
   }} RefractionInit */
 
 /** Holiday boxes and "next Shabbat" lookups reach a little outside the printed range. */
