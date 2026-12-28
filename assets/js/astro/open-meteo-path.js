@@ -533,11 +533,11 @@ async function pathAtmosphere(observers, events, options) {
 		// the ground's height at each point: which are open water, and an observer's own where it isn't given
 		/** @type {(number | undefined)[]} */
 		let ground = [];
-		try {
-			ground = await heightsAt(pts);
-		} catch (e) {
-			problem = /** @type {Error} */ (e);                // the cells' own heights stand in (below)
-		}
+		const grounds = heightsAt(pts).then(heights => { ground = heights; }, (/** @type {Error} */ e) => {
+			problem = e;                                       // the cells' own heights stand in (below)
+		});
+		// the forecast is asked for at the observers' heights: only those not given must be known first
+		if (!observers.every(o => Number.isFinite(o.groundM))) await grounds;
 
 		/** @param {string} m @param {{ start: number, end: number }} [range] epoch ms (default the whole window) @returns {Promise<Series[]>} by point */
 		const fetchModel = async (m, range = window) => {
@@ -623,13 +623,18 @@ async function pathAtmosphere(observers, events, options) {
 		const fbRange = fbModel && fbStart < window.end ? { start: fbStart, end: window.end } : null;
 		// open water: where the 90 m terrain model puts the point at sea level (without it: where all its cells are)
 		const seaIn = (/** @type {(number | undefined)[]} */ heights) => heights.map((h, i) => h === 0 ? i : -1).filter(i => i >= 0);
-		const knownSea = ground.length ? seaIn(ground) : null;
+		const seaTemperatures = async () => {
+			await grounds;
+			const sea = seaIn(ground);
+			return options.seaSurfaceTemperature && sea.length ? fetchMarine(sea) : null;
+		};
 
 		const [a, b, c] = await Promise.allSettled([
 			fetchModel(model),
 			fbModel && fbRange ? fetchModel(fbModel, fbRange) : Promise.resolve([]),
-			options.seaSurfaceTemperature && knownSea?.length ? fetchMarine(knownSea) : Promise.resolve(null),
+			seaTemperatures(),
 		]);
+		const knownSea = ground.length ? seaIn(ground) : null;
 		if (a.status === 'rejected' && (b.status === 'rejected' || !fbModel)) throw a.reason;
 		let newFc = a.status === 'fulfilled' ? a.value : [];
 		let newFb = b.status === 'fulfilled' ? b.value : [];

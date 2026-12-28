@@ -1313,7 +1313,8 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 	/** both, put together by our own server: one request, no need to wait for the horizon */
 	const serverAir = options.typical || freshForecast ? null
 		: requestServerAir(p.forecast.lat, p.forecast.lon, { humidity: options.humidity, seaSurface: options.seaSurface, through: lastForecastDay(p.forecast.lon).toString() });
-	if (!options.typical) schedule.netz = horizonP.then(h => loadNetzAir(h, p.horizon, cached?.netz ?? null, options, shared, notes, serverAir));
+	// from the area's vantage points: it needs no base level of this location's own
+	if (!options.typical) schedule.netz = areaP.then(h => loadNetzAir(h, p.horizon, cached?.netz ?? null, options, shared, notes, serverAir));
 
 	// ── Typical air only (a print that runs past the forecast): the server's climatology, then the normals ──
 	if (options.typical) {

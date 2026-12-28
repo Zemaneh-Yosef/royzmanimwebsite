@@ -99,3 +99,35 @@ test('without a height, or with a stored horizon, no base level is asked for ahe
 	assert.deepEqual(w.asked.filter(a => a.what === 'base').map(a => a.q.get('v')), ['b1'], 'its version is known');
 	assert.equal(horizon.own.base, 'b1');
 });
+
+test('netz\'s own air does not wait for the base level', async () => {
+	const w = world({ hold: ['base'] }), loading = w.load();
+	await until(() => w.count('netz') > 0, "netz's air is asked for while the base level is on its way");
+	w.letGo('base');
+	const data = await loading;
+	assert.equal(data.horizon.own.base, 'b1');
+	assert.ok(data.provider.netz(Temporal.Now.plainDateISO('Asia/Jerusalem'))?.key.includes(`@${(w.lat + 0.03).toFixed(5)}`));
+});
+
+test('ground heights and the forecast are asked for together where the height is known, with the same air', async () => {
+	const { createOpenMeteoSpotsAtmosphere } = await import('../../assets/js/astro/open-meteo-path.js');
+	const today = Temporal.Now.plainDateISO('UTC');
+	// a place of its own each time: the module remembers the heights
+	const ask = (w, groundM) => createOpenMeteoSpotsAtmosphere([{ lat: w.lat, lon: 35.2, ...(groundM ? { groundM } : {}), dates: [today] }], 'sunrise', { fallbackModel: null, models: 'icon_seamless' });
+	const w = world({ hold: ['elevation'] }), loading = ask(w, 700);
+	await until(() => w.count('netz') > 0, 'the forecast is asked for while the heights are on their way');
+	w.letGo('elevation');
+	const together = (await loading).ofDay(today);
+	assert.equal(together.path.length > 1, true);
+	assert.deepEqual((await ask(w, 700)).ofDay(today).path, together.path, 'as with the heights at hand');
+
+	const unknown = world({ hold: ['elevation'] }), later = ask(unknown, null);
+	await until(() => unknown.count('elevation') === 1, 'asked');
+	await settle(50);
+	assert.equal(unknown.count('place') + unknown.count('netz'), 0, "the observer's own height goes into the forecast's request");
+	unknown.letGo('elevation');
+	assert.ok((await later).ofDay(today));
+
+	const broken = world({ fail: ['elevation'] }), atm = await ask(broken, 700);
+	assert.ok(atm.ofDay(today) && atm.lastError, 'without the heights: the air, and the error told');
+});

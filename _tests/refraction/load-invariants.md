@@ -20,6 +20,9 @@ The IndexedDB tests run against fake-indexeddb in memory.
 * A place's first visit downloads several things. One waits for another only where its request is made of the other's answer:
   * The location's own base level is asked for beside the horizon. It is used only if the base settings it names are the
     horizon's. Otherwise it is asked for again by the horizon's, as with a stored horizon. Never a base level of other settings.
+  * Netz's own air is of the area's vantage points, so it waits for the horizon but not for that base level.
+  * The ground heights along a path are asked for beside its forecast where every observer's own height is given. Where one
+    isn't, they come first, as its forecast is asked for at that height. Sea temperatures always wait for the heights.
   The times are the same in any order of the answers.
 
 Rollback by reverting the corresponding change. No database upgrade or deletion is required.
