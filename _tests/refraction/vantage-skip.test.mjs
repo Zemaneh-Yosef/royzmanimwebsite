@@ -45,8 +45,8 @@ for (const [name, path] of Object.entries(airs))
 			const date = Temporal.PlainDate.from(day);
 			for (const [event, get] of [['sunrise', 'getVisibleSunrise'], ['sunset', 'getVisibleSunset']]) {
 				const best = every.getVisibleEvents(date, geo, set, event, { inversionCorrection: true })[0].epochMs;
-				assert.equal(skipping[get](date, geo, set, { inversionCorrection: true }), best, `${day} ${event}`);
-				assert.equal(reversed[get](date, geo, turned, { inversionCorrection: true }), best, `${day} ${event}, points reversed`);
+				assert.equal(skipping[get](date, geo, set, { inversionCorrection: true, averageIfHeld:false }), best, `${day} ${event}`);
+				assert.equal(reversed[get](date, geo, turned, { inversionCorrection: true, averageIfHeld:false }), best, `${day} ${event}, points reversed`);
 			}
 		}
 		assert.ok(traced < 8 * points.length, 'some points are skipped');

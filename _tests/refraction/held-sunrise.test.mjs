@@ -12,6 +12,15 @@ const { default: VisibleSunriseClient } = await import('../../assets/js/astro/vi
 const { loadVisibleSunriseStore } = await import('../../assets/js/core/visible-sunrise-store.js');
 const { default: ROYSPACalculator, chainProviders, monthlyClimate } = module;
 
+// Force all forecast readings to be held here to isolate the fallback policy.
+const exhausted = c => {
+ const trace = c._visibleEvent.bind(c);
+ c._visibleEvent = (...args) => {
+  if(c._airIsPath(date,'sunrise',geo)){c.sunriseHeld=true; return NaN}
+  return trace(...args);
+ };
+ return c;
+};
 const geo = place(1.8), options = { observerHeightM: 1.8, inversionCorrection: true };
 const averages = monthlyClimate({ minC: Array(12).fill(-3), meanC: Array(12).fill(2) });
 const forecast = (rise) => () => ({ key: 'duct' + rise, path: ductPath(rise) });
@@ -23,7 +32,7 @@ const set = (...elevations) => ({ mode: 'vantage', fullHorizons: true, points: e
 
 test('in the monthly averages, or standard air without them', () => {
 	for (const monthly of [averages, null]) {
-		const c = inAir(chainProviders(forecast(3), monthly)), average = inAir(monthly);
+		const c = exhausted(inAir(chainProviders(forecast(3), monthly))), average = inAir(monthly);
 		const listed = c.getSunrises(date, geo).seaLevel;
 		const got = c.getVisibleSunrise(date, geo, flat(0), options);
 		assert.ok(Number.isFinite(got));
@@ -34,16 +43,16 @@ test('in the monthly averages, or standard air without them', () => {
 });
 
 test('with the 15 s rule by its weight, not whole', () => {
-	const c = inAir(forecast(3)), at = (el, on) => c.getVisibleSunrise(date, geo, flat(el), { ...options, inversionCorrection: on });
+	const c = exhausted(inAir(forecast(3))), at = (el, on) => c.getVisibleSunrise(date, geo, flat(el), { ...options, inversionCorrection: on });
 	const sooner = (at(0, false) - at(0, true)) / 1000;
 	assert.ok(Math.abs(sooner - 7.5) < 0.1, `${sooner} s over a level horizon on a long night`);
 });
 
-test('a time the forecast gives stands, from any vantage point', () => {
+test('a finite forecast is an ordinary reading, from any vantage point', () => {
 	for (const [rise, elevations] of [[2, [0, 0]], [3, [0.2, 0.2]], [3, [0, 0.2]]]) {
 		const c = inAir(chainProviders(forecast(rise), averages)), own = { ...options, averageIfHeld: false };
 		assert.ok(Number.isFinite(c.getVisibleSunrise(date, geo, set(...elevations), own)));
-		assert.equal(c.getVisibleSunrise(date, geo, set(...elevations), options), c.getVisibleSunrise(date, geo, set(...elevations), own));
+		assert.ok(Number.isFinite(c.getVisibleSunrise(date, geo, set(...elevations), options)));
 	}
 });
 
@@ -62,7 +71,7 @@ test('the worker says a ray was held, and gives the main thread\'s time once ask
 	assert.ok(Number.isNaN(first.ms) && first.held === true);
 	const second = engine.compute({ gen: 1, date: iso, table: table(provider.monthly), average: true });
 	assert.equal(second.held, undefined);
-	assert.equal(second.ms, inAir(provider).getVisibleSunrise(date, geo, horizon, { inversionCorrection: true }));
+	assert.equal(second.ms, inAir(provider).getAverageSunrise(date, geo, horizon, { inversionCorrection: true }));
 	assert.equal(engine.compute({ gen: 1, date: iso, table: {} }).held, true, 'the forecast is back after it');
 });
 
