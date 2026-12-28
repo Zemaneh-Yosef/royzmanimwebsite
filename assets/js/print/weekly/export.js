@@ -28,6 +28,7 @@ import { loadRefraction, snapshotProvider, printNeedsTypicalAir } from "../../as
 import { drawPrintMap } from "../../ui/map.js";
 
 import { fetchLightPollution } from "../../astro/light-pollution-client.js";
+import { preloadWeeks, printWorkerBudget } from "./scheduling.js";
 import MoonRender from "./moon-render.js";
 import { WORKING_BUDGET, horizonBytes, spawnWorker, workersWithin, workingBytes } from "../../misc/worker.js";
 import { isInIsrael } from "../../misc/israel.js";
@@ -277,17 +278,14 @@ const weeksForLoop = baseDateForLoop.until(endDateForLoop).total({ unit: 'week',
 
 // ─── Week worker pool ────────────────────────────────────────────────────────
 // Spawned now so the module loads (and the Temporal polyfill import) overlap with the refraction fetch.
-// Nothing is posted until the refraction data and the template are ready. One core is left for the main
-// thread and one for the moon workers; never more workers than weeks.
-const poolSize = Math.max(1, Math.min(
-	weeksForLoop,
-	(navigator.hardwareConcurrency || 4) - 2
-));
+// Reserve the planned moon pool. If memory limits it, grow() takes the spare cores at dispatch.
+const moonMonths = document.querySelector('[data-monthPrefix^="7"]') ? mRender.months : [];
+const poolSize = preloadWeeks(weeksForLoop, navigator.hardwareConcurrency, moonMonths.length);
 /**
  * Workers the whole print may run at once (moon and weeks together); one core stays with this thread.
  * The weekly pool starts at poolSize and, as moon workers finish, takes their cores up to this.
  */
-const workerBudget = Math.max(1, (navigator.hardwareConcurrency || 4) - 1);
+const workerBudget = printWorkerBudget(navigator.hardwareConcurrency);
 /** Don't start a worker for fewer weeks than this: loading it and its data would cost more than it saves */
 const MIN_WEEKS_FOR_NEW_WORKER = 2;
 
@@ -373,7 +371,7 @@ const refraction = centreRefraction.refraction;
 // Before the pages, each day once, and kept for the next print (print/sunrises.js). Several locations: the centre's only
 // for the nights of the moon pages, which start three days after the molad; the locations' for every day.
 const printedDays = daysBetween(baseDateForLoop, endDateForLoop);
-const moonMornings = (document.querySelector('[data-monthPrefix^="7"]') ? mRender.months : []).flatMap(({ year, month }) =>
+const moonMornings = moonMonths.flatMap(({ year, month }) =>
 	daysBetween(...(/** @type {[Temporal.PlainDate, Temporal.PlainDate]} */ ([3, 15].map(day => mRender.dateOf(year, month, day))))));
 /** The whole disk's too, where the page shows it */
 const fullSunrise = zemanimInHTML.includes('testSunriseHBWorking') || !!document.querySelector('[data-zyFind="sunriseTable"]');
@@ -691,6 +689,10 @@ await new Promise((resolve, reject) => {
 	grow();
 });
 
+// All week workers have terminated. Drop their listeners and initialization payloads.
+pool.length = 0;
+refractionMessages.length = 0;
+
 // Results are already indexed by week, so no string-key sorting is needed
 const lastWeek = arrayOfFuncParams.at(-1).week;
 
@@ -723,6 +725,8 @@ for (const weekData of weekResults) {
 	properPaging.insertAdjacentHTML('beforebegin', weekData.htmlContent.join(''));
 }
 
+// The DOM owns these pages now. Don't retain a second copy of the year's HTML.
+weekResults.length = 0;
 progress.set("Finishing the moon pages…");
 await mRender.monthPagesReady;
 insertMonthGrids(config.language, monthGridDays);
@@ -788,8 +792,7 @@ progress.done();
  */
 async function fitAllPages() {
 	await document.fonts.ready;
-	for (let i = 0; i < 3; i++) // the header fit runs two frames after layout, fitty on the next
-		await nextFrame();
+	await nextFrame(); // let fitty settle after the header fit
 
 	const pages = [...document.querySelectorAll('.page')].filter(page => page.getClientRects().length);
 	const text = (/** @type {Element | null | undefined} */ el) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
@@ -1049,10 +1052,7 @@ async function preparePrint() {
 		window.fittyElem = fitty(fittyElems, { multiLine: true, minSize: 8 })
 	}
 
-	// Once layout has settled, again once fonts are in, and on resize (at most once per frame)
-	requestAnimationFrame(() => requestAnimationFrame(fitHeaders));
-	document.fonts.ready.then(fitHeaders);
-
+	// Subsequent resizes still refit at most once per frame.
 	let resizeQueued = false;
 	window.addEventListener('resize', () => {
 		if (resizeQueued) return;
@@ -1135,6 +1135,12 @@ async function preparePrint() {
 			baseDateForLoop.withCalendar("iso8601").year
 		);
 	}
+
+	// Wait for both prerequisites before measuring all the headers once.
+	await document.fonts.ready;
+	await nextFrame();
+	await nextFrame();
+	fitHeaders();
 }
 
 /**

@@ -2,6 +2,7 @@
 
 import { moonGlyphSvg } from "../../astro/moon.js";
 import WebsiteCalendar, { getOrdinal, HebrewNumberFormatter } from "../../core/WebsiteCalendar.js";
+import { moonWorkers } from "./scheduling.js";
 import { spawnWorker } from "../../misc/worker.js";
 
 const MOON_GLYPH_SIZE = 40;
@@ -165,7 +166,7 @@ export default class MoonRender {
         /** Early-range results, kept in month order (null = not received / failed). @type {(MonthResult | null)[]} */
         const earlyResults = months.map(() => null);
 
-        const poolSize = Math.min(months.length, Math.min(4, navigator.hardwareConcurrency || 2), maxWorkers);
+        const poolSize = Math.min(moonWorkers(months.length, navigator.hardwareConcurrency), maxWorkers);
         let remainingWorkers = poolSize;
         this.running = poolSize;
         const started = performance.now();

@@ -18,9 +18,10 @@ globalThis.addEventListener = (type, f) => { if (type === 'message') receive = f
 globalThis.postMessage = data => answer(data);
 await import('../../assets/js/print/sunrise-worker.js');
 globalThis.addEventListener = addListener;
+let started = 0;
 let queue = Promise.resolve();
 globalThis.Worker = class extends EventTarget {
-	constructor(_url, options) { super(); options?.type; }
+	constructor(_url, options) { super(); started++; options?.type; }
 	terminate() { this.dead = true; }
 	postMessage(message) {
 		const data = structuredClone(message);
@@ -90,4 +91,18 @@ test('without a horizon, or when the workers fail, the print goes on without the
 	traced = [];
 	await printSunrises([failing]);
 	assert.equal(traced.length, 7);
+});
+
+test('a large horizon caps worker starts before any copies are dispatched', async () => {
+	// 300 profiles at 2 MiB each allow only one worker on the simulated 8 GB device.
+	const point = { ...horizon.points[0], sunrise: horizon.points[0].sunrise.slice(0, 2), sunset: [] };
+	const large = { ...horizon, points: Array(300).fill(point) };
+	started = 0;
+	crash = true; // test startup only, without tracing this synthetic horizon
+	try {
+		await printSunrises([{ ...place, horizon: large }]);
+		assert.equal(started, 1);
+	} finally {
+		crash = false;
+	}
 });

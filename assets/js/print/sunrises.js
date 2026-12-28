@@ -58,7 +58,8 @@ export async function printSunrises(places, onProgress) {
 		const { geo } = place;
 		const tasks = Array.from({ length: Math.ceil(missing.length / DAYS_PER_TASK) }, (_, i) =>
 			missing.slice(i * DAYS_PER_TASK, (i + 1) * DAYS_PER_TASK));
-		const pool = createPool(WORKER_URL, tasks.length);
+		/** @type {ReturnType<typeof createPool> | undefined} */
+		let pool;
 		try {
 			const horizon = horizonForWorker(place.horizon, { events: new Set(["sunrise"]), base: false, moon: false, geo });
 			/** @type {import("./sunrise-worker.js").PlaceMessage} */
@@ -68,15 +69,16 @@ export async function printSunrises(places, onProgress) {
 				zemanim: place.zemanim, tableJson: place.tableJson, normals: place.normals, horizon, full: !!place.full
 			};
 			const workers = workersWithin(workingBytes([horizon]), WORKING_BUDGET);
-			most = Math.max(most, Math.min(workers, pool.size));
+			pool = createPool(WORKER_URL, Math.min(tasks.length, workers));
+			most = Math.max(most, pool.size);
 			const answers = await pool.run([message], tasks,
-				done => onProgress?.(before + Math.min(done * DAYS_PER_TASK, missing.length), total), workers);
+				done => onProgress?.(before + Math.min(done * DAYS_PER_TASK, missing.length), total));
 			for (const { sunrises } of answers) Object.assign(known, sunrises);
 			writeSunrises(key, known);
 		} catch (e) {
 			console.warn("The visible sunrises could not be traced ahead; the pages' workers trace them", e);
 		} finally {
-			pool.terminate();
+			pool?.terminate();
 		}
 		before += missing.length;
 	}
