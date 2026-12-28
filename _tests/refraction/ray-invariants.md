@@ -14,6 +14,8 @@ Run node --test "_tests/refraction/*.test.mjs". Tests use made-up air only (duct
 * Running out of steps is not an answer. It throws RayWorkError. A visible time then fails as a whole, since the
   vantage point left out could be the first; the site shows its fallback and stores nothing. The listed sunrise uses the
   standard horizon, as for any weather it can't use.
+* A ray's last stretch is looked up only between rays that all climb at less than straight up: there tan of the elevation
+  has no value, and the bending no smooth course. Steeper rays are traced.
 
 ## A sunrise whose horizon ray is held
 

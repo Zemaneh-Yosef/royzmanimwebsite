@@ -1342,12 +1342,12 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 	/**
 	 * How much (rad) the direction of a ray still turns, against the ground's own turning, from height z up out of the air, where it climbs at
 	 * elevation b (rad). Past the last column and above its levels the air changes only with height, so this depends on z and b alone, and
-	 * smoothly on b: rays are traced at a few elevations, and the others lie between them. NaN: too near level for that (trace it).
+	 * smoothly on b: rays are traced at a few elevations, and the others lie between them. NaN: too near level or straight up for that (trace it).
 	 * @param {number} z @param {number} b @param {number} R
 	 */
 	const skyBend = (z, b, R) => {
 		const x = b / DEG / SKY_STEP_DEG, first = Math.floor(x) - SKY_POINTS / 2 + 1;
-		if (first < 1) return NaN;
+		if (first < 1 || (first + SKY_POINTS - 1) * SKY_STEP_DEG >= 90) return NaN;
 		const known = skyRays.get(above.exactKey + '|' + R + '|' + z, () => new Map());
 		let sum = 0;
 		for (let i = first; i < first + SKY_POINTS; i++) {

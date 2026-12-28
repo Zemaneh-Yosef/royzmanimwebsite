@@ -26,3 +26,15 @@ for (const humidity of [false, true])
 			}
 		assert.ok(compared > 100, `${compared} rays compared`);
 	});
+
+test('a ray almost straight up is hardly bent, looked up or traced', () => {
+	// the rays it would be looked up between reach past straight up, where the bending has no smooth course
+	const levels = [2, 110, 320, 760, 1500, 3000].map((h, i) => ({ h, t: [4, 9, 8, 6, 2, -8][i], p: 1016 * Math.exp(-h / 8200) }));
+	const air = (/** @type {number[]} */ kms) => createPathAtmosphere(kms.map(distanceKm => ({ distanceKm, levels })), undefined, { surfaceLayer: false });
+	const looked = air([0]), traced = air([0, FAR_KM]);
+	for (const eye of [2, 2999.999, 3500])
+		for (let i = 0; i < 100; i++) {
+			const a = 89 + i / 100, got = looked.refraction(eye, a, EARTH_M), want = traced.refraction(eye, a, EARTH_M);
+			assert.ok(Math.abs(got - want) < AGREES_DEG, `${eye} m, ${a} deg: ${got} against ${want}`);
+		}
+});
