@@ -111,6 +111,8 @@ export default class ZmanimList {
 		 * @type {VisibleSunriseClient | null}
 		 */
 		this.netzWorker = null;
+		/** the date on screen, also while the calculator and calendar are moved for the "up next" marker @type {Temporal.PlainDate | null} */
+		this._shownDate = null;
 		try {
 			this.netzWorker = new VisibleSunriseClient((date) => this._onVisibleSunrise(date), () => this._netzIdle?.());
 		} catch (e) {
@@ -407,7 +409,8 @@ export default class ZmanimList {
 
 		if (this.netzWorker && refraction.horizon) {
 			const netzWorker = this.netzWorker;
-			config.deferVisibleSunrise = (date) => netzWorker.request(date);
+			// needed now: the day on screen; the "up next" marker's other days come after it
+			config.deferVisibleSunrise = (date) => netzWorker.request(date, date.equals(this._shownDate ?? date) ? 0 : 1);
 			netzWorker.configure(config, this.geoLocation, refraction.refractionStamp ?? null);
 			seedVisiblePlaceholders(config, replacing);
 		}
@@ -447,6 +450,7 @@ export default class ZmanimList {
 		this.jCal.setDate(date);
 
 		if (!internal) {
+			this._shownDate = date.withCalendar("iso8601");
 			// re-renders (e.g. after a forecast refresh) must not stack midnight timers
 			if (this.timeoutToChangeDate !== null)
 				clearTimeout(this.timeoutToChangeDate);
@@ -661,7 +665,7 @@ export default class ZmanimList {
 		/** @type {[string, ZmanInfo][]} */
 		const rows = [];
 		// the calendar has the date shown (a calculator just set up for a place starts on today)
-		const currentSelectedDate = this.jCal.getDate().withCalendar("iso8601");
+		const currentSelectedDate = this._shownDate = this.jCal.getDate().withCalendar("iso8601");
 		const today = Temporal.Now.plainDateISO(this.geoLocation.getTimeZone());
 
 		for (const days of [0, 1]) {

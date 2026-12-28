@@ -9,7 +9,8 @@
  *     netz.configure(config, geoLocation);
  * On a cache miss getNetz() then shows an estimate (or its fallback: the later of sea-level and the listed sunrise) and asks the worker; when the answer
  * comes back it goes into the same cache getNetz() reads, and `onResult(date)` fires so the page re-renders.
- * prefetchAround(date) queues the surrounding days behind it, nearest first.
+ * prefetchAround(date) asks for the surrounding days, nearest first; they wait here until no day needed now is left, so the
+ * workers don't start on them between two readings of one that is.
  * Results are kept between visits (visible-sunrise-store.js, loaded here): a day stored from the same data is
  * shown at once and not asked again.
  * A day whose calculation failed is asked for once more; failing again, the page shows its fallback and nothing is kept.
@@ -46,6 +47,8 @@ export default class VisibleSunriseClient {
 		this.geo = null;
 		/** dates asked for and not answered yet (-> the best priority asked), current config @type {Map<string, number>} */
 		this.pending = new Map();
+		/** the dates of `pending` not sent yet: asked for ahead while a day needed now is computed @type {Map<string, Temporal.PlainDate>} */
+		this.ahead = new Map();
 		/** dates that failed once and were asked for again, current config @type {Set<string>} */
 		this.retried = new Set();
 		/** dates asked for in average air, current config @type {Set<string>} */
@@ -87,9 +90,10 @@ export default class VisibleSunriseClient {
 				this.pending.delete(date);
 				setCachedVisibleSunrise(this.config, plainDate, ms, failed);
 				this.onResult(plainDate);
+				this._sendAhead();
 			},
 			pendingCount: () => this.pending.size,
-			onWorkerLost: () => { this.pending.clear(); this.chains.clear(); this.onLost(); }
+			onWorkerLost: () => { this.pending.clear(); this.ahead.clear(); this.chains.clear(); this.onLost(); }
 		});
 	}
 
@@ -104,6 +108,7 @@ export default class VisibleSunriseClient {
 		this.config = config;
 		this.geo = geoLocation;
 		this.pending.clear();
+		this.ahead.clear();
 		this.retried.clear();
 		this.averaged.clear();
 		this.chains.clear();
@@ -141,7 +146,10 @@ export default class VisibleSunriseClient {
 			// asked for as "now" since) - not on every repeated ask within the same render
 			if (priority < asked || (priority === 0 && key !== this.lastNow)) {
 				this.pending.set(key, Math.min(asked, priority));
-				this._send({ type: "bump", gen: this.gen, date: key, priority });
+				if (this.ahead.has(key))
+					this._start(date, key);
+				else
+					this._send({ type: "bump", gen: this.gen, date: key, priority });
 				if (priority === 0) this.lastNow = key;
 			}
 			return;
@@ -158,13 +166,36 @@ export default class VisibleSunriseClient {
 				if (takeStoredVisibleSunrise(config, date)) {
 					this.pending.delete(key);
 					this.onResult(date);
+					this._sendAhead();
 				} else {
-					this._compute(date, key, this.pending.get(key) ?? priority);
+					this._start(date, key);
 				}
 			});
 			return;
 		}
+		this._start(date, key);
+	}
+
+	/**
+	 * Has a pending date computed: at once when it is needed now or nothing else is, else once that is so (_sendAhead).
+	 * @param {Temporal.PlainDate} date @param {string} key
+	 */
+	_start(date, key) {
+		const priority = this.pending.get(key) ?? 0;
+		if (priority > 0 && this.busy) {
+			this.ahead.set(key, date);
+			return;
+		}
+		this.ahead.delete(key);
 		this._compute(date, key, priority);
+	}
+
+	/** Sends the dates asked for ahead, unless a day needed now is still being computed. */
+	_sendAhead() {
+		if (this.busy)
+			return;
+		for (const [key, date] of [...this.ahead])
+			this._start(date, key);
 	}
 
 	/** @param {Temporal.PlainDate} date @param {string} key @param {number} priority */
@@ -188,7 +219,7 @@ export default class VisibleSunriseClient {
 	}
 
 	/**
-	 * Queue the days around `date` (nearest first) behind anything needed now, so navigating to them is
+	 * Ask for the days around `date` (nearest first), once nothing needed now is left, so navigating to them is
 	 * instant. Already-cached days aren't asked again (the caller's cache check happens in getNetz;
 	 * here we skip only what's pending - results for cached days are cheap and simply ignored).
 	 * @param {Temporal.PlainDate} date @param {number} [radius=7] days on each side
@@ -209,6 +240,7 @@ export default class VisibleSunriseClient {
 	/** Gives up this client's place in the shared worker (which keeps running for others until it is idle). */
 	terminate() {
 		this.pending.clear();
+		this.ahead.clear();
 		this.chains.clear();
 		this.slot.release();
 	}
@@ -221,6 +253,7 @@ export default class VisibleSunriseClient {
 			// worker unavailable or crashed: nothing will answer these, so don't wait for them
 			console.warn("Visible sunrise worker unavailable", e);
 			this.pending.clear();
+			this.ahead.clear();
 			this.chains.clear();
 			this.onLost();
 		}
