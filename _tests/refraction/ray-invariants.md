@@ -28,3 +28,39 @@ is worked out over the same horizon in the place's average air: its monthly aver
 
 Rollback by reverting the corresponding commit. Finite times are unchanged, so AIR_VERSION stays. Stored visible sunrises are worked out
 again once (VISIBLE_METHOD), as a stored "not seen" may now have a time.
+
+## Forecast visible sunrise, three-second rule (supersedes the held-only policy above)
+
+For both first and full Sun, first find the earliest sharp time across the entire place. A missing
+non-held event stays missing. Work errors fail the calculation. Each worker contributes its earliest
+time to each reading before any weighting. A held share cannot veto another share's time.
+Sunset, listed and sea-level times, climatology, temperature-only and standard air keep their rules.
+
+Use the locked sunrise-rule-test/final/angles.mjs chain. Round land temperature slopes parabolically
+over half the nearer gap on both sides with eight subdivisions and log-linear pressure. Skip rounded
+nodes closer than 0.01 m as in round(). Keep water unchanged. Drop the upper end of the steepest
+decrease per metre of 77.6e-6 p/(T+273.15) (dry refractivity proxy in that reference) independently
+on land, keeping the bottom and at least one higher level. Allocate 9/(9+d²) of remaining weight
+to each sharp time, d its disagreement in seconds with the rounded time. Three seconds is the
+chosen experimental scale. Held pairs pass weight on. The final finite sharp time takes the rest.
+Stop below 1e-4 (largest tested decade within 10 ms of the 1e-6 reference) and reject residual above 0.001, replacing each failed
+chain with monthly or standard air before mixing.
+
+For a vantage use height minus ground. Plain profiles may supply eyeAboveGroundM separately from
+absolute observerHeightM. A missing relative height uses the ground chain. For high eyes use the
+average-air winner's apparent horizon at the Sun, falling back to the forecast winner if missing.
+For downward angle a in radians use max(2,eye - 7400000 a²/2), otherwise eye. The effective radius
+is the tested average-ray approximation. Up to 3 m (2 m sensor plus 1 m matching tolerance) reuse
+the ground chain. Otherwise protect levels through this height, inserting a linear temperature,
+log-pressure anchor unless an existing level matches. Mix by linear interpolation of the frozen
+knots and cumulative weights from final/blend.json and final/eval.py. No blend sigma is used.
+Level switches and anchor snapping can jump, including near 24 m in synthetic inverted air.
+
+The locked final report gives relative angular error 0.9681 [0.944,0.993] over 16 views at 17 stations.
+These are balloon calculations. The observed comparison reported +0.03 s [-0.30,+0.41], with no
+held forecasts. Whole-place weighting and terrain were outside that single-column, flat-ground test.
+A ridge eye still uses local ground. Downward at 50–100 m about 7–8% held balloon targets were
+unavailable and could erase those gains. Diagrams retain the original forecast. Phones are unchanged.
+
+Roll back the five commits together or restore 0210177 and its visible method stamp. No schema,
+air-version, auth or server changes. Stored times with a different fingerprint are recomputed.
