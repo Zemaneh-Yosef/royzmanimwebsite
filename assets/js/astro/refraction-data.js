@@ -56,7 +56,9 @@ import { envelopeCellId, isClimateEnvelope, setClimateEnvelope } from "./climate
 import { fetchHazeNormals, fetchHazeForecastBoth, fetchGefsHazeForecastBoth } from "./open-meteo-haze.js";
 import { fetchLightPollution } from "./light-pollution-client.js";
 
-/** Root of the refraction server; its API lives under `${REFRACTION_SERVER}/v1/...`. */
+// Same default as horizon-client.js and the terrain server (ChaiTables).
+const DEFAULT_EYE_M = 1.8;
+/** Root of the refraction server. */
 export const REFRACTION_SERVER = "https://hanetz.royzmanim.com/selfhost";
 
 /**
@@ -391,7 +393,7 @@ function horizonCell(horizon) {
  * the rest the nearest place whose cell holds it; the location itself where none does.
  * @param {number} lat @param {number} lon @returns {Promise<Places>}
  */
-async function placesFor(lat, lon) {
+async function placesFor(lat, lon, eyeM = DEFAULT_EYE_M) {
 	const raw = spot(lat, lon);
 	/** @type {Record<string, PlaceCells>} */
 	const cat = (await readOne(CELLS_KEY)) ?? {};
@@ -407,7 +409,10 @@ async function placesFor(lat, lon) {
 	// horizon: in an area (its outline, read from the stored horizon where there is one), smallest first; else the
 	// nearest point horizon
 	let horizon = raw;
-	const h = hits("horizon");
+	// Default entries predate configurable eyes. Keep their original keys and separate the
+	// area's horizon and associated netz air together for every other eye.
+	const suffix = eyeM === DEFAULT_EYE_M ? "" : "|eye=" + eyeM;
+	const h = hits("horizon").filter(([id]) => suffix ? id.endsWith(suffix) : !id.includes("|eye="));
 	const inAreas = h.filter(([, c]) => c.horizon?.bbox).sort(([, a], [, b]) => (a.horizon?.size ?? 0) - (b.horizon?.size ?? 0));
 	const outlines = inAreas.some(([, c]) => c.horizon?.outline) ? await readMany(inAreas.map(([id, c]) => c.horizon?.outline ? horizonKey(id) : "")) : [];
 	const area = inAreas.find(([, c], i) => !c.horizon?.outline || !storedArea(outlines[i])
@@ -416,6 +421,7 @@ async function placesFor(lat, lon) {
 	else horizon = toSpot(h.filter(([, c]) => !c.horizon?.bbox)
 		.sort(([, a], [, b]) => metres(a.lat, a.lon, lat, lon) - metres(b.lat, b.lon, lat, lon))[0]);
 
+	if (horizon === raw && suffix) horizon = {...raw, id: raw.id + suffix};
 	return { horizon, forecast: nearest("forecast"), normals: nearest("normals"), haze: nearest("haze"), sky: nearest("sky") };
 }
 
@@ -717,8 +723,8 @@ function writeReference(key, value) {
  * @param {number} lat @param {number} lon
  * @returns {Promise<CachedRefraction | null>}
  */
-export async function readCachedRefraction(lat, lon) {
-	return (await readStored(lat, lon)).cached;
+export async function readCachedRefraction(lat, lon, {eyeM = DEFAULT_EYE_M} = {}) {
+	return (await readStored(lat, lon, eyeM)).cached;
 }
 
 /**
@@ -757,8 +763,8 @@ const nearestOwn = (owns, lat, lon) => Object.values(owns).filter(o => o?.asked)
  * @param {number} lat @param {number} lon
  * @returns {Promise<{ places: Places, cached: CachedRefraction | null, sky: { blpCdM2: number | null } | null, owns: Record<string, OwnBase> }>}
  */
-async function readStored(lat, lon) {
-	const places = await placesFor(lat, lon);
+async function readStored(lat, lon, eyeM = DEFAULT_EYE_M) {
+	const places = await placesFor(lat, lon, eyeM);
 	const [stat, storedForecast, storedNormals, storedHaze, sky, storedNetz] = await readMany([horizonKey(places.horizon.id),
 		forecastKey(places.forecast.id), normalsKey(places.normals.id), hazeKey(places.haze.id), skyKey(places.sky.id),
 		netzKey(places.horizon.id)]);
@@ -1035,7 +1041,7 @@ const whenIdle = (fn) => (typeof requestIdleCallback === "function" ? requestIdl
  *
  * @param {number} lat @param {number} lon
  * @param {{ serverUrl?: string, prefetch?: { from: Temporal.PlainDate, days: number }, force?: boolean, moon?: boolean,
- *           signal?: AbortSignal, humidity?: boolean, haze?: boolean, typical?: boolean, seaSurface?: boolean, heightM?: number,
+ *           signal?: AbortSignal, humidity?: boolean, haze?: boolean, typical?: boolean, seaSurface?: boolean, heightM?: number, eyeM?: number,
  *           quick?: boolean, baseCandidates?: boolean }} [options]
  *   prefetch: also load the server's climatology for this range (e.g. a yearly print). Only the server
  *     is asked for it: a fresh stored forecast still saves the Open-Meteo download.
@@ -1150,7 +1156,7 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 		&& metres(forecastSaving.place.lat, forecastSaving.place.lon, lat, lon) <= FORECAST_REUSE_M)
 		await forecastSaving.done;
 	// each kind is read from, fetched for and stored under the place that serves this location for it (placesFor)
-	const { places: p, cached, sky: storedSky, owns: storedOwns } = await readStored(lat, lon);
+	const { places: p, cached, sky: storedSky, owns: storedOwns } = await readStored(lat, lon, options.eyeM);
 	inUse = [...new Set(Object.values(p).map(s => s.id))];
 	// a forced reload asks Open-Meteo again even while a 429's wait (remembered across loads) runs
 	if (options.force) clearOpenMeteoBlock();
@@ -1201,7 +1207,7 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 	let horizonRetryS = null;
 	/** @param {string} version @param {{ base?: boolean, days?: { from: string, to: string } }} [part] @returns {Promise<Horizon>} */
 	const fetchHorizon = (version, part = {}) => fetchHorizonForArea(serverUrl, p.horizon.lat, p.horizon.lon,
-		{ signal: options.signal, version, moon: options.moon, outline: true, base: wantBase, needed: true,
+		{ signal: options.signal, version, eyeM: options.eyeM, moon: options.moon, outline: true, base: wantBase, needed: true,
 			// with nothing stored, one from before the server's last change is better than none meanwhile
 			stale: !cached?.horizon, ...part })
 		.then(h => {
@@ -1217,7 +1223,7 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 		? fetchHorizon(TERRAIN_VERSION, { days })
 		: !options.force && terrainCheckedAt !== null && Date.now() - terrainCheckedAt < TERRAIN_CHECK_MS
 			? Promise.resolve(stored)
-			: /** @type {Promise<Horizon>} */ (fetchTerrainVersion(serverUrl, p.horizon.lat, p.horizon.lon, { area: true, signal: options.signal, moon: options.moon })
+			: /** @type {Promise<Horizon>} */ (fetchTerrainVersion(serverUrl, p.horizon.lat, p.horizon.lon, { area: true, eyeM: options.eyeM, signal: options.signal, moon: options.moon })
 				.then(/** @returns {Horizon | Promise<Horizon>} */ now => {
 					if (sameTerrain(now, terrainOf(stored))) {
 						terrainCheckedAt = Date.now();
