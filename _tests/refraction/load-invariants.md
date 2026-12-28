@@ -24,5 +24,7 @@ The IndexedDB tests run against fake-indexeddb in memory.
   * The ground heights along a path are asked for beside its forecast where every observer's own height is given. Where one
     isn't, they come first, as its forecast is asked for at that height. Sea temperatures always wait for the heights.
   The times are the same in any order of the answers.
+* The time on screen comes before the whole horizon: that is downloaded, read and put in only once no day needed now is being
+  computed and the last time is drawn. An export still waits for it. It replaces only the days' directions, not the times.
 
 Rollback by reverting the corresponding change. No database upgrade or deletion is required.

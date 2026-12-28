@@ -131,3 +131,45 @@ test('ground heights and the forecast are asked for together where the height is
 	const broken = world({ fail: ['elevation'] }), atm = await ask(broken, 700);
 	assert.ok(atm.ofDay(today) && atm.lastError, 'without the heights: the air, and the error told');
 });
+
+test('the whole horizon is loaded only once the time that came is drawn', async (t) => {
+	const steps = [], /** @type {(() => void)[]} */ frames = [];
+	const had = { raf: globalThis.requestAnimationFrame, doc: globalThis.document };
+	t.after(() => { globalThis.requestAnimationFrame = had.raf; globalThis.document = had.doc; });
+	globalThis.requestAnimationFrame = /** @type {any} */ ((/** @type {() => void} */ f) => { frames.push(f); });
+	for (const hidden of [false, true]) {
+		steps.length = frames.length = 0;
+		globalThis.document = /** @type {any} */ ({ hidden });
+		const list = Object.assign(Object.create(ZmanimList.prototype), {
+			_refractionToken: 1, _netzIdle: null, _refractionRefresh: null, netzWorker: { busy: true },
+			_applyRefraction() { steps.push('applied'); }, refractionLoaded() {}
+		});
+		list._loadRest({}, async () => { steps.push('loaded'); return { points: [] }; }, 1);
+		await settle(20);
+		assert.deepEqual(steps, [], 'a time on screen is being computed');
+		list.netzWorker.busy = false;
+		list._netzIdle();
+		await settle(20);
+		if (!hidden) {
+			assert.deepEqual(steps, [], 'computed, not drawn yet');
+			while (frames.length) { frames.shift()?.(); await settle(20); }
+		}
+		await list.horizonComplete();
+		assert.deepEqual(steps, ['loaded', 'applied'], hidden ? 'a hidden page draws nothing: not waited for' : 'drawn');
+		assert.equal(list._wholeHorizon, null);
+	}
+});
+
+test('another place meanwhile: the old one\'s whole horizon is not even asked for', async (t) => {
+	const had = globalThis.document;
+	t.after(() => { globalThis.document = had; });
+	globalThis.document = /** @type {any} */ ({ hidden: true });
+	let asked = 0;
+	const list = Object.assign(Object.create(ZmanimList.prototype), { _refractionToken: 1, _netzIdle: null, netzWorker: { busy: true } });
+	list._loadRest({}, async () => { asked++; return null; }, 1);
+	const whole = list.horizonComplete();
+	list._refractionToken++;
+	list._netzIdle();
+	await whole;
+	assert.equal(asked, 0);
+});
