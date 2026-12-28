@@ -144,14 +144,18 @@ function horizonHash(horizon) {
  */
 const VISIBLE_METHOD = "edge1|hour1|air1|ray1|spot1|held1|w3";
 
+/** Decimals of an eye height (m) in the stored times' keys: millimetres, finer than any eye asked for. Heights less grounds
+ * differ in their last bits (1.7999999999999545, 1.8000000000000682), which would make one eye several. */
+const EYE_KEY_DECIMALS = 3;
+
 /** Include the eyes even when a server reuses an area id. Keep placeholders separate too.
  * @param {ZemanimConfig} config */
 function visibleEyes(config) {
 	const horizon = config.horizon;
 	if (!horizon || Array.isArray(horizon))
 		return JSON.stringify([config.visibleOptions?.observerHeightM, config.visibleOptions?.eyeAboveGroundM]);
-	const eyes = horizon.points.map(p => p.height-p.ground).filter(Number.isFinite);
-	return eyes.length ? JSON.stringify([...new Set(eyes)]) : "";
+	const eyes = horizon.points.map(p => p.height - p.ground).filter(Number.isFinite).map(eye => +eye.toFixed(EYE_KEY_DECIMALS));
+	return eyes.length ? JSON.stringify([...new Set(eyes)].sort((a, b) => a - b)) : "";
 }
 
 /**

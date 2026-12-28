@@ -95,6 +95,18 @@ test('different eye heights cannot reuse stored sunrises even with a shared area
  assert.equal(core.takeStoredVisibleSunrise(b,date),false);
  assert.match(readFileSync('assets/js/core/ROYZmanim.js','utf8'),/held1\|w3/);
 });
+test('a stored sunrise outlives a change of the terrain at the same eye height',async()=>{
+ await loadVisibleSunriseStore();
+ // heights less grounds come out as 1.7999999999999545 and 1.8000000000000682: the same eye
+ const cfg=(id,...grounds)=>({horizon:{id,points:grounds.map(ground=>({height:Number((ground+1.8).toFixed(1)),ground}))}});
+ const before=cfg('before',859.5,8.7), after=cfg('after',8.7), high={horizon:{id:'high',points:[{height:58.7,ground:8.7}]}};
+ core.setCachedVisibleSunrise(before,date,4321);
+ for(const [c,want] of [[after,4321],[high,NaN]]){
+  c.deferVisibleSunrise=()=>{};core.seedVisiblePlaceholders(c,before);
+  const got=core.ZemanimMathBase.prototype.getVisibleSunriseEpochMs.call({config:c,coreZC:{getDate:()=>date},estimateVisibleSunriseEpochMs:()=>NaN});
+  assert.equal(got,want);
+ }
+});
 test('one and several worker shares combine whole-place readings exactly',async()=>{
  await loadVisibleSunriseStore();
  const horizon={mode:'vantage',fullHorizons:true,points:[0,.2].map((e,i)=>({lat:45+i*.001,lon:12,height:50,ground:0,sunset:[],sunrise:Array.from({length:200},(_,j)=>({azimuthDeg:100+j/5,elevationDeg:e}))}))};
