@@ -162,6 +162,7 @@
  * physical model - add your own margin on top if you want one).
  */
 
+import { sunriseRule, GROUND_LIMIT } from './sunrise-rule.js';
 import { SPACalculator, GeoLocation } from '../../libraries/kosherZmanim/kosher-zmanim.js';
 import { GEOPOTENTIAL_R, gravityAtLatitude } from './geopotential.js';
 import { nutation } from './nutation.js';
@@ -338,7 +339,7 @@ export function vapourPressureMb(tC, dewPointC, rhPercent) {
 
 /**
  * @typedef {{ temperatureC: number, pressureMb?: number, heightM?: number, dewPointC?: number,
- *             relativeHumidity?: number, source?: 'forecast' | 'normals' } | { path: PathProfile[], key?: string }} AtmosphereSpec
+ *             relativeHumidity?: number, source?: 'forecast' | 'normals' } | { path: PathProfile[], key?: string, source?: string }} AtmosphereSpec
  *   Either one temperature (temperatureC / pressureMb: air at heightM metres above sea level, default the
  *   observer's height; pressureMb defaults to the standard pressure for that height), or `path`: weather-
  *   model profiles at several distances along the Sun's azimuth (see createPathAtmosphere).
@@ -2064,9 +2065,10 @@ class RefractionLadder {
 
 /**
  * @typedef {{ stepSeconds?: number, maxGapDeg?: number, inversionCorrection?: boolean,
- *             limb?: 'any' | 'top' | 'bottom' | 'full', observerHeightM?: number, averageIfHeld?: boolean }} VisibleOptions
- *   averageIfHeld (default true): a sunrise not seen because a forecast's air holds the ray from the horizon is worked out in the
- *   place's average air (getAverageSunrise); false: NaN, and sunriseHeld tells.
+ *             limb?: 'any' | 'top' | 'bottom' | 'full', observerHeightM?: number, eyeAboveGroundM?: number, averageIfHeld?: boolean }} VisibleOptions
+ *   averageIfHeld (default true): use the forecast chain and average-air fallback. False requests a single
+ *   raw reading, with NaN and sunriseHeld if the forecast holds the ray.
+ *   eyeAboveGroundM: relative eye height for a plain profile's forecast correction only. Omit for the ground chain.
  *   observerHeightM: the eye's height above sea level when it differs from the GeoLocation's elevation -
  *   in practice below sea level, which a GeoLocation cannot hold (HorizonSet points carry it themselves).
  *   limb: which part of the Sun's disk decides the moment (sunrise: first moment it clears the terrain;
@@ -2149,6 +2151,7 @@ export default class ROYSPACalculator extends SPACalculator {
 		this._ofSet = false;
 		/** the last getVisibleSunrise found no time in the forecast's air, which held a ray from the horizon */
 		this.sunriseHeld = false;
+		this._reading = {ms: NaN, eye: 0, angle: NaN};
 		this._seaSurfaceLayer = false;
 		this._humidity = false;
 		this._terrainRays = true;
@@ -2503,11 +2506,47 @@ export default class ROYSPACalculator extends SPACalculator {
 	 * @returns {number} epoch milliseconds (UTC), or NaN if the Sun is not seen to rise that day
 	 */
 	getVisibleSunrise(date, geoLocation, profile, options = {}) {
+		const rule = this._sunriseRule(date,geoLocation,profile,options);
+		if (rule) {
+			let step=rule.next();
+			while (step.done === false) step=rule.next(this._readSunrise(date,geoLocation,profile,options,step.value));
+			if (Number.isFinite(step.value)) this.sunriseHeld=false;
+			return step.value;
+		}
+		const {ms}=this._readSunrise(date,geoLocation,profile,options);
+		return this.sunriseHeld && options.averageIfHeld !== false ? this.getAverageSunrise(date, geoLocation, profile, options) : ms;
+	}
+
+	/** @param {Temporal.PlainDate} date @param {GeoLocation} geo @param {HorizonPoint[] | HorizonSet} profile @param {VisibleOptions} options */
+	_sunriseRule(date, geo, profile, options) {
+		if (options.averageIfHeld === false) return null;
+		const air=this._terrainAir(date,'sunrise',geo,!Array.isArray(profile));
+		if (!air || !('path' in air) || !this._airIsPath(date,'sunrise',geo,air)) return null;
+		const high=Array.isArray(profile) ? options.eyeAboveGroundM > GROUND_LIMIT : profile.points.some(p=>p.height-p.ground > GROUND_LIMIT);
+		return sunriseRule(air,high);
+	}
+
+	/** One whole-place or worker-share reading. The set winner cache is a search-order hint only.
+	 * @param {Temporal.PlainDate} date @param {GeoLocation} geoLocation @param {HorizonPoint[] | HorizonSet} profile
+	 * @param {VisibleOptions} options @param {import('./sunrise-rule.js').Request} request */
+	_readSunrise(date, geoLocation, profile, options, request = {}) {
+		const saved=this._atmosphereProvider;
+		if (request.average) this._atmosphereProvider=saved?.monthly ?? null;
+		else if (request.spec) this._atmosphereProvider=()=>request.spec;
+		try {
+			this._reading={ms:NaN, eye:options.eyeAboveGroundM ?? 0, angle:NaN};
+			const ms=this._rawSunrise(date,geoLocation,profile,options);
+			return {...this._reading,ms,...(this.sunriseHeld ? {held:/** @type {const} */(true)} : {})};
+		} finally { this._atmosphereProvider=saved; }
+	}
+
+	/** @param {Temporal.PlainDate} date @param {GeoLocation} geoLocation @param {HorizonPoint[] | HorizonSet} profile @param {VisibleOptions} options */
+	_rawSunrise(date,geoLocation,profile,options) {
 		this.sunriseHeld = false;
 		const ms = Array.isArray(profile) ? this._visibleEvent(date, geoLocation, profile, 'sunrise', options)
 			: this._fromSet(date, geoLocation, profile, 'sunrise', options, true)[0]?.epochMs ?? NaN;
 		if (Number.isFinite(ms)) this.sunriseHeld = false;          // (held from one vantage point, seen from another)
-		return this.sunriseHeld && options.averageIfHeld !== false ? this.getAverageSunrise(date, geoLocation, profile, options) : ms;
+		return ms;
 	}
 
 	/**
@@ -3637,6 +3676,10 @@ export default class ROYSPACalculator extends SPACalculator {
 			if (this._inversionRamp) ms -= INVERSION_SECONDS * 1000 * this._inversionWeight(date, geo, th, b);
 			else if (this._inversionLikely(date, geo, th, b)) ms -= INVERSION_SECONDS * 1000;
 		}
+		if (event==='sunrise' && !(ms>=this._reading.ms)) {
+			const eye=observer.groundM == null ? options.eyeAboveGroundM ?? 0 : observer.heightM-observer.groundM;
+			this._reading={ms, eye, angle:eye > GROUND_LIMIT ? this._horizonAtSun(geo,th,b) : 0};
+		}
 		return ms;
 	}
 
@@ -3646,8 +3689,7 @@ export default class ROYSPACalculator extends SPACalculator {
 	 * path air: a climatology lacks the shallow dawn inversion, so the rule applies to it. A refused answer means standard air, so it is not a path.
 	 * @param {Temporal.PlainDate} date @param {'sunrise'|'sunset'} event @param {GeoLocation} geo
 	 */
-	_airIsPath(date, event, geo) {
-		const spec = this._terrainAir(date, event, geo);
+	_airIsPath(date, event, geo, spec = this._terrainAir(date, event, geo)) {
 		// a stored forecast from before path specs carried their source still shows it in the key ("srv|climatology-…")
 		return !!spec && 'path' in spec && !(typeof spec.source === 'string' && spec.source.startsWith('climatology'))
 			&& !(typeof spec.key === 'string' && spec.key.startsWith('srv|climatology'))
