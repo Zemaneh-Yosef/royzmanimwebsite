@@ -84,7 +84,8 @@ test('shares are asked in average air only when none saw the Sun and a ray was h
 	await loadVisibleSunriseStore();
 	const { hasCachedVisibleSunrise } = await import('../../assets/js/core/ROYZmanim.js');
 	const shown = [], client = new VisibleSunriseClient((d) => shown.push(d.toString()));
-	const config = { horizon: set(0, 0), atmosphereProvider: chainProviders(forecast(3), averages) };
+	// Exercise the single-reading protocol independently of forecast chains.
+	const config = { horizon: set(0, 0), atmosphereProvider: chainProviders(null, averages) };
 	client.configure(config, geo, 'stamp');
 	const computes = (k) => workers[k].got.filter(m => m.type === 'compute');
 	const answer = (k, date, ms, more = {}) => workers[k].on.message({ data: { job: 'sunrise', slot: 1, gen: client.gen, date, ms, ...more } });

@@ -25,13 +25,13 @@ import { providerFromSnapshot } from "../core/refraction-snapshot.js";
 /** @typedef {import("../core/refraction-snapshot.js").VisibleOptions} VisibleOptions */
 
 /** @typedef {{ type: 'init', gen: number, geo: [string, number, number, number, string], horizon: Horizon, visibleOptions?: VisibleOptions, humidity?: boolean, seaSurfaceLayer?: boolean }} InitMessage */
-/** @typedef {{ type: 'compute', gen: number, date: string, table: ProviderSnapshot, priority?: number, average?: boolean }} ComputeMessage */
+/** @typedef {{ type: 'compute', gen: number, date: string, table: ProviderSnapshot, priority?: number, spec?: import("./sunrise-rule.js").Air, average?: boolean }} ComputeMessage */
 /** @typedef {{ type: 'bump', gen: number, date: string, priority: number }} BumpMessage */
 /** @typedef {{ type: 'drop' }} DropMessage  forget this slot's config (its client is gone) */
 /** @typedef {(InitMessage | ComputeMessage | BumpMessage | DropMessage) & { job: 'sunrise', slot: number }} SunriseMessage */
 /** failed: the calculation threw, so ms (NaN) says nothing about the Sun. held: not seen, as the forecast's air holds a ray from the
  * horizon: the day is to be asked for in average air, if no other vantage point (which another worker may have) sees it
- * @typedef {{ gen: number, date: string, ms: number, failed?: true, held?: true }} ResultMessage */
+ * @typedef {{ gen: number, date: string, ms: number, angle?: number, eye?: number, failed?: true, held?: true }} ResultMessage */
 /** @typedef {ResultMessage & { job: 'sunrise', slot: number }} SunriseAnswer */
 
 /**
@@ -72,17 +72,17 @@ export function createVisibleSunriseEngine() {
 				return null;
 			const { calc, table } = state;
 			if (!msg.average) Object.assign(table, msg.table);
-			let ms = NaN;
+			let reading;
 			try {
 				if (msg.average) calc.setAtmosphereProvider(providerFromSnapshot(msg.table, null));
-				ms = calc.getVisibleSunrise(Temporal.PlainDate.from(msg.date), state.geo, state.horizon, { ...state.visibleOptions, averageIfHeld: false });
+				reading = calc._readSunrise(Temporal.PlainDate.from(msg.date), state.geo, state.horizon, state.visibleOptions, {spec:msg.spec});
 			} catch (e) {
 				console.error("Visible sunrise failed for", msg.date, e);
 				return { gen: msg.gen, date: msg.date, ms: NaN, failed: true };
 			} finally {
 				if (msg.average) calc.setAtmosphereProvider(providerFromSnapshot(table, null));
 			}
-			return { gen: msg.gen, date: msg.date, ms, ...(calc.sunriseHeld ? { held: /** @type {const} */ (true) } : {}) };
+			return { gen: msg.gen, date: msg.date, ...reading };
 		}
 	};
 }

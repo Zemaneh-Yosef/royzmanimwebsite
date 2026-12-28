@@ -13,14 +13,14 @@
  * Results are kept between visits (visible-sunrise-store.js, loaded here): a day stored from the same data is
  * shown at once and not asked again.
  * A day whose calculation failed is asked for once more; failing again, the page shows its fallback and nothing is kept.
- * One not seen from anywhere as the forecast's air holds a ray from the horizon is asked for in the place's average air
- * (ROYSPACalculator.getAverageSunrise), of every worker again.
+ * Each step asks all shares for one reading. Only the earliest whole-place sharp and rounded
+ * times enter the rule. A failed share invalidates the reading, even if other shares saw sunrise.
  */
 
 import { setCachedVisibleSunrise, persistVisibleSunrises, takeStoredVisibleSunrise } from "../core/ROYZmanim.js";
 import { loadVisibleSunriseStore, visibleSunriseStoreLoaded } from "../core/visible-sunrise-store.js";
 import { snapshotProvider } from "../core/refraction-snapshot.js";
-import { inHorizonWindow } from "./royzmanim-spa-corrections.js";
+import Calculator, { inHorizonWindow } from "./royzmanim-spa-corrections.js";
 import { registerSunriseSlot } from "./visible-horizon-client.js";
 
 /** @typedef {import("../core/ROYZmanim.js").ZemanimConfig} ZemanimConfig */
@@ -50,12 +50,15 @@ export default class VisibleSunriseClient {
 		this.retried = new Set();
 		/** dates asked for in average air, current config @type {Set<string>} */
 		this.averaged = new Set();
+		/** @type {Map<string, {rule: NonNullable<ReturnType<Calculator['_sunriseRule']>>, request: import('./sunrise-rule.js').Request}>} */
+		this.chains = new Map();
+		this.selector = new Calculator();
 		/** the date last asked for as "needed now", so repeated asks in one render don't each send a bump */
 		this.lastNow = "";
 		loadVisibleSunriseStore();
 
 		this.slot = registerSunriseSlot({
-			onAnswer: ({ gen, date, ms, failed, held }) => {
+			onAnswer: ({ gen, date, ms, failed, held, eye, angle }) => {
 				if (gen !== this.gen || !this.config)
 					return;
 				const plainDate = Temporal.PlainDate.from(date);
@@ -64,7 +67,19 @@ export default class VisibleSunriseClient {
 					this._compute(plainDate, date, this.pending.get(date) ?? 0);
 					return;
 				}
-				if (held && !this.averaged.has(date)) {
+				const active = this.chains.get(date);
+				if (active) {
+					if (!failed) {
+						const step = active.rule.next({ms,held,eye,angle});
+						if (step.done === false) {
+							active.request = step.value;
+							this._compute(plainDate, date, this.pending.get(date) ?? 0);
+							return;
+						}
+						ms = step.value;
+					}
+					this.chains.delete(date);
+				} else if (held && !this.averaged.has(date)) {
 					this.averaged.add(date);
 					this._compute(plainDate, date, this.pending.get(date) ?? 0);
 					return;
@@ -74,7 +89,7 @@ export default class VisibleSunriseClient {
 				this.onResult(plainDate);
 			},
 			pendingCount: () => this.pending.size,
-			onWorkerLost: () => { this.pending.clear(); this.onLost(); }
+			onWorkerLost: () => { this.pending.clear(); this.chains.clear(); this.onLost(); }
 		});
 	}
 
@@ -91,6 +106,8 @@ export default class VisibleSunriseClient {
 		this.pending.clear();
 		this.retried.clear();
 		this.averaged.clear();
+		this.chains.clear();
+		this.selector.setAtmosphereProvider(config.atmosphereProvider ?? null);
 		if (!config.horizon)
 			return;
 		persistVisibleSunrises(config, geoLocation, refractionStamp);
@@ -154,11 +171,20 @@ export default class VisibleSunriseClient {
 	_compute(date, key, priority) {
 		const config = /** @type {ZemanimConfig} */ (this.config);
 		// The provider is a closure and can't be posted; send its results for the days around this one
-		const average = this.averaged.has(key), provider = average ? config.atmosphereProvider?.monthly : config.atmosphereProvider;
+		if (!this.chains.has(key) && !this.averaged.has(key)) {
+			const rule = this.selector._sunriseRule(date, this.geo, config.horizon, config.visibleOptions ?? {});
+			if (rule) {
+				rule.next(); // original sharp forecast
+				this.chains.set(key, {rule,request:{}});
+			}
+		}
+		const request = this.chains.get(key)?.request;
+		const average = request?.average || this.averaged.has(key);
+		const provider = average ? config.atmosphereProvider?.monthly : request?.spec ? null : config.atmosphereProvider;
 		const table = provider
 			? snapshotProvider(provider, this.geo, date.subtract({ days: 1 }), 3)
 			: {};
-		this._send({ type: "compute", gen: this.gen, date: key, table, priority, ...(average ? { average } : {}) });
+		this._send({ type: "compute", gen: this.gen, date: key, table, priority, ...request, ...(average ? { average } : {}) });
 	}
 
 	/**
@@ -183,6 +209,7 @@ export default class VisibleSunriseClient {
 	/** Gives up this client's place in the shared worker (which keeps running for others until it is idle). */
 	terminate() {
 		this.pending.clear();
+		this.chains.clear();
 		this.slot.release();
 	}
 
@@ -194,6 +221,7 @@ export default class VisibleSunriseClient {
 			// worker unavailable or crashed: nothing will answer these, so don't wait for them
 			console.warn("Visible sunrise worker unavailable", e);
 			this.pending.clear();
+			this.chains.clear();
 			this.onLost();
 		}
 	}
