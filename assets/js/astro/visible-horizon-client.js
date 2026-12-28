@@ -50,8 +50,8 @@ const RETRY_AFTER_CRASH_MS = 60_000;
 let workers = [];
 /**
  * The sunrises waiting ("slot:gen:date"): the workers asked, how many answers are still due, the best so far, and
- * whether a share failed (the earliest of the others may then not be the earliest)
- * @type {Map<string, { to: Worker[], left: number, ms: number, failed?: true }>}
+ * whether a share failed (the earliest of the others may then not be the earliest) or had a ray held (visible-sunrise-worker.js)
+ * @type {Map<string, { to: Worker[], left: number, ms: number, rank?: number, winner?: SunriseAnswer, failed?: true, held?: true }>}
  */
 const waiting = new Map();
 /** @type {ReturnType<typeof setTimeout> | undefined} */
@@ -145,12 +145,18 @@ function startWorker() {
 			if (!day || !day.to.includes(w)) return;
 			entry.sunrise = Math.max(0, entry.sunrise - 1);
 			// the earliest sunrise any share saw (NaN: none saw it rise)
-			if (Number.isFinite(answer.ms) && !(answer.ms >= day.ms)) day.ms = answer.ms;
+			if (Number.isFinite(answer.ms) && (!(answer.ms >= day.ms) ||
+				(answer.ms === day.ms && day.to.indexOf(w) < day.rank))) {
+				day.ms = answer.ms;
+				day.rank = day.to.indexOf(w);
+				day.winner = answer;
+			}
 			if (answer.failed) day.failed = true;
+			if (answer.held) day.held = true;
 			if (--day.left > 0) return;
 			waiting.delete(key);
 			slots.get(answer.slot)?.onAnswer({ job: "sunrise", slot: answer.slot, gen: answer.gen, date: answer.date,
-				...(day.failed ? { ms: NaN, failed: true } : { ms: day.ms }) });
+				...(day.failed ? { ms: NaN, failed: true } : day.held && Number.isNaN(day.ms) ? { ms: NaN, held: true } : { ms: day.ms, eye:day.winner?.eye, angle:day.winner?.angle }) });
 		} else if (answer.job === "moon") {
 			const pending = moonPending.get(answer.id);
 			if (pending) {

@@ -48,7 +48,7 @@ test('the best time is that of every point traced, up to a duct', () => {
 	for (const [k, { name, path }] of sweep.entries()) {
 		const [day, event, get] = k % 2 ? ['2027-06-21', 'sunset', 'getVisibleSunset'] : ['2027-01-15', 'sunrise', 'getVisibleSunrise'];
 		const date = Temporal.PlainDate.from(day);
-		assert.equal(inAir(name, path)[get](date, geo, set, {}), inAir(name, path).getVisibleEvents(date, geo, set, event, {})[0].epochMs, `${name} ${day} ${event}`);
+		assert.equal(inAir(name, path)[get](date, geo, set, {averageIfHeld:false}), inAir(name, path).getVisibleEvents(date, geo, set, event, {})[0].epochMs, `${name} ${day} ${event}`);
 	}
 });
 

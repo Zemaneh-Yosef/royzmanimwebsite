@@ -139,9 +139,24 @@ function horizonHash(horizon) {
  * again. "edge1": the Sun's whole edge against the terrain, not 24 points of it; "hour1": the forecast read at the event's
  * hour by the true Sun, not the mean one (open-meteo-path.js eventTime); "air1": the air's bends at the forecast's own heights
  * exact, not smeared over 2 m (buildColumn); "ray1": rays traced with steps that end at every height the forecast gives (rayTracer);
- * "spot1": the air of the vantage point netz is seen from, blended between the weather model's cells (netz-air.js).
+ * "spot1": the air of the vantage point netz is seen from, blended between the weather model's cells (netz-air.js);
+ * "held1": average-air fallback. "w3": three-second whole-place forecast chain with eye-height correction.
  */
-const VISIBLE_METHOD = "edge1|hour1|air1|ray1|spot1";
+const VISIBLE_METHOD = "edge1|hour1|air1|ray1|spot1|held1|w3";
+
+/** Decimals of an eye height (m) in the stored times' keys: millimetres, finer than any eye asked for. Heights less grounds
+ * differ in their last bits (1.7999999999999545, 1.8000000000000682), which would make one eye several. */
+const EYE_KEY_DECIMALS = 3;
+
+/** Include the eyes even when a server reuses an area id. Keep placeholders separate too.
+ * @param {ZemanimConfig} config */
+function visibleEyes(config) {
+	const horizon = config.horizon;
+	if (!horizon || Array.isArray(horizon))
+		return JSON.stringify([config.visibleOptions?.observerHeightM, config.visibleOptions?.eyeAboveGroundM]);
+	const eyes = horizon.points.map(p => p.height - p.ground).filter(Number.isFinite).map(eye => +eye.toFixed(EYE_KEY_DECIMALS));
+	return eyes.length ? JSON.stringify([...new Set(eyes)].sort((a, b) => a - b)) : "";
+}
 
 /**
  * Keep this config's visible sunrises between visits (visible-sunrise-store.js, which the caller loads), and use
@@ -157,8 +172,9 @@ export function persistVisibleSunrises(config, geoLocation, refractionStamp) {
 		return;
 	const g = geoLocation;
 	// Separate the key itself: stale results may otherwise stand in during a new trace.
+	const eyes = visibleEyes(config);
 	const prefix = ["air" + AIR_VERSION, g.getLatitude(), g.getLongitude(), g.getElevation(), g.getTimeZone(),
-		JSON.stringify({ inversionCorrection: true, ...config.visibleOptions })].join("|") + "|";
+		JSON.stringify({ inversionCorrection: true, ...config.visibleOptions }), ...(eyes ? [eyes] : [])].join("|") + "|";
 	const fingerprint = [refractionStamp, horizonHash(config.horizon),
 		config.humidity === true ? "h" : "-", config.seaSurfaceLayer === true ? "s" : "-", VISIBLE_METHOD].join("|");
 	persistedConfigs.set(config, { prefix, fingerprint });
@@ -215,7 +231,7 @@ const equinoxHourCache = new WeakMap();
  * @param {ZemanimConfig} newConfig @param {ZemanimConfig | null | undefined} oldConfig
  */
 export function seedVisiblePlaceholders(newConfig, oldConfig) {
-	if (!oldConfig) return;
+	if (!oldConfig || visibleEyes(newConfig) !== visibleEyes(oldConfig)) return;
 	const seeded = new Map(visiblePlaceholders.get(oldConfig));
 	for (const [key, ms] of visibleSunriseCache.get(oldConfig) ?? [])
 		seeded.set(key, ms);

@@ -13,5 +13,9 @@ The IndexedDB tests run against fake-indexeddb in memory.
   See [Chromium Slow3GConditions](https://chromium.googlesource.com/devtools/devtools-frontend/+/HEAD/front_end/core/sdk/NetworkManager.ts).
 * The elevation diagram compares ridges with the same validated Netz air as the visible event.
   Ordinary refraction queries still use the observer's air. Neither changes the time calculation.
+* Visible sunrises asked for ahead (prefetchAround) are sent to the workers only once no day needed now is waiting. A day takes
+  several readings one after the other, each as slow as its slowest worker, and between them the workers would start on other
+  days. On the calendar the day on screen is needed now, and the "up next" marker's tomorrow is asked for ahead.
+  A day that becomes needed starts at once. Every day is still answered once, with the same time.
 
 Rollback by reverting the corresponding change. No database upgrade or deletion is required.

@@ -154,12 +154,17 @@
  *     is a forecast or ERA5 path profile ({ path: [...] }, item 8), which already contains any inversion its model
  *     forecasts; a path whose source starts with "climatology" (the server's climatology) gets the rule;
  *     temperature-only air (monthlyClimate, NWS, a plain spec) and standard air (no provider) keep it.
+ *     A sunrise in a forecast's air is a weighted average of the times that air gives as its most sharply bending steps are
+ *     taken out one by one: the less a time moves when the forecast's corners are rounded, the more it counts
+ *     (sunrise-rule.js). Where even that gives none, as the air holds every ray from the horizon, it is worked out in the
+ *     place's average air (getAverageSunrise), and so with this rule.
  *
  * NOT ported from ChaiTables: its low-precision solar ephemeris (SPA is far better), the 6356.766 km
  * radius, the fixed 16' semidiameter, and the +/-15 s winter "inversion" cushion (a safety margin, not a
  * physical model - add your own margin on top if you want one).
  */
 
+import { sunriseRule, GROUND_LIMIT } from './sunrise-rule.js';
 import { SPACalculator, GeoLocation } from '../../libraries/kosherZmanim/kosher-zmanim.js';
 import { GEOPOTENTIAL_R, gravityAtLatitude } from './geopotential.js';
 import { nutation } from './nutation.js';
@@ -336,13 +341,13 @@ export function vapourPressureMb(tC, dewPointC, rhPercent) {
 
 /**
  * @typedef {{ temperatureC: number, pressureMb?: number, heightM?: number, dewPointC?: number,
- *             relativeHumidity?: number, source?: 'forecast' | 'normals' } | { path: PathProfile[], key?: string }} AtmosphereSpec
+ *             relativeHumidity?: number, source?: 'forecast' | 'normals' } | { path: PathProfile[], key?: string, source?: string }} AtmosphereSpec
  *   Either one temperature (temperatureC / pressureMb: air at heightM metres above sea level, default the
  *   observer's height; pressureMb defaults to the standard pressure for that height), or `path`: weather-
  *   model profiles at several distances along the Sun's azimuth (see createPathAtmosphere).
  *   dewPointC / relativeHumidity (%): the air's moisture at heightM; used only with setHumidity(true).
  *   source: where one temperature came from (a weather forecast or monthly normals), for display only.
- * @typedef {{ T0: number, P0: number, nm1: (h:number)=>number, dndh: (h:number)=>number, both: (h:number)=>[number,number], key: string, kinks: number[] }} Atmosphere
+ * @typedef {{ T0: number, P0: number, nm1: (h:number)=>number, dndh: (h:number)=>number, both: (h:number)=>[number,number], key: string, exactKey?: string, kinks: number[] }} Atmosphere
  * kinks: the heights (m) where its temperature's slope changes
  */
 
@@ -879,6 +884,8 @@ function buildColumn(prof, surfaceLayer, humidity = false, latitudeDeg = NaN) {
 	const top = pts[pts.length - 1];
 	const eOf = (/** @type {{le?: number}} */ q) => vap && Number.isFinite(q.le) ? Math.exp(/** @type {number} */ (q.le)) : 0;
 	const above = createAtmosphere(top.T - 273.15, Math.exp(top.lp), top.z, eOf(top), latitudeDeg);
+	// (its key is rounded)
+	above.exactKey = [top.T, top.lp, top.z, eOf(top), latitudeDeg].join('|');
 	const bottom = pts[0];
 	const below = createAtmosphere(bottom.T - 273.15, Math.exp(bottom.lp), bottom.z, eOf(bottom), latitudeDeg);
 	const zs = pts.map(q => q.z), slope = (/** @type {(q: any) => number} */ of) => pts.slice(1).map((q, i) => (of(q) - of(pts[i])) / (q.z - pts[i].z));
@@ -1019,6 +1026,31 @@ const RAY_TOLERANCE = 1e-12;
 const BOUND_RAY_TOLERANCE = 1e-9;
 /** How far (m) a ray held in a duct is followed: about 40 % of the way round the Earth (a choice) */
 const RAY_REACH_M = 1.6e7;
+/**
+ * How near level (rad) a ray that meets a forecast level counts as running along it, where the air on both sides turns it back to the level:
+ * a seventh of the 7e-7 rad that 0.01 s of sunrise is (RAY_TOLERANCE). Stepped across the level instead, it takes the more steps the nearer
+ * it is, without end at the level itself. With this the most any took was 600,000 (4,000 rays aimed within 0.1 mm of a level, in made-up air
+ * 3 to 20 C warmer 23 m up, 27 December 2026); real air of 2,828 mornings and evenings took 209.
+ */
+const ALONG_LEVEL_RAD = 1e-7;
+/** The least stretch (m) a ray is carried along a level at once; a shorter one is stepped (a choice: it only has to get on) */
+const ALONG_LEVEL_MIN_M = 1;
+/** The most steps tried for one ray: five times the most any took (see ALONG_LEVEL_RAD), a few seconds (a choice) */
+const RAY_MOST_STEPS = 3e6;
+
+/**
+ * The rest of a ray's way, once it climbs past the last column and above the forecast (skyBend), is looked up between rays this far apart
+ * in elevation (deg), by the polynomial through SKY_POINTS of them.
+ */
+const SKY_STEP_DEG = 0.1, SKY_POINTS = 8;
+
+/** A ray took more than RAY_MOST_STEPS. That says nothing about where it leads, unlike NaN: it leads nowhere */
+export class RayWorkError extends Error {
+	constructor() {
+		super(`A ray took more than ${RAY_MOST_STEPS} steps`);
+		this.name = 'RayWorkError';
+	}
+}
 
 /**
  * Traces rays through columns of air at distances ds (m) in the vertical plane: height z and elevation b against the ground angle th,
@@ -1055,6 +1087,8 @@ function rayTracer(cols, ds, marks) {
 	let R = 0, eye = 0, th = 0, z = 0, b = 0;
 	/** the next step's length, and whether the slopes at its start are yet to be worked out */
 	let h = 0, fresh = true, tolerance = RAY_TOLERANCE;
+	/** the steps tried since aim */
+	let tried = 0;
 	/** the ray's end (rad), and the distances (rad) on the way where a step ends, with the next one's place */
 	let end = 0, at = 0;
 	/** @type {number[]} */
@@ -1115,28 +1149,61 @@ function rayTracer(cols, ds, marks) {
 		while (piece < cell.zs.length && (cell.zs[piece] < z || (cell.zs[piece] === z && b >= 0))) piece++;
 	};
 
+	/**
+	 * How far (rad) a level ray at the border above piece `lower` is held to it, up to `limit`: while it climbs in the air below and falls in
+	 * the air above. Between columns both slopes change evenly with the distance. th: not at all.
+	 * @param {number} lower @param {number} limit
+	 */
+	const heldUntil = (lower, limit) => {
+		const was = piece;
+		/** the slope of a level ray's elevation in a piece @param {number} p @param {number} t */
+		const slope = (p, t) => { piece = p; slopes(1, t, z, 0); return kb[1]; };
+		const below = slope(lower, th), above = slope(lower + 1, th);
+		let share = 0;
+		if (below > 0 && above < 0) {
+			const belowEnd = slope(lower, limit), aboveEnd = slope(lower + 1, limit);
+			share = Math.min(1, belowEnd > 0 ? 1 : below / (below - belowEnd), aboveEnd < 0 ? 1 : above / (above - aboveEnd));
+		}
+		piece = was;
+		return share === 1 ? limit : th + (limit - th) * share;
+	};
+
 	const ray = {
 		/** the ray after its last step: height (m), elevation (rad) and ground distance (m) */
 		height: 0, angle: 0, distanceM: 0,
 		/** the least height in that step, and the middle of the step (m): the surface under it is the same all along */
 		low: 0, lowM: 0,
+		/** whether that step ended on a border of the air's pieces */
+		atBorder: false,
 		/** @param {number} ho @param {number} aDeg @param {number} earthM @param {number} distM where it ends @param {NearFloor | null} near @param {number} [tol] see RAY_TOLERANCE */
 		aim(ho, aDeg, earthM, distM, near, tol = RAY_TOLERANCE) {
-			R = earthM; tolerance = tol; th = 0; z = eye = ho; b = aDeg * DEG; at = 0;
+			R = earthM; tolerance = tol; th = 0; tried = 0; z = eye = ho; b = aDeg * DEG; at = 0;
 			end = Math.min(distM, RAY_REACH_M) / R;
 			stops = (near ? [...marks, near.m].sort((x, y) => x - y) : marks).map(d => d / R);
 			enter(cols.length === 1 || ds[0] <= 0 ? 0 : -1);
 			h = 1;                                                     // (a radian: the error estimate brings it down)
 		},
-		/** One step, as far as the first border it meets. False once the ray is at its end. */
+		/** One step, as far as the first border it meets, or along the border that holds it. False once the ray is at its end. */
 		step() {
+			ray.atBorder = false;
 			while (at < stops.length && stops[at] <= th) at++;
 			while (cell.end / R <= th) enter(j + 1);
 			const limit = Math.min(end, cell.end / R, at < stops.length ? stops[at] : Infinity);
 			const floor = piece > 0 ? cell.zs[piece - 1] : -Infinity, roof = piece < cell.zs.length ? cell.zs[piece] : Infinity;
+			if (Math.abs(b) <= ALONG_LEVEL_RAD && (z === roof || z === floor)) {
+				const to = heldUntil(z === roof ? piece : piece - 1, limit);
+				fresh = true;                                              // (its slopes took the place of the ray's)
+				if (R * (to - th) > ALONG_LEVEL_MIN_M) {
+					ray.low = ray.height = z; ray.lowM = R * (th + to) / 2;
+					th = to; b = ray.angle = 0;
+					ray.distanceM = th === cell.end / R ? cell.end : R * th;
+					return th < end;
+				}
+			}
 			if (fresh) { slopes(1, th, z, b); fresh = false; }
 			let H = 0, z1 = 0, b1 = 0, next = 0, whole = false;
 			for (;;) {
+				if (++tried > RAY_MOST_STEPS) throw new RayWorkError();
 				whole = th + h >= limit; H = whole ? limit - th : h;
 				slopes(2, th + H / 5, z + y2(kz, H), b + y2(kb, H));
 				slopes(3, th + H * 3 / 10, z + y3(kz, H), b + y3(kb, H));
@@ -1166,7 +1233,7 @@ function rayTracer(cols, ds, marks) {
 				if (!Number.isNaN(to)) {
 					ray.lowM = R * (th + H * x / 2);
 					b = value(pb, x); th += H * x; z = to; piece += to === roof ? 1 : -1; h = next; fresh = true;
-					ray.low = Math.min(ray.low, z); ray.height = z; ray.angle = b; ray.distanceM = R * th;
+					ray.low = Math.min(ray.low, z); ray.height = z; ray.angle = b; ray.distanceM = R * th; ray.atBorder = true;
 					return true;
 				}
 			}
@@ -1268,6 +1335,36 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 	/** ground distance from which only the last column applies (no sideways gradient) */
 	const dLast = tabs.length === 1 ? -Infinity : ds[ds.length - 1];
 
+	/** the air past the last column alone: made when a ray first needs it */
+	const sky = once(() => rayTracer([cols[cols.length - 1].pieces], [0], []));
+	const lastTop = cols[cols.length - 1].pieces.z[cols[cols.length - 1].pieces.z.length - 1];
+	const above = cols[cols.length - 1].pieces.above;
+	/**
+	 * How much (rad) the direction of a ray still turns, against the ground's own turning, from height z up out of the air, where it climbs at
+	 * elevation b (rad). Past the last column and above its levels the air changes only with height, so this depends on z and b alone, and
+	 * smoothly on b: rays are traced at a few elevations, and the others lie between them. NaN: too near level or straight up for that (trace it).
+	 * @param {number} z @param {number} b @param {number} R
+	 */
+	const skyBend = (z, b, R) => {
+		const x = b / DEG / SKY_STEP_DEG, first = Math.floor(x) - SKY_POINTS / 2 + 1;
+		if (first < 1 || (first + SKY_POINTS - 1) * SKY_STEP_DEG >= 90) return NaN;
+		const known = skyRays.get(above.exactKey + '|' + R + '|' + z, () => new Map());
+		let sum = 0;
+		for (let i = first; i < first + SKY_POINTS; i++) {
+			let v = known.get(i);
+			if (v === undefined) {
+				const ray = sky(), from = i * SKY_STEP_DEG;
+				ray.aim(z, from, R, Infinity, null);
+				while (ray.step() && ray.height < PATH_TOP_M);
+				known.set(i, v = ray.height >= PATH_TOP_M ? ray.angle - ray.distanceM / R - from * DEG : NaN);
+			}
+			// Lagrange's polynomial
+			for (let j = first; j < first + SKY_POINTS; j++) if (j !== i) v *= (x - j) / (i - j);
+			sum += v;
+		}
+		return sum;
+	};
+
 	/**
 	 * The ray integration. With `probe`, the caller only needs to know whether the ray comes down to the
 	 * surface (NaN) or not, so it stops as soon as the ray provably can't come down any more: climbing
@@ -1278,6 +1375,8 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 	 * as far as the probe would trace it, negative for a ray that comes down to it (traced
 	 * on past it until it turns up again or is CLEAR_DEPTH_M below it). Negative exactly where the probe gives
 	 * NaN, and it changes smoothly with aDeg, so the sea horizon is found in a few rays (seaHorizon).
+	 * A ray that turns down where the air no longer changes along the way never leaves it (it is symmetric about its highest
+	 * point), so it is not followed further; with `clear`, until it has passed its lowest point after that.
 	 * @param {number} ho @param {number} aDeg @param {number} R @param {number} floorM @param {boolean} probe
 	 * @param {NearFloor | null} [near] the surface near the eye, where it differs (see NearFloor)
 	 * @param {boolean} [clear] @param {number} [tolerance] see RAY_TOLERANCE
@@ -1286,7 +1385,11 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 		// straight up: across every layer squarely, so not bent (and tan b has no value there)
 		if (aDeg >= 90) return clear ? Infinity : 0;
 		const zSafe = probe || clear ? safeHeight(R) : Infinity;
+		/** from here on (m) the air and the surface stay the same */
+		const evenFrom = Math.max(dLast, near ? near.m : 0);
 		let least = Infinity;
+		/** the ray's last elevation that wasn't level, and where the last step ended (m) */
+		let last = aDeg, from = 0, turnedDown = false;
 		rays.aim(ho, aDeg, R, Infinity, near, tolerance);
 		for (;;) {
 			const going = rays.step(), c = rays.low - surfaceAt(rays.lowM, floorM, near);
@@ -1297,6 +1400,17 @@ export function createPathAtmosphere(profiles, key, options = {}) {
 			} else if (c < 0) return NaN;
 			if (b > 0 && b < 1 && z >= zSafe && rays.distanceM >= dLast) return clear ? least : 0;
 			if (z >= PATH_TOP_M) return clear ? least : aDeg - (b - rays.distanceM / R) / DEG;
+			// at a border of the air above the forecast (its top, or a layer's of the standard atmosphere)
+			if (!clear && b > 0 && z >= lastTop && rays.atBorder && rays.distanceM >= dLast) {
+				const bend = skyBend(z, b, R);
+				if (!Number.isNaN(bend)) return aDeg - (b + bend - rays.distanceM / R) / DEG;
+			}
+			if (from >= evenFrom) {
+				if (last > 0 && b < 0) turnedDown = true;
+				if (turnedDown && (!clear || (last < 0 && b > 0))) return clear ? least : NaN;
+			}
+			if (b !== 0) last = b;
+			from = rays.distanceM;
 			// held by a duct all the way round (or lost): it never leaves the air
 			if (!going) return clear && !Number.isNaN(z) ? least : NaN;
 		}
@@ -1795,6 +1909,13 @@ class Cache {
 	}
 }
 
+/**
+ * skyBend's rays by the air above the forecast, radius and height, then by their place in steps of SKY_STEP_DEG. The sunrise rule asks for
+ * a dozen airs that mostly differ below their top level only. 64: a choice; each holds some tens of numbers
+ * @type {Cache<Map<number, number>>}
+ */
+const skyRays = new Cache(64);
+
 /** leastCurvature's bands for air that changes only with height @type {Cache<number>} */
 const bandCurvatures = new Cache(256);
 
@@ -1993,12 +2114,16 @@ class RefractionLadder {
  * altitudes from `from` up; false where it can't be told.
  * @typedef {{ azimuthDeg: number[], appAt: (k: number) => number, leastApp: (k: number) => number, thrAt: (k: number) => number, lowerBound: number,
  *   traced: (k: number) => boolean, sureFrom: (from: number, top: number, until: number, most: number) => number, thrFloor: ((app: number) => number) | null, dipDeg: number, climbDeg: number, clearFrom: (t: number, from: number) => (app: number) => boolean,
- *   readonly apparentDeg: number[], readonly thresholdDeg: number[] }} HorizonThresholds
+ *   readonly held: boolean, readonly apparentDeg: number[], readonly thresholdDeg: number[] }} HorizonThresholds
+ *   held: a forecast's air was found to hold the ray from one of the ridges looked at: it never leaves the air
  */
 
 /**
  * @typedef {{ stepSeconds?: number, maxGapDeg?: number, inversionCorrection?: boolean,
- *             limb?: 'any' | 'top' | 'bottom' | 'full', observerHeightM?: number }} VisibleOptions
+ *             limb?: 'any' | 'top' | 'bottom' | 'full', observerHeightM?: number, eyeAboveGroundM?: number, averageIfHeld?: boolean }} VisibleOptions
+ *   averageIfHeld (default true): use the forecast chain and average-air fallback. False requests a single
+ *   raw reading, with NaN and sunriseHeld if the forecast holds the ray.
+ *   eyeAboveGroundM: relative eye height for a plain profile's forecast correction only. Omit for the ground chain.
  *   observerHeightM: the eye's height above sea level when it differs from the GeoLocation's elevation -
  *   in practice below sea level, which a GeoLocation cannot hold (HorizonSet points carry it themselves).
  *   limb: which part of the Sun's disk decides the moment (sunrise: first moment it clears the terrain;
@@ -2053,6 +2178,50 @@ export function inHorizonWindow(set, date) {
 	return day >= set.window.from && day <= set.window.to;
 }
 
+/**
+ * What a horizon profile says whatever the air: its points by azimuth (a stable sort: equal azimuths keep the profile's order) with those
+ * azimuths in [0, 360), its lowest terrain (Infinity: none), how many of its points have a floor (DemHorizonPoint.floorM), and the lowest
+ * @typedef {{ order: number[], azimuthDeg: number[], lowestM: number, floors: number, lowestFloorM: number,
+ *             reach: { ho: number, top: number, far: number, steepest: number } | null }} ProfileFacts
+ */
+/** kept while the profile is, as the thresholds are: neither expects its points to change @type {WeakMap<HorizonPoint[], ProfileFacts>} */
+const profileFacts = new WeakMap();
+/** @param {HorizonPoint[]} profile @returns {ProfileFacts} */
+function factsOf(profile) {
+	let facts = profileFacts.get(profile);
+	if (!facts) {
+		const az = profile.map(p => ((p.azimuthDeg % 360) + 360) % 360);
+		const order = [...profile.keys()].sort((x, y) => az[x] - az[y]);
+		facts = { order, azimuthDeg: order.map(i => az[i]), lowestM: Infinity, floors: 0, lowestFloorM: Infinity, reach: null };
+		for (const p of profile) {
+			if ('heightM' in p && Number.isFinite(p.heightM)) facts.lowestM = Math.min(facts.lowestM, p.heightM);
+			if ('floorM' in p && Number.isFinite(p.floorM)) { facts.floors++; facts.lowestFloorM = Math.min(facts.lowestFloorM, /** @type {number} */ (p.floorM)); }
+		}
+		profileFacts.set(profile, facts);
+	}
+	return facts;
+}
+/**
+ * The highest of the eye and a profile's points, the farthest point (m), and the steepest straight line from the eye to one (its slope)
+ * @param {HorizonPoint[]} profile @param {number} ho
+ */
+function reachOf(profile, ho) {
+	const facts = factsOf(profile);
+	if (facts.reach?.ho === ho) return facts.reach;
+	let top = ho, far = 1, steepest = 0;
+	const take = (/** @type {number} */ dm, /** @type {number} */ hm) => {
+		if (hm > top) top = hm;
+		if (dm > far) far = dm;
+		steepest = Math.max(steepest, Math.abs(hm - ho) / dm);
+	};
+	for (const p of profile) {
+		if (!('distanceKm' in p)) continue;
+		take(p.distanceKm * 1000, p.heightM);
+		for (const [dk, hm] of p.alternates ?? []) take(dk * 1000, hm);
+	}
+	return facts.reach = { ho, top, far, steepest };
+}
+
 export default class ROYSPACalculator extends SPACalculator {
 	/**
 	 * @param {{ refractionArcmin?: number, elevationModel?: 'physical'|'kosherjava' }} [options]
@@ -2079,6 +2248,9 @@ export default class ROYSPACalculator extends SPACalculator {
 		this._setWinners = new WeakMap();
 		/** while a horizon set's sunrises or sunsets are found: they have air of their own (_terrainAir) */
 		this._ofSet = false;
+		/** the last getVisibleSunrise found no time in the forecast's air, which held a ray from the horizon */
+		this.sunriseHeld = false;
+		this._reading = {ms: NaN, eye: 0, angle: NaN};
 		this._seaSurfaceLayer = false;
 		this._humidity = false;
 		this._terrainRays = true;
@@ -2325,9 +2497,15 @@ export default class ROYSPACalculator extends SPACalculator {
 	_rayTracedHorizon(atm, heightM, floorM = 0) {
 		const R = this.getEarthRadius() * 1000;
 		return this._horizonCache.get(atm.key + '|' + heightM + '|' + floorM + '|' + R, () => {
-			const dip = -atm.seaHorizon(heightM, R, floorM);
-			// nudge just above the grazing ray so the tracer does not register it as reaching the surface
-			return { dip, refr: atm.refraction(heightM, -dip + (heightM > floorM ? 1e-7 : 0), R, floorM) };
+			try {
+				const dip = -atm.seaHorizon(heightM, R, floorM);
+				// nudge just above the grazing ray so the tracer does not register it as reaching the surface
+				return { dip, refr: atm.refraction(heightM, -dip + (heightM > floorM ? 1e-7 : 0), R, floorM) };
+			} catch (e) {
+				if (!(e instanceof RayWorkError)) throw e;
+				report(`horizon from ${heightM} m: ${e.message}`);
+				return { dip: NaN, refr: NaN };                          // the standard horizon instead, as for other air that gives none
+			}
 		});
 	}
 
@@ -2423,11 +2601,66 @@ export default class ROYSPACalculator extends SPACalculator {
 	 *   spec) and with standard air; ignored whenever the air for the event is a forecast or ERA5 path profile
 	 *   ({ path }), which already contains any inversion it forecasts; a server climatology path (source
 	 *   "climatology...") gets the rule.
+	 *   averageIfHeld: see VisibleOptions
 	 * @returns {number} epoch milliseconds (UTC), or NaN if the Sun is not seen to rise that day
 	 */
 	getVisibleSunrise(date, geoLocation, profile, options = {}) {
-		if (!Array.isArray(profile)) return this._fromSet(date, geoLocation, profile, 'sunrise', options, true)[0]?.epochMs ?? NaN;
-		return this._visibleEvent(date, geoLocation, profile, 'sunrise', options);
+		const rule = this._sunriseRule(date,geoLocation,profile,options);
+		if (rule) {
+			let step=rule.next();
+			while (step.done === false) step=rule.next(this._readSunrise(date,geoLocation,profile,options,step.value));
+			if (Number.isFinite(step.value)) this.sunriseHeld=false;
+			return step.value;
+		}
+		const {ms}=this._readSunrise(date,geoLocation,profile,options);
+		return this.sunriseHeld && options.averageIfHeld !== false ? this.getAverageSunrise(date, geoLocation, profile, options) : ms;
+	}
+
+	/** @param {Temporal.PlainDate} date @param {GeoLocation} geo @param {HorizonPoint[] | HorizonSet} profile @param {VisibleOptions} options */
+	_sunriseRule(date, geo, profile, options) {
+		if (options.averageIfHeld === false) return null;
+		const air=this._terrainAir(date,'sunrise',geo,!Array.isArray(profile));
+		if (!air || !('path' in air) || !this._airIsPath(date,'sunrise',geo,air)) return null;
+		const high=Array.isArray(profile) ? options.eyeAboveGroundM > GROUND_LIMIT : profile.points.some(p=>p.height-p.ground > GROUND_LIMIT);
+		return sunriseRule(air,high);
+	}
+
+	/** One whole-place or worker-share reading. The set winner cache is a search-order hint only.
+	 * @param {Temporal.PlainDate} date @param {GeoLocation} geoLocation @param {HorizonPoint[] | HorizonSet} profile
+	 * @param {VisibleOptions} options @param {import('./sunrise-rule.js').Request} request */
+	_readSunrise(date, geoLocation, profile, options, request = {}) {
+		const saved=this._atmosphereProvider;
+		if (request.average) this._atmosphereProvider=saved?.monthly ?? null;
+		else if (request.spec) this._atmosphereProvider=()=>request.spec;
+		try {
+			this._reading={ms:NaN, eye:options.eyeAboveGroundM ?? 0, angle:NaN};
+			const ms=this._rawSunrise(date,geoLocation,profile,options);
+			return {...this._reading,ms,...(this.sunriseHeld ? {held:/** @type {const} */(true)} : {})};
+		} finally { this._atmosphereProvider=saved; }
+	}
+
+	/** @param {Temporal.PlainDate} date @param {GeoLocation} geoLocation @param {HorizonPoint[] | HorizonSet} profile @param {VisibleOptions} options */
+	_rawSunrise(date,geoLocation,profile,options) {
+		this.sunriseHeld = false;
+		const ms = Array.isArray(profile) ? this._visibleEvent(date, geoLocation, profile, 'sunrise', options)
+			: this._fromSet(date, geoLocation, profile, 'sunrise', options, true)[0]?.epochMs ?? NaN;
+		if (Number.isFinite(ms)) this.sunriseHeld = false;          // (held from one vantage point, seen from another)
+		return ms;
+	}
+
+	/**
+	 * The visible sunrise in the place's average air: its monthly averages (chainProviders' monthly), or standard air without them.
+	 * @param {Temporal.PlainDate} date @param {GeoLocation} geoLocation @param {HorizonPoint[] | HorizonSet} profile
+	 * @param {VisibleOptions} [options] @returns {number} as getVisibleSunrise
+	 */
+	getAverageSunrise(date, geoLocation, profile, options = {}) {
+		const provider = this._atmosphereProvider;
+		this._atmosphereProvider = provider?.monthly ?? null;
+		try {
+			return this.getVisibleSunrise(date, geoLocation, profile, { ...options, averageIfHeld: false });
+		} finally {
+			this._atmosphereProvider = provider;
+		}
 	}
 
 	/**
@@ -2641,6 +2874,7 @@ export default class ROYSPACalculator extends SPACalculator {
 				if (bestPoint && this._cannotBeat(date, g, profile, event, opts, observerOf(p), out[0].epochMs)) continue;
 				ms = this._visibleEvent(date, g, profile, event, opts, observerOf(p), bestPoint ? out[0].epochMs : NaN);
 			} catch (e) {
+				if (e instanceof RayWorkError) throw e;                // (the point left out could be the first)
 				console.error('Visible ' + event + ' failed for vantage point', p.lat, p.lon, e);
 			}
 			if (!Number.isFinite(ms)) continue;
@@ -2679,7 +2913,8 @@ export default class ROYSPACalculator extends SPACalculator {
 	 * sunset) minute by minute, the Sun only sinks until its top is below the lowest threshold, the sea horizon's;
 	 * in each minute it is no higher than at the minute's end nearer bestMs, and its limb no farther in azimuth
 	 * than sd / cos(altitude) from its path. If in every minute the top of the disk is below every threshold
-	 * along that stretch, the point is not seen sooner. Each stretch's thresholds come from its lowest apparent
+	 * along that stretch, the point is not seen sooner. The whole Sun (limb 'full') needs the lowest point of its edge clear too,
+	 * straight below its centre, so there it is enough that that point is below them. Each stretch's thresholds come from its lowest apparent
 	 * elevation through single rays (thrFloor), taken at THRESHOLD_LEVEL_DEG steps below it, so the point's
 	 * refraction table need not be built: thresholds climb with the apparent elevation, but for the dipDeg they can
 	 * fall by below level in an inversion. Where that doesn't settle it, the points' own thresholds do (the ones its time would
@@ -2697,6 +2932,8 @@ export default class ROYSPACalculator extends SPACalculator {
 		if (!thrFloor) return false;
 		const dir = event === 'sunrise' ? 1 : -1;
 		const sd = this.getApparentSolarRadius(date);
+		/** how far above the centre (deg) the point is that must clear the horizon for the Sun to count as seen */
+		const needed = options.limb === 'full' ? -sd : sd;
 		// the inversion rule's most: its whole correction scaled by the night-length part of the weight alone (the
 		// horizon part is at most 1), and none with path air (_visibleEvent)
 		let lead = 0;
@@ -2749,7 +2986,7 @@ export default class ROYSPACalculator extends SPACalculator {
 			const pad = sd / Math.max(Math.cos(Math.max(Math.abs(alt), Math.abs(altHi)) * DEG), 1e-6);
 			const a = Math.min(azLo, azHi) - pad, b = Math.max(azLo, azHi) + pad;
 			// the points' geometry first, which is enough for most and traces nothing; then their rays; then their thresholds
-			const top = altHi + sd, least = appMinIn(a, b, th.leastApp);
+			const top = altHi + needed, least = appMinIn(a, b, th.leastApp);
 			if (!(top < floorAt(least))) {
 				let left = 0;
 				const highest = -appMinIn(a, b, j => { if (!th.traced(j)) left++; return -th.leastApp(j); });
@@ -2967,7 +3204,7 @@ export default class ROYSPACalculator extends SPACalculator {
 		let floorM = 0;
 		if (ho < 0) {
 			floorM = Math.min(Number.isFinite(observer.groundM) ? /** @type {number} */ (observer.groundM) : ho, ho);
-			for (const p of profile) if ('heightM' in p && Number.isFinite(p.heightM)) floorM = Math.min(floorM, p.heightM);
+			floorM = Math.min(floorM, factsOf(profile).lowestM);
 			if (observer.lowest) floorM = Math.min(floorM, observer.lowest[1]);
 		}
 		// with each direction's own floor from the server (DemHorizonPoint.floorM), the lowest of them: the
@@ -2975,11 +3212,11 @@ export default class ROYSPACalculator extends SPACalculator {
 		// Those floors hold from the server's min_km out (it leaves out the terrain nearer, and from a hill what lies
 		// beyond can all be above the eye); nearer the eye, rays come down to the surface they would without them
 		// (sea level, or the basin floor)
-		const floors = profile.map(p => 'floorM' in p ? p.floorM : undefined).filter(Number.isFinite);
+		const floors = factsOf(profile);
 		const base = floorM;
-		if (floors.length === profile.length && observer.lowest?.[0] !== null)
-			floorM = Math.min(ho < 0 ? floorM : Infinity, observer.lowest?.[0] ?? Infinity, .../** @type {number[]} */ (floors));
-		const nearM = floors.length ? (Number.isFinite(observer.nearM) ? /** @type {number} */ (observer.nearM) : 1000) : 0;
+		if (floors.floors === profile.length && observer.lowest?.[0] !== null)
+			floorM = Math.min(ho < 0 ? floorM : Infinity, observer.lowest?.[0] ?? Infinity, floors.lowestFloorM);
+		const nearM = floors.floors ? (Number.isFinite(observer.nearM) ? /** @type {number} */ (observer.nearM) : 1000) : 0;
 		const R = this.getEarthRadius() * 1000;
 		const provided = this._mediumFrom(this._terrainAir(date, event, geoLocation), date, event, geoLocation, ho);
 		const atm = provided ?? atmosphereFromSpec(ho, null);
@@ -3063,10 +3300,8 @@ export default class ROYSPACalculator extends SPACalculator {
 		};
 		const n = profile.length;
 		if (n < 2) throw new Error('Horizon profile needs at least two points');
-		/** a point's azimuth in [0, 360) @param {number} i */
-		const azOf = i => ((profile[i].azimuthDeg % 360) + 360) % 360;
-		/** the points by azimuth (a stable sort: equal azimuths keep the profile's order) */
-		const order = [...profile.keys()].sort((x, y) => azOf(x) - azOf(y));
+		/** the points by azimuth, and their azimuths in that order */
+		const { order, azimuthDeg } = factsOf(profile);
 		/** each point's apparent elevation (the sea horizon over its floor where that is higher), NaN until traced */
 		const apps = new Float64Array(n).fill(NaN);
 		/** traces the i-th point @param {number} i */
@@ -3122,17 +3357,7 @@ export default class ROYSPACalculator extends SPACalculator {
 		/** c, 0 where the air bends every ray towards the Earth */
 		let bend = NaN;
 		const bendOnce = () => {
-			let top = ho, far = 1, steepest = 0;
-			const take = (/** @type {number} */ dm, /** @type {number} */ hm) => {
-				if (hm > top) top = hm;
-				if (dm > far) far = dm;
-				steepest = Math.max(steepest, Math.abs(hm - ho) / dm);
-			};
-			for (const p of profile) {
-				if (!('distanceKm' in p)) continue;
-				take(p.distanceKm * 1000, p.heightM);
-				for (const [dk, hm] of p.alternates ?? []) take(dk * 1000, hm);
-			}
+			const { top, far, steepest } = reachOf(profile, ho);
 			// the rays stay between the lowest surface and the highest end, plus the arc's sagitta over the farthest
 			return Math.max(0, -leastCurvature(atm, Math.min(base, floorM), top + far * far / (8 * R), Math.min(1, steepest)));
 		};
@@ -3190,7 +3415,13 @@ export default class ROYSPACalculator extends SPACalculator {
 				: this._refractionLadder(atm, ho, R, lowSea(), lowFloor).clearFrom(t + THRESHOLD_SLACK_DEG, from, climbDeg(), dipDeg(), scale, atm);
 			return app => app >= (app < sea ? overLow : over);
 		};
-		const azimuthDeg = order.map(azOf);
+		let held = false;
+		/** the true altitude the ray at an apparent one leads to; NaN: to none @param {number} app */
+		const trueAt = app => {
+			const t = app - refrAt(app);
+			if (isPath && Number.isNaN(t)) held = true;
+			return t;
+		};
 		/** @type {(k: number) => number} */
 		let thrAt;
 		/** @type {number} */
@@ -3202,13 +3433,13 @@ export default class ROYSPACalculator extends SPACalculator {
 			// highest point, so every point is traced first, as before
 			for (let k = 0; k < n; k++) appAt(k);
 			const maxApp = Math.max(...apps);
-			const table = ladder.upTo(maxApp, atm);
+			const table = ladder().upTo(maxApp, atm);
 			const A = table.a, tab = table.refr, N = tab.length;
 			const lowestAbove = new Float64Array(N + 1).fill(Infinity);
 			for (let k = N - 1; k >= 0; k--)
 				lowestAbove[k] = Math.min(lowestAbove[k + 1], Number.isFinite(tab[k]) ? A[k] - scale * tab[k] : Infinity);
 			const thr = azimuthDeg.map((_, k) => {
-				const app = appAt(k), t = app - refrAt(app);
+				const app = appAt(k), t = trueAt(app);
 				let j = 0;
 				while (j < N && A[j] <= app) j++;
 				return Math.min(t, lowestAbove[j]);
@@ -3216,9 +3447,10 @@ export default class ROYSPACalculator extends SPACalculator {
 			thrAt = k => thr[k];
 			lowerBound = Math.min(...thr);
 		} else {
-			const thr = new Float64Array(n).fill(NaN);
+			// (NaN is an answer too: a ray that leads nowhere. It is not traced again)
+			const thr = new Float64Array(n).fill(NaN), done = new Uint8Array(n);
 			thrAt = k => {
-				if (Number.isNaN(thr[k])) { const app = appAt(k); thr[k] = app - refrAt(app); }
+				if (!done[k]) { thr[k] = trueAt(appAt(k)); done[k] = 1; }
 				return thr[k];
 			};
 			// every point is at or above the sea horizon over lowFloor (lowSea), so its threshold is at or above
@@ -3303,6 +3535,7 @@ export default class ROYSPACalculator extends SPACalculator {
 			// (air that changes only with height is the standard lapse rate's: it bends light less the higher it is)
 			get dipDeg() { return dipDeg(); },
 			get climbDeg() { return climbDeg(); },
+			get held() { return held; },
 			// read by every sunrise traced with these thresholds; built on first read, since its refraction traces
 			// the table's lowest (and costliest) gaps, which a point ruled out by thrFloor never needs
 			get lowerBound() { if (lazyLower && Number.isNaN(lowerBound)) lowerBound = lowest(); return lowerBound; },
@@ -3516,9 +3749,11 @@ export default class ROYSPACalculator extends SPACalculator {
 			}
 			if (seen) break;
 		}
-		if (!seen) return NaN;
+		if (!seen || (outside && Number.isNaN(thresholdAt(this._sunTrue(seen[1], geo)[1])))) {
+			if (event === 'sunrise' && th.held) this.sunriseHeld = true;
+			return NaN;
+		}
 		jd = seen[1];
-		if (outside && Number.isNaN(thresholdAt(this._sunTrue(jd, geo)[1]))) return NaN;
 		// bisect between prev (not visible) and jd (visible)
 		let [a, b] = seen;
 		for (let i = 0; i < 30 && Math.abs(b - a) * 86400 > SEARCH_TOLERANCE_S; i++) {
@@ -3530,6 +3765,10 @@ export default class ROYSPACalculator extends SPACalculator {
 			if (this._inversionRamp) ms -= INVERSION_SECONDS * 1000 * this._inversionWeight(date, geo, th, b);
 			else if (this._inversionLikely(date, geo, th, b)) ms -= INVERSION_SECONDS * 1000;
 		}
+		if (event==='sunrise' && !(ms>=this._reading.ms)) {
+			const eye=observer.groundM == null ? options.eyeAboveGroundM ?? 0 : observer.heightM-observer.groundM;
+			this._reading={ms, eye, angle:eye > GROUND_LIMIT ? this._horizonAtSun(geo,th,b) : 0};
+		}
 		return ms;
 	}
 
@@ -3539,8 +3778,7 @@ export default class ROYSPACalculator extends SPACalculator {
 	 * path air: a climatology lacks the shallow dawn inversion, so the rule applies to it. A refused answer means standard air, so it is not a path.
 	 * @param {Temporal.PlainDate} date @param {'sunrise'|'sunset'} event @param {GeoLocation} geo
 	 */
-	_airIsPath(date, event, geo) {
-		const spec = this._terrainAir(date, event, geo);
+	_airIsPath(date, event, geo, spec = this._terrainAir(date, event, geo)) {
 		// a stored forecast from before path specs carried their source still shows it in the key ("srv|climatology-…")
 		return !!spec && 'path' in spec && !(typeof spec.source === 'string' && spec.source.startsWith('climatology'))
 			&& !(typeof spec.key === 'string' && spec.key.startsWith('srv|climatology'))

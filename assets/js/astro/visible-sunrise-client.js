@@ -9,16 +9,19 @@
  *     netz.configure(config, geoLocation);
  * On a cache miss getNetz() then shows an estimate (or its fallback: the later of sea-level and the listed sunrise) and asks the worker; when the answer
  * comes back it goes into the same cache getNetz() reads, and `onResult(date)` fires so the page re-renders.
- * prefetchAround(date) queues the surrounding days behind it, nearest first.
+ * prefetchAround(date) asks for the surrounding days, nearest first; they wait here until no day needed now is left, so the
+ * workers don't start on them between two readings of one that is.
  * Results are kept between visits (visible-sunrise-store.js, loaded here): a day stored from the same data is
  * shown at once and not asked again.
  * A day whose calculation failed is asked for once more; failing again, the page shows its fallback and nothing is kept.
+ * Each step asks all shares for one reading. Only the earliest whole-place sharp and rounded
+ * times enter the rule. A failed share invalidates the reading, even if other shares saw sunrise.
  */
 
 import { setCachedVisibleSunrise, persistVisibleSunrises, takeStoredVisibleSunrise } from "../core/ROYZmanim.js";
 import { loadVisibleSunriseStore, visibleSunriseStoreLoaded } from "../core/visible-sunrise-store.js";
 import { snapshotProvider } from "../core/refraction-snapshot.js";
-import { inHorizonWindow } from "./royzmanim-spa-corrections.js";
+import Calculator, { inHorizonWindow } from "./royzmanim-spa-corrections.js";
 import { registerSunriseSlot } from "./visible-horizon-client.js";
 
 /** @typedef {import("../core/ROYZmanim.js").ZemanimConfig} ZemanimConfig */
@@ -44,14 +47,21 @@ export default class VisibleSunriseClient {
 		this.geo = null;
 		/** dates asked for and not answered yet (-> the best priority asked), current config @type {Map<string, number>} */
 		this.pending = new Map();
+		/** the dates of `pending` not sent yet: asked for ahead while a day needed now is computed @type {Map<string, Temporal.PlainDate>} */
+		this.ahead = new Map();
 		/** dates that failed once and were asked for again, current config @type {Set<string>} */
 		this.retried = new Set();
+		/** dates asked for in average air, current config @type {Set<string>} */
+		this.averaged = new Set();
+		/** @type {Map<string, {rule: NonNullable<ReturnType<Calculator['_sunriseRule']>>, request: import('./sunrise-rule.js').Request}>} */
+		this.chains = new Map();
+		this.selector = new Calculator();
 		/** the date last asked for as "needed now", so repeated asks in one render don't each send a bump */
 		this.lastNow = "";
 		loadVisibleSunriseStore();
 
 		this.slot = registerSunriseSlot({
-			onAnswer: ({ gen, date, ms, failed }) => {
+			onAnswer: ({ gen, date, ms, failed, held, eye, angle }) => {
 				if (gen !== this.gen || !this.config)
 					return;
 				const plainDate = Temporal.PlainDate.from(date);
@@ -60,12 +70,30 @@ export default class VisibleSunriseClient {
 					this._compute(plainDate, date, this.pending.get(date) ?? 0);
 					return;
 				}
+				const active = this.chains.get(date);
+				if (active) {
+					if (!failed) {
+						const step = active.rule.next({ms,held,eye,angle});
+						if (step.done === false) {
+							active.request = step.value;
+							this._compute(plainDate, date, this.pending.get(date) ?? 0);
+							return;
+						}
+						ms = step.value;
+					}
+					this.chains.delete(date);
+				} else if (held && !this.averaged.has(date)) {
+					this.averaged.add(date);
+					this._compute(plainDate, date, this.pending.get(date) ?? 0);
+					return;
+				}
 				this.pending.delete(date);
 				setCachedVisibleSunrise(this.config, plainDate, ms, failed);
 				this.onResult(plainDate);
+				this._sendAhead();
 			},
 			pendingCount: () => this.pending.size,
-			onWorkerLost: () => { this.pending.clear(); this.onLost(); }
+			onWorkerLost: () => { this.pending.clear(); this.ahead.clear(); this.chains.clear(); this.onLost(); }
 		});
 	}
 
@@ -80,7 +108,11 @@ export default class VisibleSunriseClient {
 		this.config = config;
 		this.geo = geoLocation;
 		this.pending.clear();
+		this.ahead.clear();
 		this.retried.clear();
+		this.averaged.clear();
+		this.chains.clear();
+		this.selector.setAtmosphereProvider(config.atmosphereProvider ?? null);
 		if (!config.horizon)
 			return;
 		persistVisibleSunrises(config, geoLocation, refractionStamp);
@@ -114,7 +146,10 @@ export default class VisibleSunriseClient {
 			// asked for as "now" since) - not on every repeated ask within the same render
 			if (priority < asked || (priority === 0 && key !== this.lastNow)) {
 				this.pending.set(key, Math.min(asked, priority));
-				this._send({ type: "bump", gen: this.gen, date: key, priority });
+				if (this.ahead.has(key))
+					this._start(date, key);
+				else
+					this._send({ type: "bump", gen: this.gen, date: key, priority });
 				if (priority === 0) this.lastNow = key;
 			}
 			return;
@@ -131,27 +166,60 @@ export default class VisibleSunriseClient {
 				if (takeStoredVisibleSunrise(config, date)) {
 					this.pending.delete(key);
 					this.onResult(date);
+					this._sendAhead();
 				} else {
-					this._compute(date, key, this.pending.get(key) ?? priority);
+					this._start(date, key);
 				}
 			});
 			return;
 		}
+		this._start(date, key);
+	}
+
+	/**
+	 * Has a pending date computed: at once when it is needed now or nothing else is, else once that is so (_sendAhead).
+	 * @param {Temporal.PlainDate} date @param {string} key
+	 */
+	_start(date, key) {
+		const priority = this.pending.get(key) ?? 0;
+		if (priority > 0 && this.busy) {
+			this.ahead.set(key, date);
+			return;
+		}
+		this.ahead.delete(key);
 		this._compute(date, key, priority);
+	}
+
+	/** Sends the dates asked for ahead, unless a day needed now is still being computed. */
+	_sendAhead() {
+		if (this.busy)
+			return;
+		for (const [key, date] of [...this.ahead])
+			this._start(date, key);
 	}
 
 	/** @param {Temporal.PlainDate} date @param {string} key @param {number} priority */
 	_compute(date, key, priority) {
 		const config = /** @type {ZemanimConfig} */ (this.config);
 		// The provider is a closure and can't be posted; send its results for the days around this one
-		const table = config.atmosphereProvider
-			? snapshotProvider(config.atmosphereProvider, this.geo, date.subtract({ days: 1 }), 3)
+		if (!this.chains.has(key) && !this.averaged.has(key)) {
+			const rule = this.selector._sunriseRule(date, this.geo, config.horizon, config.visibleOptions ?? {});
+			if (rule) {
+				rule.next(); // original sharp forecast
+				this.chains.set(key, {rule,request:{}});
+			}
+		}
+		const request = this.chains.get(key)?.request;
+		const average = request?.average || this.averaged.has(key);
+		const provider = average ? config.atmosphereProvider?.monthly : request?.spec ? null : config.atmosphereProvider;
+		const table = provider
+			? snapshotProvider(provider, this.geo, date.subtract({ days: 1 }), 3)
 			: {};
-		this._send({ type: "compute", gen: this.gen, date: key, table, priority });
+		this._send({ type: "compute", gen: this.gen, date: key, table, priority, ...request, ...(average ? { average } : {}) });
 	}
 
 	/**
-	 * Queue the days around `date` (nearest first) behind anything needed now, so navigating to them is
+	 * Ask for the days around `date` (nearest first), once nothing needed now is left, so navigating to them is
 	 * instant. Already-cached days aren't asked again (the caller's cache check happens in getNetz;
 	 * here we skip only what's pending - results for cached days are cheap and simply ignored).
 	 * @param {Temporal.PlainDate} date @param {number} [radius=7] days on each side
@@ -172,6 +240,8 @@ export default class VisibleSunriseClient {
 	/** Gives up this client's place in the shared worker (which keeps running for others until it is idle). */
 	terminate() {
 		this.pending.clear();
+		this.ahead.clear();
+		this.chains.clear();
 		this.slot.release();
 	}
 
@@ -183,6 +253,8 @@ export default class VisibleSunriseClient {
 			// worker unavailable or crashed: nothing will answer these, so don't wait for them
 			console.warn("Visible sunrise worker unavailable", e);
 			this.pending.clear();
+			this.ahead.clear();
+			this.chains.clear();
 			this.onLost();
 		}
 	}

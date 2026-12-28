@@ -214,5 +214,22 @@ check(!typical.provider.netz, 'a print in typical air: no forecast for netz');
 	globalThis.fetch = answer; areaSet = now;
 }
 
+// Same area and terrain version, distinct area eyes, shared weather.
+{
+ const answer=globalThis.fetch;
+ let requested;
+ globalThis.fetch=async input=>{
+  const url=new URL(input);
+  if (!url.pathname.endsWith('/v1/horizon')) return answer(input);
+  requested=Number(url.searchParams.get('eye'));
+  return json({...areaSet,points:areaSet.points.map(p=>({...p,height:p.ground+requested}))});
+ };
+ const high=await load(people[0],{eyeM:50}); await settle();
+ check(requested===50 && high.horizon?.points.every(p=>p.height-p.ground===50),'eye sent and received');
+ const cached=async eyeM=>(await rd.readCachedRefraction(...people[0],{eyeM}))?.horizon?.points[0];
+ const upper=await cached(50), usual=await cached(1.8);
+ check(upper?.height-upper?.ground===50 && Math.abs(usual?.height-usual?.ground-1.8)<1e-6,'two stored horizon heights');
+ globalThis.fetch=answer;
+}
 console.log(failures ? `\n${failures} FAILED` : '\nall passed');
 process.exit(failures ? 1 : 0);
