@@ -1253,6 +1253,10 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 		if (!pt) throw new Error("no point in the answer");
 		return { pt, base: res.terrain?.base ?? null };
 	};
+	// A first visit asks for them beside the horizon, not after it. The horizon says which base settings they must be of,
+	// and the answer names its own: used only where they are the same
+	const early = !cached?.horizon && !options.typical && options.heightM !== undefined && Number.isFinite(options.heightM)
+		? ownPoint(options.heightM, null).catch(() => null) : null;
 	/** @type {Promise<Horizon | null>} */
 	const horizonP = areaP.then(async h => {
 		areaHorizon = h;
@@ -1276,7 +1280,8 @@ async function loadRefractionNow(lat, lon, options, schedule) {
 			return { ...h, own };
 		}
 		try {
-			let got = await ownPoint(heightM, base);
+			const asked = await early;
+			let got = asked && asked.base === base ? asked : await ownPoint(heightM, base);
 			// land below sea level kept at 0 m (the site holds no negative heights, e.g. the Dead Sea's shore): the eye
 			// stands on that land's ground, not hundreds of metres above it
 			if (heightM <= 0 && got.pt.ground < 0) got = await ownPoint(got.pt.ground, base);

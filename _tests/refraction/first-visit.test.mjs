@@ -1,0 +1,101 @@
+// A place's first visit: what doesn't depend on each other is asked for together, and the time is drawn as soon as it is
+// known (load-invariants.md). Made-up terrain and weather: no network.
+// Run: node --test _tests/refraction/first-visit.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import 'fake-indexeddb/auto';
+import '../../assets/libraries/temporal-polyfill/global.min.js';
+
+globalThis.requestIdleCallback = (/** @type {() => void} */ fn) => setTimeout(fn, 0);
+const { loadRefraction } = await import('../../assets/js/astro/refraction-data.js');
+const pool = await import('../../assets/js/astro/visible-horizon-client.js');
+const { default: VisibleSunriseClient } = await import('../../assets/js/astro/visible-sunrise-client.js');
+const { default: ZmanimList } = await import('../../assets/js/ui/zmanim-list.js');
+const { loadVisibleSunriseStore } = await import('../../assets/js/core/visible-sunrise-store.js');
+const { GeoLocation } = await import('../../assets/libraries/kosherZmanim/kosher-zmanim.js');
+
+const json = (/** @type {any} */ body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+/** lets every answer already given be taken in */
+const settle = (ms = 0) => new Promise(r => setTimeout(r, ms));
+const until = async (/** @type {() => any} */ done, /** @type {string} */ what) => {
+	const end = performance.now() + 5000;
+	while (!done()) { assert.ok(performance.now() < end, what); await settle(5); }
+};
+
+const flat = (from, to, heightM) => Array.from({ length: (to - from) * 10 + 1 }, (_, i) => ({ azimuthDeg: +(from + i / 10).toFixed(1), distanceKm: 30, heightM, baseCandidates: [[30, 100]] }));
+const zOf = (/** @type {number} */ p) => 44330 * (1 - (p / 1013.25) ** 0.1903);
+const groundOf = (/** @type {string} */ height) => height === 'nan' ? 200 : Number(height);
+let towns = 0;
+/**
+ * A town of its own (nothing stored for it), its server and Open-Meteo. `hold`: the requests (by path) not answered until
+ * let go; `asked`: what was asked for, in order.
+ */
+function world({ version = 'b1', sentVersion = 'b1', hold = [], fail = [] } = {}) {
+	const lat = 31 + towns++, asked = [], held = new Map(), waiting = new Set(hold), failing = new Set(fail);
+	const spot = { lat: lat + 0.03, lon: 35.24, ground: 700, height: 701.8, sunrise: flat(50, 130, 600), sunset: flat(230, 310, 900) };
+	const horizon = { mode: 'vantage', fullHorizons: true, hasBase: true, params: { minKm: 1 }, terrain: { layers: 'L', fine: null, algo: 2, base: version },
+		area: { id: 'town' + lat, name: 'town', kind: 'test', bbox: [lat - 0.1, 35.1, lat + 0.1, 35.3] }, points: [spot] };
+	globalThis.fetch = /** @type {any} */ (async (/** @type {any} */ input) => {
+		const url = new URL(String(input)), q = url.searchParams, list = k => (q.get(k) ?? '').split(',');
+		const las = list('latitude').map(Number), los = list('longitude').map(Number);
+		const air = url.pathname.endsWith('/v1/forecast') && q.get('hourly')?.includes('hPa');
+		// netz's own: asked at the vantage point's height
+		const what = air ? (list('elevation').includes('700.0') ? 'netz' : 'place') : url.pathname.split('/').pop();
+		asked.push({ what, q });
+		if (waiting.has(what)) await new Promise(go => held.set(what, [...(held.get(what) ?? []), go]));
+		if (failing.has(what)) return json({ error: true, reason: 'test' }, 400);
+		if (what === 'elevation') return json({ elevation: las.map(() => 300) });
+		if (air) {
+			const t0 = Date.parse(q.get('start_date')) / 1000, n = (Date.parse(q.get('end_date')) / 1000 - t0) / 3600 + 24;
+			const time = Array.from({ length: n }, (_, i) => t0 + i * 3600), heights = list('elevation');
+			return json(las.map((la, i) => ({ latitude: la, longitude: los[i], elevation: groundOf(heights[i]),
+				hourly: { time, ...Object.fromEntries(list('hourly').map(v => {
+					const m = /^(temperature|geopotential_height)_(\d+)hPa$/.exec(v);
+					const x = v === 'surface_pressure' ? 1013.25 * (1 - groundOf(heights[i]) / 44330) ** 5.255 : m?.[1] === 'temperature' ? 15 - 0.0065 * zOf(+m[2]) : m ? zOf(+m[2]) : 15 - 0.0065 * groundOf(heights[i]);
+					return [v, time.map(() => x)];
+				})) } })));
+		}
+		if (what === 'meta.json') return json({ last_run_availability_time: Math.floor(Date.now() / 1000) - 3600, update_interval_seconds: 21600 });
+		if (what === 'horizon') return json(horizon);
+		if (what === 'base') {
+			const base = q.has('v') ? q.get('v') : sentVersion;
+			return json({ mode: 'base', terrain: { base }, points: [{ lat: +q.get('lat'), lon: +q.get('lon'), height: +q.get('height'), ground: 300, sunrise: [{ azimuthDeg: 90, from: base }], sunset: [] }] });
+		}
+		return json({ error: 'not in this test' }, 404);
+	});
+	return {
+		lat, asked, count: (/** @type {string} */ what) => asked.filter(a => a.what === what).length,
+		letGo(/** @type {string} */ what) { waiting.delete(what); for (const go of held.get(what) ?? []) go(); },
+		load: (more = {}) => loadRefraction(lat, 35.2, { haze: false, serverUrl: 'https://server.test', heightM: 310, ...more })
+	};
+}
+
+test('the base level is asked for beside the horizon, once', async () => {
+	const w = world({ hold: ['horizon'] }), loading = w.load();
+	await until(() => w.count('horizon') === 1, 'the horizon is asked for');
+	await settle(50);
+	assert.equal(w.count('base'), 1, 'not after it');
+	w.letGo('horizon');
+	const { horizon } = await loading;
+	assert.equal(horizon.own.base, 'b1');
+	assert.deepEqual(horizon.own.asked, { lat: w.lat, lon: 35.2, heightM: 310 });
+	assert.equal(w.count('base'), 1);
+});
+
+test('a base level of another version than the horizon\'s is not used', async () => {
+	const w = world({ sentVersion: 'b0' }), { horizon } = await w.load();
+	assert.equal(horizon.own.base, 'b1');
+	assert.equal(horizon.own.sunrise[0].from, 'b1');
+	assert.deepEqual(w.asked.filter(a => a.what === 'base').map(a => a.q.get('v')), [null, 'b1']);
+});
+
+test('without a height, or with a stored horizon, no base level is asked for ahead', async () => {
+	const w = world();
+	await w.load({ heightM: undefined });
+	assert.equal(w.count('base'), 0);
+	await settle(300);                                       // stored when the page is idle
+	const { horizon } = await w.load();
+	assert.equal(w.count('horizon'), 1, 'the stored one is used');
+	assert.deepEqual(w.asked.filter(a => a.what === 'base').map(a => a.q.get('v')), ['b1'], 'its version is known');
+	assert.equal(horizon.own.base, 'b1');
+});

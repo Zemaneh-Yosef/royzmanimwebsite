@@ -17,5 +17,9 @@ The IndexedDB tests run against fake-indexeddb in memory.
   several readings one after the other, each as slow as its slowest worker, and between them the workers would start on other
   days. On the calendar the day on screen is needed now, and the "up next" marker's tomorrow is asked for ahead.
   A day that becomes needed starts at once. Every day is still answered once, with the same time.
+* A place's first visit downloads several things. One waits for another only where its request is made of the other's answer:
+  * The location's own base level is asked for beside the horizon. It is used only if the base settings it names are the
+    horizon's. Otherwise it is asked for again by the horizon's, as with a stored horizon. Never a base level of other settings.
+  The times are the same in any order of the answers.
 
 Rollback by reverting the corresponding change. No database upgrade or deletion is required.
