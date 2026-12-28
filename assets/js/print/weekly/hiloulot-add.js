@@ -256,6 +256,18 @@ document.addEventListener('DOMContentLoaded', async () => {
 	const TARGET_HEBREW_YEAR = printHebrewYear(config);
 	const isLeapYear = isHebrewLeapYear(TARGET_HEBREW_YEAR);
 
+	// The same date can occur on many candidates, including those tried again
+	// on the additional pages. This cache lasts only for this year's selection.
+	/** @type {Map<string, string>} */
+	const labels = new Map();
+	/** @param {Hiloula} entry */
+	function entryDate({ month, day }) {
+		const key = month + '/' + day;
+		if (!labels.has(key))
+			labels.set(key, hiloulahDateText(TARGET_HEBREW_YEAR, month, day));
+		return labels.get(key);
+	}
+
 	// --------------------------------------------------------------
 	// 6. Options
 	// --------------------------------------------------------------
@@ -330,7 +342,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 		const selected = [];
 
 		for (const entry of finalCandidates) {
-			const entryDiv = createEntryElement(entry, hiloulahDateText(TARGET_HEBREW_YEAR, entry.month, entry.day));
+			const entryDiv = createEntryElement(entry, entryDate(entry));
 
 			// Append to test height
 			newDiv.appendChild(entryDiv);
@@ -474,7 +486,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 				const selected = [];
 
 				for (const entry of finalCandidates) {
-					const entryDiv = createEntryElement(entry, hiloulahDateText(TARGET_HEBREW_YEAR, entry.month, entry.day));
+					const entryDiv = createEntryElement(entry, entryDate(entry));
 
 					newDiv.appendChild(entryDiv);
 					if (newDiv.scrollHeight > maxHeight) {
