@@ -52,6 +52,29 @@ for (const [name, path] of Object.entries(airs))
 		assert.ok(traced < 8 * points.length, 'some points are skipped');
 	});
 
+// The whole Sun is up only once the lowest point of its edge is clear, straight below its centre: a horizon above that point
+// hides it, though the Sun's top may long be seen there. So a point is left out as soon as that shows it can't be first.
+for (const [name, path] of Object.entries(airs))
+	test(`the whole Sun: only points that can be first are searched, and none is missed: ${name} air`, () => {
+		const calculator = () => {
+			const c = new ROYSPACalculator();
+			if (path) c.setAtmosphereProvider((date, event) => ({ key: `${name}|${date.toString()}|${event}`, path }));
+			return c;
+		};
+		const geo = new GeoLocation('test', 40.8, -73.7, 0, 'America/New_York'), options = { inversionCorrection: true, limb: 'full' };
+		const set = { mode: 'vantage', fullHorizons: true, points }, days = ['2027-01-15', '2027-06-21'];
+		const skipping = calculator(), every = calculator();
+		let searched = 0;
+		const visible = skipping._visibleEvent.bind(skipping);
+		skipping._visibleEvent = (...args) => { searched++; return visible(...args); };
+		for (const day of days) {
+			const date = Temporal.PlainDate.from(day);
+			for (const [event, get] of [['sunrise', 'getVisibleSunrise'], ['sunset', 'getVisibleSunset']])
+				assert.equal(skipping[get](date, geo, set, { ...options, averageIfHeld: false }), every.getVisibleEvents(date, geo, set, event, options)[0].epochMs, `${day} ${event}`);
+		}
+		assert.ok(searched < days.length * 2 * points.length, `some points are skipped (${searched} searched)`);
+	});
+
 test('an inversion below a hill, where thresholds fall just above the sea horizon', () => {
 	// hills of 700-900 m over a coastal plain under a strong inversion: just above the sea horizon the light bends
 	// most, so a ridge seen a little higher can show the Sun longer. These sets (found by trying random ones) gave a

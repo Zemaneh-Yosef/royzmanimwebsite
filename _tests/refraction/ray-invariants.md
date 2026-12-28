@@ -16,6 +16,9 @@ Run node --test "_tests/refraction/*.test.mjs". Tests use made-up air only (duct
   standard horizon, as for any weather it can't use.
 * A ray's last stretch is looked up only between rays that all climb at less than straight up: there tan of the elevation
   has no value, and the bending no smooth course. Steeper rays are traced.
+* The whole Sun is up only once the lowest point of its edge, straight below its centre, is clear of the horizon there. So a
+  vantage point whose horizon stays above that point until the best time so far can't give an earlier whole Sun, and is not
+  searched. For any other part of the Sun it is the top of the disk that must stay below. Leaving points out changes no time.
 
 ## A sunrise whose horizon ray is held
 

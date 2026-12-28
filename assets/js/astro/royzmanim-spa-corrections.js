@@ -2913,7 +2913,8 @@ export default class ROYSPACalculator extends SPACalculator {
 	 * sunset) minute by minute, the Sun only sinks until its top is below the lowest threshold, the sea horizon's;
 	 * in each minute it is no higher than at the minute's end nearer bestMs, and its limb no farther in azimuth
 	 * than sd / cos(altitude) from its path. If in every minute the top of the disk is below every threshold
-	 * along that stretch, the point is not seen sooner. Each stretch's thresholds come from its lowest apparent
+	 * along that stretch, the point is not seen sooner. The whole Sun (limb 'full') needs the lowest point of its edge clear too,
+	 * straight below its centre, so there it is enough that that point is below them. Each stretch's thresholds come from its lowest apparent
 	 * elevation through single rays (thrFloor), taken at THRESHOLD_LEVEL_DEG steps below it, so the point's
 	 * refraction table need not be built: thresholds climb with the apparent elevation, but for the dipDeg they can
 	 * fall by below level in an inversion. Where that doesn't settle it, the points' own thresholds do (the ones its time would
@@ -2931,6 +2932,8 @@ export default class ROYSPACalculator extends SPACalculator {
 		if (!thrFloor) return false;
 		const dir = event === 'sunrise' ? 1 : -1;
 		const sd = this.getApparentSolarRadius(date);
+		/** how far above the centre (deg) the point is that must clear the horizon for the Sun to count as seen */
+		const needed = options.limb === 'full' ? -sd : sd;
 		// the inversion rule's most: its whole correction scaled by the night-length part of the weight alone (the
 		// horizon part is at most 1), and none with path air (_visibleEvent)
 		let lead = 0;
@@ -2983,7 +2986,7 @@ export default class ROYSPACalculator extends SPACalculator {
 			const pad = sd / Math.max(Math.cos(Math.max(Math.abs(alt), Math.abs(altHi)) * DEG), 1e-6);
 			const a = Math.min(azLo, azHi) - pad, b = Math.max(azLo, azHi) + pad;
 			// the points' geometry first, which is enough for most and traces nothing; then their rays; then their thresholds
-			const top = altHi + sd, least = appMinIn(a, b, th.leastApp);
+			const top = altHi + needed, least = appMinIn(a, b, th.leastApp);
 			if (!(top < floorAt(least))) {
 				let left = 0;
 				const highest = -appMinIn(a, b, j => { if (!th.traced(j)) left++; return -th.leastApp(j); });
