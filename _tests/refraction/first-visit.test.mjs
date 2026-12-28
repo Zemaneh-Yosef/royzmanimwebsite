@@ -173,3 +173,53 @@ test('another place meanwhile: the old one\'s whole horizon is not even asked fo
 	await whole;
 	assert.equal(asked, 0);
 });
+
+test('the workers a first sunrise will need are started ahead, up to the most, with nothing to compute', async (t) => {
+	const workers = [];
+	pool.setWorkerFactory(() => {
+		if (workers.length === 3) throw new Error('no more');
+		const w = { got: [], on: {}, postMessage(m) { this.got.push(m); }, addEventListener(k, f) { this.on[k] = f; }, terminate() {} };
+		workers.push(w); return /** @type {any} */ (w);
+	}, 3);
+	const client = new VisibleSunriseClient(() => {});
+	assert.equal(pool.workerCount(), 1);
+	client.warm();
+	client.warm();
+	assert.equal(pool.workerCount(), 3);
+	assert.ok(workers.every(w => w.got.length && w.got.every(m => m.job === 'sunrise' && m.type === 'drop' && m.slot !== client.slot)), 'only what loads the job');
+	pool.setWorkerFactory(() => { throw new Error('refused'); }, 5);
+	const warn = console.warn;
+	console.warn = () => {};
+	try { client.warm(); } finally { console.warn = warn; }
+	assert.equal(pool.workerCount(), 3, 'the ones there are stay');
+	// (its idle countdown would keep this process running)
+	const quiet = console.error;
+	console.error = () => {};
+	workers[0].on.error(new Error('test over'));
+	console.error = quiet;
+	assert.equal(pool.workerCount(), 0);
+});
+
+test('they are started ahead only where the day on screen has no stored sunrise', async () => {
+	const { persistVisibleSunrises, setCachedVisibleSunrise } = await import('../../assets/js/core/ROYZmanim.js');
+	await loadVisibleSunriseStore();
+	const date = Temporal.Now.plainDateISO('UTC'), geo = new GeoLocation('t', 40, -74, 0, 'America/New_York');
+	const config = () => { const c = { horizon: { mode: 'vantage', id: 'warm', points: [] }, atmosphereProvider: null }; persistVisibleSunrises(c, geo, 'warm'); return c; };
+	const list = (/** @type {any} */ c) => {
+		const l = Object.assign(Object.create(ZmanimList.prototype), { warmed: 0, _resetGen: 1, _shownDate: date, zmanCalc: { config: c } });
+		l.netzWorker = { warm: () => l.warmed++ };
+		return l;
+	};
+	const none = list({ horizon: null }), known = config();
+	await none._warmUp(1);
+	assert.equal(none.warmed, 1, 'nothing stored for the place');
+	setCachedVisibleSunrise(known, date, 1000);
+	const again = list(config());
+	await again._warmUp(1);
+	assert.equal(again.warmed, 0, 'a returning visitor');
+	const moved = list({ horizon: null });
+	await moved._warmUp(0);
+	assert.equal(moved.warmed, 0, 'another place meanwhile');
+	none.netzWorker = null;
+	await none._warmUp(1);
+});

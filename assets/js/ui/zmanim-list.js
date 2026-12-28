@@ -22,6 +22,7 @@ import { readRows, siteTitles, fillRow } from "./zmanim-rows.js";
 import { notBeforeEarliest, atNextDay } from "../misc/util.js";
 import { showListLoadingAfterDelay } from "./list-loading.js";
 import VisibleSunriseClient from "../astro/visible-sunrise-client.js";
+import { loadVisibleSunriseStore } from "../core/visible-sunrise-store.js";
 import { horizonHasBase } from "../core/zmanimSettings.js";
 
 /** Once what was just changed on the page is drawn; a hidden page draws nothing, so at once there. @returns {Promise<void>} */
@@ -294,8 +295,22 @@ export default class ZmanimList {
 		this.setNextUpcomingZman();
 		this.changeDate(this.jCal.getDate());
 
+		if (!samePlace)
+			this._warmUp(gen);
 		this._loadRefraction();
 		this.calendarReset();
+	}
+
+	/**
+	 * Starts the workers while the place's data download, unless the day on screen has its visible sunrise from an earlier
+	 * visit: they may then not be needed.
+	 * @param {number} gen resetCalendar's
+	 * @private
+	 */
+	async _warmUp(gen) {
+		await loadVisibleSunriseStore();
+		if (gen === this._resetGen && this._shownDate && !hasCachedVisibleSunrise(this.zmanCalc.config, this._shownDate))
+			this.netzWorker?.warm();
 	}
 
 	/**

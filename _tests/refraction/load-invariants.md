@@ -26,5 +26,7 @@ The IndexedDB tests run against fake-indexeddb in memory.
   The times are the same in any order of the answers.
 * The time on screen comes before the whole horizon: that is downloaded, read and put in only once no day needed now is being
   computed and the last time is drawn. An export still waits for it. It replaces only the days' directions, not the times.
+* The workers are started while a place's data download, where the day on screen has no stored visible sunrise. A returning
+  visitor's page starts them as they are needed. Unused ones stop after IDLE_MS as before.
 
 Rollback by reverting the corresponding change. No database upgrade or deletion is required.
