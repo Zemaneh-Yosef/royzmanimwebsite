@@ -154,8 +154,10 @@
  *     is a forecast or ERA5 path profile ({ path: [...] }, item 8), which already contains any inversion its model
  *     forecasts; a path whose source starts with "climatology" (the server's climatology) gets the rule;
  *     temperature-only air (monthlyClimate, NWS, a plain spec) and standard air (no provider) keep it.
- *     A sunrise the forecast's air gives no time for, as it holds the ray from the horizon, is worked out in the place's
- *     average air (getAverageSunrise), and so with this rule.
+ *     A sunrise in a forecast's air is a weighted average of the times that air gives as its most sharply bending steps are
+ *     taken out one by one: the less a time moves when the forecast's corners are rounded, the more it counts
+ *     (sunrise-rule.js). Where even that gives none, as the air holds every ray from the horizon, it is worked out in the
+ *     place's average air (getAverageSunrise), and so with this rule.
  *
  * NOT ported from ChaiTables: its low-precision solar ephemeris (SPA is far better), the 6356.766 km
  * radius, the fixed 16' semidiameter, and the +/-15 s winter "inversion" cushion (a safety margin, not a

@@ -58,7 +58,7 @@ import { fetchLightPollution } from "./light-pollution-client.js";
 
 // Same default as horizon-client.js and the terrain server (ChaiTables).
 const DEFAULT_EYE_M = 1.8;
-/** Root of the refraction server. */
+/** Root of the refraction server; its API lives under `${REFRACTION_SERVER}/v1/...`. */
 export const REFRACTION_SERVER = "https://hanetz.royzmanim.com/selfhost";
 
 /**
