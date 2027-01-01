@@ -195,7 +195,8 @@ switch (document.getElementById('gridElement').getAttribute('data-flyerType')) {
 		jCal.setJewishDate(jCal.getJewishYear(), KosherZmanim.JewishCalendar.KISLEV, 24);
 		calc.setDate(jCal.getDate());
 
-		document.getElementById('location').innerHTML = settings.location.name();
+		// as text: the name comes from the page's address, so it could hold a script
+		document.getElementById('location').textContent = settings.location.name();
 
 		/** @type {({ plagHamincha: Temporal.ZonedDateTime; } & ({ msg?: string; candleLighting: Temporal.ZonedDateTime } | { msg?: string; tzetShabbat: Temporal.ZonedDateTime; rt: Temporal.ZonedDateTime } | Record<string, Temporal.ZonedDateTime>))[]} */
 		const timeSchedule = [];

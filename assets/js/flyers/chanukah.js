@@ -23,11 +23,12 @@ await preloadFlyerRefraction([geoLocation]);
 const calc = new ZemanFunctions(geoLocation, buildZemanimConfig(geoLocation, settings, refractionFor(geoLocation)).config)
 
 for (const title of document.getElementsByClassName('shabbatTitleCore')) {
-	title.innerHTML = [
-		`<span style="font-size: 0.85em">${settings.location.name().toLowerCase().replace(/ /g, '  ')}</span>`,
-		title.innerHTML,
-		jCal.formatJewishYear().hebrew
-	].join('')
+	// as text: the name comes from the page's address, so it could hold a script
+	const place = document.createElement('span');
+	place.style.fontSize = "0.85em";
+	place.textContent = settings.location.name().toLowerCase().replace(/ /g, '  ');
+	title.prepend(place);
+	title.append(jCal.formatJewishYear().hebrew);
 }
 
 let shitot = document.getElementById("innerDisplay").firstElementChild.getAttribute("data-columns").split(" ");
